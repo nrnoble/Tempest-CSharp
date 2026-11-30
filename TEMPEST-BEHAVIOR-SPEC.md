@@ -4009,3 +4009,41 @@ ExitZoom -> Level 20 Approach/Playing. Direct `--level 20` and
 `--start-level 20` use the terminal Level 20 production configuration.
 Level 20 is terminal for the accepted campaign boundary. Level 21 and later
 remain unsupported and unreachable.
+
+## Level 21 final closeout - 2026-11-29
+
+**ARCADE VERIFIED - MANUAL ACCEPTANCE — LEVEL 21:** Neal manually tested Level
+21 after correction of the production repeated-shape presentation regression.
+Level 21 gameplay and corrected tube presentation pass manual testing and are
+accepted for production closeout. No remaining Level 21 blocker was reported.
+Easy/hard variants are not part of this acceptance.
+
+**ROM-BACKED / PROJECT TRANSLATION - IDENTITY AND WAVE:** Level 21 uses
+displayed/effective level 21, canonical Shape 5/Level 5 geometry, Board 4,
+and cycle-1 palette. Medium supply is 24 identities in a seven-slot physical
+envelope. Admission is 4 initial active Eggs, 4 maximum active Eggs, 2 maximum
+approaching Eggs, and 50-tick reserve/hatch timing. Flippers are 0-4,
+Tankers 1-1, Spikers 1-2, Pulsars 2-3, and Fuseballs absent. Exactly two
+Flipper cargo identities remain Tanker-owned outside ordinary supply.
+
+**PROJECT TRANSLATION - MOVEMENT, SPIKES, AND FIRING:** starting Spikes use
+raw `$D8`; the Flipper program is `$53`; raw Flipper/Tanker speed `$94` maps
+through the accepted C# 3.375 movement translation; raw Spiker speed `$D0`
+uses the shared accepted 1.5 C# movement translation. Pulsar threshold/pulse/
+flip fields use the existing Level 21 project translations, with fixed and
+deep-side movement of 1 and 3.375 C# units. Medium firing uses the accepted
+20-tick holdoff, three active enemy-shot slots, +3 depth-unit enemy-shot
+movement, and medium Pulsar firing disabled. These mappings are project
+translations, not claims of literal ROM numeric equivalence.
+
+**PRESENTATION AND REPEATED-SHAPE SAFEGUARD:** Level 21 reuses canonical Shape
+5 and the Level 5 owned production transform, placement, scale,
+projection/perspective, calibration, and local offsets. The corrected generic
+safeguard dispatches repeated shapes by canonical shape ownership and compares
+final tube-line output through the actual renderer and portrait camera.
+Supported repeated-shape pairs are enrolled dynamically. Cycle-specific colors
+may differ; effective tube geometry and placement may not.
+
+**PROJECT DECISION - PROGRESSION AND TERMINATION:** natural Level 20 ->
+ExitZoom -> Level 21 progression is production-supported. Level 21 is terminal;
+direct startup accepts Level 21. Level 22 and later remain unsupported.

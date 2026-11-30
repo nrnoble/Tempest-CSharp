@@ -411,6 +411,7 @@ public sealed class Level15TubeCandidateTests
         Assert.Same(LevelConfiguration.Level18Production, LevelProgression.GetProductionLevel(18));
         Assert.Same(LevelConfiguration.Level19Production, LevelProgression.GetProductionLevel(19));
         Assert.Same(LevelConfiguration.Level20Production, LevelProgression.GetProductionLevel(20));
-        Assert.Same(LevelConfiguration.Level20Production, LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level21Production, LevelProgression.GetProductionLevel(21));
+        Assert.Same(LevelConfiguration.Level21Production, LevelProgression.GetLastProductionLevel());
     }
 }

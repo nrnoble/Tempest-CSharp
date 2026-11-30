@@ -60,8 +60,9 @@ public sealed class RomPresentationMetadataTests
         Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(18));
         Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(19));
         Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(20));
+        Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(21));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => RomPresentationMetadataCatalog.ForDisplayedLevel(21));
+            () => RomPresentationMetadataCatalog.ForDisplayedLevel(22));
     }
 
     [Fact]

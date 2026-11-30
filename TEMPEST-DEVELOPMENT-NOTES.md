@@ -8,16 +8,33 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-20.
-- Current production candidate: none.
-- Level 20: accepted after a clean rebuild from the accepted Level 19 boundary.
-- Level 20 is terminal.
+- Accepted production: Levels 1-21.
+- Current candidate: none.
+- Terminal supported level: Level 21.
+- Level 21: manually accepted for production closeout.
+- Level 22+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
-- Levels 21+: unsupported.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
 Future closeouts and corrective reports must maintain this section; it records
 current state, not historical narrative.
+
+## Permanent canonical-shape invariant
+
+All 16 canonical Tempest tube shapes are defined once for production
+presentation and reused by every displayed level that references that shape.
+For each canonical shape, the shared presentation includes logical/model
+geometry, X placement, Y placement, scale, projection/perspective,
+presentation calibration, and relevant local presentation offsets.
+Displayed level number does not independently alter these properties merely
+because the shape appears in another 16-level cycle.
+
+Allowed level/cycle differences are palette, HUD/game state, wave/enemy
+configuration, and other explicitly level-specific gameplay attributes. If a
+canonical shape's geometry, X, Y, scale, projection/perspective, calibration,
+or relevant local offset is deliberately changed later, that change applies to
+all displayed levels using the shape. Independent per-displayed-level copies
+of canonical presentation properties are not maintained.
 
 ## Authority Order
 
@@ -5026,3 +5043,38 @@ selection.
 **PROGRESSION/BOUNDARY:** accepted progression is Level 19 -> ExitZoom ->
 Level 20 Approach/Playing. Level 20 is terminal; direct startup accepts
 Level 20; Level 21 and later are unsupported and unreachable.
+
+## Level 21 final closeout - 2026-11-29
+
+**LEVEL 21 MANUAL ACCEPTANCE — PASS:** Neal manually tested Level 21 after
+correction of the production repeated-shape presentation regression and
+accepts its gameplay and corrected tube presentation for production closeout.
+No remaining Level 21 blocker was reported.
+
+**IDENTITY AND WAVE:** Level 21 is displayed/effective level 21, canonical
+Shape 5/Level 5 geometry, Board 4, and cycle-1 palette. Medium ordinary supply
+is 24 identities in a seven-slot physical envelope. Initial active Eggs are 4,
+maximum active Eggs 4, maximum approaching Eggs 2, and reserve/hatch
+configuration uses 50 ticks. Eligibility is Flippers 0-4, one Tanker, Spikers
+1-2, Pulsars 2-3, and no Fuseballs. The Tanker carries two Flipper identities
+outside ordinary supply.
+
+**PROJECT TRANSLATION - MOVEMENT AND FIRING:** starting Spikes use raw `$D8`;
+the Flipper movement program is `$53`, raw Flipper/Tanker speed `$94` resolves
+through the accepted C# 3.375 host movement translation, and raw Spiker speed
+`$D0` resolves through accepted shared Spiker behavior. The Pulsar threshold,
+pulse beat `$04`, flip rate `$14`, and fixed/deep-side movement values use the
+accepted Level 21 project translations. Medium firing uses the existing
+holdoff/capacity configuration and enemy-shot movement; medium Pulsar firing
+is disabled.
+
+**PRESENTATION AND SAFEGUARD:** Level 21 reuses canonical Shape 5 presentation
+through the Level 5 owner. The generic production safeguard resolves repeated
+shapes by canonical ownership for projection dispatch and local offsets,
+captures actual renderer/camera tube output, compares supported repeated pairs
+dynamically, and allows only cycle palette differences. All supported repeated
+shape pairs are enrolled without per-level presentation exceptions.
+
+**PROGRESSION/BOUNDARY:** natural progression is Level 20 -> ExitZoom ->
+Level 21. Level 21 is the terminal supported production level; direct startup
+accepts Level 21, and Level 22 and later remain unsupported and unreachable.

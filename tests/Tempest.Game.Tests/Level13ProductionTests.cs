@@ -280,7 +280,9 @@ public sealed class Level13ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level18Production));
         Assert.Same(LevelConfiguration.Level20Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level19Production));
-        Assert.Same(LevelConfiguration.Level20Production,
+        Assert.Same(LevelConfiguration.Level21Production,
+            LevelProgression.GetNextProductionLevel(LevelConfiguration.Level20Production));
+        Assert.Same(LevelConfiguration.Level21Production,
             LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level14Production, LevelProgression.GetProductionLevel(14));
         Assert.Same(LevelConfiguration.Level15Production,

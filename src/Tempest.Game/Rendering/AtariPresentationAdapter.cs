@@ -128,14 +128,14 @@ public static class AtariPresentationAdapter
 	{
 		if (displayedLevel > 16)
 		{
-			if (displayedLevel > 20)
+			if (displayedLevel > 21)
 				return false;
 			int canonicalLevel = RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(
 				RomTubeMappingCatalog.ResolveShapeRow(displayedLevel));
-			return canonicalLevel is 1 or 2 or 3 or 4;
+			return canonicalLevel is 1 or 2 or 3 or 4 or 5;
 		}
 
-		return displayedLevel is 1 or 2 or 3 or 4 or 7 or 8 or 9 or 10 or
+		return displayedLevel is 1 or 2 or 3 or 4 or 5 or 7 or 8 or 9 or 10 or
 			11 or 12 or 13 or 14 or 15 or 16;
 	}
 
@@ -546,6 +546,8 @@ public static class AtariPresentationAdapter
 			3 => (1.756696429f, 1),
 			// PROJECT TRANSLATION: Level 7's established model-frame mapping.
 			7 => (1.678958593f, 1),
+			// Canonical Shape 5 / cross reuse for displayed Level 5 and repeated cycle Level 21.
+			5 => (25f / 14f, -1),
 			// Reuse established raw-tube normalization. Per-level gains and offsets are applied separately.
 			8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 => (25f / 14f, -1),
 			_ => throw new ArgumentOutOfRangeException(nameof(displayedLevel), displayedLevel,

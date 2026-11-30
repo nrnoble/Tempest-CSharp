@@ -313,6 +313,9 @@ public sealed class VectorRenderer
 	private float TubeScale => CurrentCalibration.TubeScale;
 	private float TubeVerticalOffset => CurrentCalibration.VerticalOffset;
 	private float TubeDepthYGain => CurrentCalibration.TubeDepthYGain;
+	private static int GetCanonicalPresentationLevel(int displayedLevel) =>
+		RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(
+			RomTubeMappingCatalog.ResolveShapeRow(displayedLevel));
 
 	public void SetGame(TempestGame game)
 	{
@@ -479,9 +482,11 @@ public sealed class VectorRenderer
 	{
 		LevelConfiguration configuration = game.CurrentLevel.Configuration;
 		int displayedLevel = configuration.DisplayedLevel;
+		int canonicalPresentationLevel = GetCanonicalPresentationLevel(displayedLevel);
 		float k = projectionK ?? Projection.K;
 		float zOffset = projectionZOffset ?? Projection.ZOffset;
-		if (displayedLevel == 5)
+		// Repeated shapes must use the canonical owner's complete production transform.
+		if (canonicalPresentationLevel == 5)
 		{
 			// These dedicated C# projection paths bypass the shared adapter's Y-gain handling.
 			AtariPresentationProjection projection = AtariPresentationAdapter.ProjectLevel5(
@@ -501,7 +506,7 @@ public sealed class VectorRenderer
 				LocalScaleY = projection.LocalScaleY * TubeYGain
 			};
 		}
-		if (displayedLevel == 6)
+		if (canonicalPresentationLevel == 6)
 		{
 			// Keep Level 6's presentation mapping while transforming its source Y axis uniformly.
 			AtariPresentationProjection projection = AtariPresentationAdapter.ProjectLevel6(
@@ -617,7 +622,7 @@ public sealed class VectorRenderer
 				TubeScale * TubeYGain *
 					AtariPresentationAdapter.Level2VerticalAspectFactor));
 
-		return displayedLevel switch
+		return GetCanonicalPresentationLevel(displayedLevel) switch
 		{
 			6 => ScaleLocalOffset(offset, new Vector2(
 				TubeScale * AtariPresentationAdapter.Level6HorizontalPresentationScale,

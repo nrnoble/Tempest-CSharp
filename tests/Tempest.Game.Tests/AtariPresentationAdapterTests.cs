@@ -133,8 +133,8 @@ public sealed class AtariPresentationAdapterTests
 			Projection.ZOffset = TestZOffset;
 			Projection.PortraitPerspective = 0;
 			LevelConfiguration configuration = GetConfiguration(5);
-			Assert.False(AtariPresentationAdapter.HasModelFrameMapping(5));
-			Assert.Throws<ArgumentOutOfRangeException>(() =>
+			Assert.True(AtariPresentationAdapter.HasModelFrameMapping(5));
+			Assert.Equal((25f / 14f, -1),
 				AtariPresentationAdapter.GetModelFrameMapping(5));
 			Assert.Equal(.670f, AtariPresentationAdapter.Level5HorizontalPresentationScale);
 			Assert.Equal(.880f, AtariPresentationAdapter.Level5VerticalPresentationScale);
@@ -1271,7 +1271,7 @@ public sealed class AtariPresentationAdapterTests
 			AtariPresentationAdapter.GetModelFrameMapping(14));
 		foreach (int level in new[] { 1, 2, 3, 4, 7, 8, 9 })
 			Assert.True(AtariPresentationAdapter.HasModelFrameMapping(level));
-		Assert.False(AtariPresentationAdapter.HasModelFrameMapping(5));
+		Assert.True(AtariPresentationAdapter.HasModelFrameMapping(5));
 		Assert.False(AtariPresentationAdapter.HasModelFrameMapping(6));
 		Assert.True(AtariPresentationAdapter.HasModelFrameMapping(12));
 		Assert.True(AtariPresentationAdapter.HasModelFrameMapping(13));
@@ -1287,9 +1287,9 @@ public sealed class AtariPresentationAdapterTests
 	[Fact]
 	public void ModelFrameMappingsAreLimitedToEstablishedCandidateLevels()
 	{
-		foreach (int level in new[] { 1, 2, 3, 4, 7, 8, 9, 13, 14 })
+		foreach (int level in new[] { 1, 2, 3, 4, 5, 7, 8, 9, 13, 14 })
 			Assert.True(AtariPresentationAdapter.HasModelFrameMapping(level));
-		foreach (int level in new[] { 5, 6 })
+		foreach (int level in new[] { 6 })
 			Assert.False(AtariPresentationAdapter.HasModelFrameMapping(level));
 
 		Assert.Equal((1.436688312f, 1),
@@ -1307,7 +1307,9 @@ public sealed class AtariPresentationAdapterTests
 		Assert.Equal(0x50, level3Metadata.CameraHeightRaw);
 		Assert.Equal((short)-192, level3Metadata.ScreenYOffsetSigned);
 		Assert.False(level3Metadata.IsOpen);
-		foreach (int level in new[] { 5, 6 })
+		Assert.Equal((25f / 14f, -1),
+			AtariPresentationAdapter.GetModelFrameMapping(5));
+		foreach (int level in new[] { 6 })
 			Assert.Throws<ArgumentOutOfRangeException>(() =>
 				AtariPresentationAdapter.GetModelFrameMapping(level));
 		foreach (int level in new[] { 1, 2, 3, 5, 6, 7, 8, 9 })

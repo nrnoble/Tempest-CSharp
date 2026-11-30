@@ -10,6 +10,26 @@ namespace Tempest.Game.Tests;
 
 public sealed class Level19ProductionTests
 {
+    public static IEnumerable<object[]> RepeatedProductionShapePairs
+    {
+        get
+        {
+            int lastDisplayedLevel =
+                LevelProgression.GetLastProductionLevel()?.DisplayedLevel
+                ?? throw new InvalidOperationException(
+                    "The production level catalog has no terminal level.");
+            for (int repeatedLevel = 17;
+                 repeatedLevel <= lastDisplayedLevel;
+                 repeatedLevel++)
+            {
+                int ownerLevel = RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(
+                    RomTubeMappingCatalog.ResolveShapeRow(repeatedLevel));
+                if (ownerLevel < repeatedLevel)
+                    yield return new object[] { ownerLevel, repeatedLevel };
+            }
+        }
+    }
+
     [Fact]
     public void ProductionIdentityReusesShapeThreeAndCycleOnePalette()
     {
@@ -157,11 +177,21 @@ public sealed class Level19ProductionTests
     }
 
     [Theory]
-    [InlineData(1, 17)]
-    [InlineData(2, 18)]
-    [InlineData(3, 19)]
-    [InlineData(4, 20)]
-    public void RepeatedShapesProduceEquivalentEffectivePresentation(int ownerLevel, int repeatedLevel)
+    [MemberData(nameof(RepeatedProductionShapePairs))]
+    public void RepeatedCanonicalShapesProduceEquivalentProductionPresentation(
+        int ownerLevel, int repeatedLevel)
+    {
+        AssertRepeatedShapesProduceEquivalentProductionPresentation(ownerLevel, repeatedLevel);
+    }
+
+    [Fact]
+    public void LevelFiveAndTwentyOneProduceEquivalentProductionPresentation()
+    {
+        AssertRepeatedShapesProduceEquivalentProductionPresentation(5, 21);
+    }
+
+    private static void AssertRepeatedShapesProduceEquivalentProductionPresentation(
+        int ownerLevel, int repeatedLevel)
     {
         LevelConfiguration owner = LevelProgression.GetProductionLevel(ownerLevel)!;
         LevelConfiguration repeated = LevelProgression.GetProductionLevel(repeatedLevel)!;
@@ -169,7 +199,6 @@ public sealed class Level19ProductionTests
             RomPresentationMetadataCatalog.ForDisplayedLevel(ownerLevel);
         RomPresentationMetadata repeatedMetadata =
             RomPresentationMetadataCatalog.ForDisplayedLevel(repeatedLevel);
-        Camera2D camera = DisplayConfiguration.ExperimentalPortraitPlayfieldCamera;
 
         Assert.Equal(
             RomTubeMappingCatalog.ResolveShapeRow(ownerLevel),
@@ -180,62 +209,23 @@ public sealed class Level19ProductionTests
             AtariPresentationCalibration.ForDisplayedLevel(repeatedLevel));
         Assert.Equal(owner.Definition.Points, repeated.Definition.Points);
 
-        float[] depths =
-        [
-            owner.Position,
-            owner.Position + owner.Depth / 2,
-            owner.Position + owner.Depth
-        ];
+        Assert.Equal(
+            CaptureProductionTube(ownerLevel),
+            CaptureProductionTube(repeatedLevel));
+    }
 
-        foreach (float depth in depths)
-        foreach (Vector2 point in owner.Definition.Points)
-        {
-            AtariPresentationProjection ownerProjection =
-                AtariPresentationAdapter.Project(
-                    ownerLevel, point.X, point.Y, depth,
-                    owner.Definition.CenterY, owner.Definition.YOffset,
-                    owner.Position, owner.Depth, 0, 0, 70, 5, ownerMetadata);
-            AtariPresentationProjection repeatedProjection =
-                AtariPresentationAdapter.Project(
-                    repeatedLevel, point.X, point.Y, depth,
-                    repeated.Definition.CenterY, repeated.Definition.YOffset,
-                    repeated.Position, repeated.Depth, 0, 0, 70, 5, repeatedMetadata);
+    private static List<(Vector2 Start, Vector2 End)> CaptureProductionTube(
+        int displayedLevel)
+    {
+        TempestGame game = new(startingProductionLevel: displayedLevel);
+        VectorRenderer renderer = new(game, atariPresentationEnabled: true);
+        Camera2D camera = DisplayConfiguration.ExperimentalPortraitPlayfieldCamera;
+        Vector2 ToHost(Vector2 point) =>
+            camera.Offset + (point - camera.Target) * camera.Zoom;
+        List<(Vector2 Start, Vector2 End)> lines = [];
 
-            Assert.InRange(Vector2.Distance(ownerProjection.Position,
-                repeatedProjection.Position), 0, .001f);
-            Assert.InRange(MathF.Abs(ownerProjection.LocalScale -
-                repeatedProjection.LocalScale), 0, .001f);
-
-            Vector2 ownerHost = camera.Offset +
-                (ownerProjection.Position - camera.Target) * camera.Zoom;
-            Vector2 repeatedHost = camera.Offset +
-                (repeatedProjection.Position - camera.Target) * camera.Zoom;
-            Assert.InRange(Vector2.Distance(ownerHost, repeatedHost), 0, .01f);
-        }
-
-        for (int lane = 0; lane < owner.PlayableLaneCount; lane++)
-        {
-            Vector2 ownerNear = (owner.Definition.Points[lane] +
-                owner.Definition.Points[(lane + 1) % owner.PlayableLaneCount]) / 2;
-            Vector2 repeatedNear = (repeated.Definition.Points[lane] +
-                repeated.Definition.Points[(lane + 1) % repeated.PlayableLaneCount]) / 2;
-
-            for (float entityDepthOffset = 0; entityDepthOffset <= owner.Depth; entityDepthOffset += owner.Depth / 2)
-            {
-                float depth = owner.Position + owner.Depth - entityDepthOffset;
-                AtariPresentationProjection ownerEntity =
-                    AtariPresentationAdapter.Project(
-                        ownerLevel, ownerNear.X, ownerNear.Y, depth,
-                        owner.Definition.CenterY, owner.Definition.YOffset,
-                        owner.Position, owner.Depth, 0, 0, 70, 5, ownerMetadata);
-                AtariPresentationProjection repeatedEntity =
-                    AtariPresentationAdapter.Project(
-                        repeatedLevel, repeatedNear.X, repeatedNear.Y, depth,
-                        repeated.Definition.CenterY, repeated.Definition.YOffset,
-                        repeated.Position, repeated.Depth, 0, 0, 70, 5, repeatedMetadata);
-                Assert.InRange(Vector2.Distance(ownerEntity.Position,
-                    repeatedEntity.Position), 0, .001f);
-            }
-        }
+        renderer.DrawTube((start, end, _) =>
+            lines.Add((ToHost(start), ToHost(end))));
+        return lines;
     }
 }
