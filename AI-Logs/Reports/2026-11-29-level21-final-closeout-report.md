@@ -107,4 +107,4 @@ local files were excluded.
 - GitHub verification: PASS; the commit exists on master, Level 21 production
   source and the canonical repeated-shape correction are remote, and the durable
   checkpoint records accepted Levels 1-21 with Level 22+ unsupported
-- Final worktree: pending the final report-artifact commit and push
+- Final worktree: clean after the report-artifact commit and push
