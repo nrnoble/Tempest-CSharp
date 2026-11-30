@@ -128,11 +128,11 @@ public static class AtariPresentationAdapter
 	{
 		if (displayedLevel > 16)
 		{
-			if (displayedLevel > 21)
+			if (displayedLevel > 22)
 				return false;
 			int canonicalLevel = RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(
 				RomTubeMappingCatalog.ResolveShapeRow(displayedLevel));
-			return canonicalLevel is 1 or 2 or 3 or 4 or 5;
+			return canonicalLevel is 1 or 2 or 3 or 4 or 5 or 6;
 		}
 
 		return displayedLevel is 1 or 2 or 3 or 4 or 5 or 7 or 8 or 9 or 10 or

@@ -8,6 +8,7 @@ using System.Numerics;
 
 namespace Tempest.Game.Tests;
 
+[Collection("Level 2 tests")]
 public sealed class Level19ProductionTests
 {
     public static IEnumerable<object[]> RepeatedProductionShapePairs

@@ -4047,3 +4047,43 @@ may differ; effective tube geometry and placement may not.
 **PROJECT DECISION - PROGRESSION AND TERMINATION:** natural Level 20 ->
 ExitZoom -> Level 21 progression is production-supported. Level 21 is terminal;
 direct startup accepts Level 21. Level 22 and later remain unsupported.
+
+## Level 22 final closeout - 2026-11-30
+
+**PROJECT DECISION - MANUAL ACCEPTANCE:** **LEVEL 22 MANUAL ACCEPTANCE — PASS.**
+Neal manually play-tested and accepts Level 22 gameplay and presentation. Enemy
+composition, Tanker cargo, Spikers, Pulsars, Fuseballs, and wave
+completion/playability pass; no Level 22 blocker is reported.
+
+**ROM-BACKED / PROJECT TRANSLATION - IDENTITY AND WAVE:** displayed/effective
+Level 22 is canonical Shape 6 / Level 6, ROM shape row 5, Board 5, and cycle-1
+palette. No Level-22-specific presentation calibration exists; canonical Shape
+6 presentation is shared across every level using Shape 6. Ordinary supply is
+25 with a seven-record physical envelope. Flippers are 0-4, Tankers 1-2,
+Spikers 1-2, Pulsars 1-3, and Fuseballs 1-1. Fixed minima and variable
+remaining selection produce mixed fixed/variable composition.
+
+**ROM-BACKED - TANKER CARGO:** the effective `$16` cargo vector is
+`tanker_load = [$01,$01,$01,$01]`; Level 22 Tankers carry two Flippers.
+Reusable cargo-group semantics are `$01` -> two Flippers, `$02` -> two
+Pulsars, and `$03` -> two Fuseballs (ROM Fuzzballs). The selected group
+produces a homogeneous pair from one Tanker. This records group meanings, not
+which later levels select them. Level 22 ordinary Fuseballs are independent
+ordinary enemies, not Tanker cargo.
+
+**PROJECT TRANSLATIONS / SHARED ACTORS:** starting Spike raw `$D4` maps to
+approximately 28.571428 host units. Flipper movement program `$0B` is
+`EightAdvanceTurn`; raw Flipper/Tanker speed `$94` maps to 3.375 host units.
+Spikers are 1-2 with raw speed `$D8` and use the accepted shared Spiker
+lifecycle. Pulsars are 1-3 with threshold `$A0`, beat `$04`, flip rate `$14`,
+and medium/default firing disabled. Fuseballs are 1-1 with movement flag
+`$40` and probability `$C0`, using the accepted shared Fuseball lifecycle.
+Medium/default firing uses raw holdoff `$14` as a 20-tick project cadence,
+three active enemy-shot slots from last-slot raw `$02`, and raw shot speed
+`$C0` translated to +3 depth units/tick. These host values are project
+translations, not literal ROM numeric equivalence.
+
+**PROJECT DECISION - PROGRESSION AND TERMINATION:** natural progression is
+Level 21 -> ExitZoom -> Level 22 Approach -> Level 22 Playing. Level 22 is
+the terminal accepted production level; direct startup accepts Level 22 and
+Level 23+ remains unsupported.

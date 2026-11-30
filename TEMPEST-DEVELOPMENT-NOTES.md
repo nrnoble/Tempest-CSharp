@@ -8,11 +8,11 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-21.
+- Accepted production: Levels 1-22.
 - Current candidate: none.
-- Terminal supported level: Level 21.
-- Level 21: manually accepted for production closeout.
-- Level 22+: unsupported.
+- Terminal supported level: Level 22.
+- Level 22: manually accepted for production closeout.
+- Level 23+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -667,6 +667,12 @@ The Level Complete, Game Over, score, and lives displays already exist and shoul
 ## Automated Testing Policy
 
 Automated tests are valuable but are not sufficient proof that graphical gameplay works.
+
+Actual-production presentation tests that read mutable process-global
+`Projection.K` or `Projection.ZOffset` must use the existing non-parallel xUnit
+collection `Level 2 tests`. Preserve their output oracles; serialization
+prevents cross-test projection-state interference without changing production
+behavior.
 
 The Egg feature demonstrated this clearly: an early implementation passed its test suite but initially produced no visible Eggs in the running game because runtime integration still required correction.
 
@@ -5078,3 +5084,42 @@ shape pairs are enrolled without per-level presentation exceptions.
 **PROGRESSION/BOUNDARY:** natural progression is Level 20 -> ExitZoom ->
 Level 21. Level 21 is the terminal supported production level; direct startup
 accepts Level 21, and Level 22 and later remain unsupported and unreachable.
+
+## Level 22 final closeout - 2026-11-30
+
+**PROJECT DECISION - MANUAL ACCEPTANCE:** **LEVEL 22 MANUAL ACCEPTANCE — PASS.**
+Neal manually play-tested and accepts Level 22 gameplay and presentation.
+Enemy composition, Tanker cargo, Spikers, Pulsars, Fuseballs, and wave
+completion/playability are accepted. No Level 22 blocker is reported.
+
+**ROM-BACKED / PROJECT TRANSLATION - IDENTITY AND WAVE:** displayed/effective
+Level 22 uses canonical Shape 6 / Level 6, ROM shape row 5, Board 5, and
+cycle-1 palette. Its 25 ordinary identities use a seven-record physical
+envelope. Selector bounds are Flippers 0-4, Tankers 1-2, Spikers 1-2, Pulsars
+1-3, and Fuseballs 1-1; the composition is mixed fixed/variable, not a fixed
+whole-wave tuple.
+
+**ROM-BACKED - TANKER CARGO:** at effective `$16`,
+`tanker_load = [$01,$01,$01,$01]`; Level 22 Tankers carry two Flippers.
+Reusable cargo-group semantics are `$01` = two Flippers, `$02` = two Pulsars,
+and `$03` = two Fuseballs. A single Tanker produces a homogeneous pair. This
+semantic mapping does not claim that any later level selects `$02` or `$03`.
+Level 22 ordinary Fuseballs are separate from Tanker cargo.
+
+**PROJECT TRANSLATIONS / SHARED ACTORS:** starting Spikes use raw `$D4`,
+translated to approximately 28.571428 host units. The Flipper program is `$0B`
+(`EightAdvanceTurn`); raw Flipper/Tanker speed `$94` uses the accepted 3.375
+host translation. Spikers are 1-2 with raw speed `$D8` and the accepted
+shared lifecycle. Pulsars are 1-3 with threshold `$A0`, pulse beat `$04`, and
+flip rate `$14`; medium/default Pulsar firing is disabled. Fuseballs are 1-1
+with movement flag `$40` and probability `$C0`, using the shared Fuseball
+lifecycle. Medium/default firing uses raw holdoff `$14` translated to 20 ticks,
+three active shots from last-slot raw `$02`, and raw shot speed `$C0`
+translated to +3 depth units per tick. Host-space values are project
+translations, not literal ROM numeric equivalence.
+
+**PRESENTATION AND BOUNDARY:** Shape 6 production presentation is shared by
+all levels using Shape 6; Level 22 has no specific presentation calibration.
+Natural progression is Level 21 -> ExitZoom -> Level 22 Approach -> Level 22
+Playing. Level 22 is terminal production; direct startup accepts Level 22 and
+Level 23+ remains unsupported.

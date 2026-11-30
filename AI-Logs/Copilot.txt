@@ -168,3 +168,16 @@ So if this conversation disappears after reboot, in a new conversation you can s
 Continue the Tempest Fuseball work from the saved recovery state.
 
 I should then have enough durable context to pick up from here. The local recovery note and AI logs provide an additional independent backup.
+
+## 2026-11-30 — Level 22 final closeout
+
+LEVEL 22 MANUAL ACCEPTANCE — PASS. Neal accepted Level 22 gameplay and
+presentation, including its
+enemy composition, two-Flipper Tanker cargo, Spiker/Pulsar/Fuseball behavior,
+and wave completion/playability. Levels 1-22 are accepted production; Level 22
+is terminal and Level 23+ remains unsupported. The accepted cargo vector is
+`[$01,$01,$01,$01]`; reusable ROM cargo-group semantics are `$01` two
+Flippers, `$02` two Pulsars, `$03` two Fuseballs. Actual-production
+presentation tests using mutable global projection state are serialized in the
+existing non-parallel xUnit collection. See
+`AI-Logs/Reports/2026-11-30-level22-final-closeout-resume-report.md`.

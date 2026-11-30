@@ -70,9 +70,9 @@ public static class RomTubeMappingCatalog
         if (displayedLevel < 1)
             throw new ArgumentOutOfRangeException(nameof(displayedLevel), displayedLevel,
                 "Tempest displayed levels start at 1.");
-        if (displayedLevel > 21)
+        if (displayedLevel > 22)
             throw new ArgumentOutOfRangeException(nameof(displayedLevel), displayedLevel,
-                "Only bounded Level 21 cycle reuse is supported.");
+                "Only bounded Level 22 cycle reuse is supported.");
         int cycleIndex = ((displayedLevel - 1) & 15);
         return ShapeRowsByDisplayedLevel[cycleIndex];
     }
