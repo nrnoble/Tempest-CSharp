@@ -93,15 +93,18 @@ this closeout.
 
 ## Staged files
 
-The final staged set will be limited to accepted Level 21 production and tests,
-generic repeated-shape renderer/test correction, final durable documentation,
-and relevant Level 21 AI prompt/report artifacts. Protected recordings,
+The staged set was limited to accepted Level 21 production and tests, generic
+repeated-shape renderer/test correction, final durable documentation, and
+relevant Level 21 AI prompt/report artifacts. Protected recordings,
 screenshots/videos, ROM/reference assets, private scratchpads, and unrelated
-local files are excluded.
+local files were excluded.
 
 ## Git closeout
 
-- Commit SHA: pending completion of the final closeout commit
-- Push result: pending
-- GitHub verification: pending
-- Final worktree: pending final commit/push and independent verification
+- Closeout commit SHA: `1d26f62ee27598ef6ee7aa441843125f561a35c7`
+- Closeout commit message: `Complete accepted Level 21 production`
+- Push result: PASS; `master` advanced from `da8c2bf` to `1d26f62`
+- GitHub verification: PASS; the commit exists on master, Level 21 production
+  source and the canonical repeated-shape correction are remote, and the durable
+  checkpoint records accepted Levels 1-21 with Level 22+ unsupported
+- Final worktree: pending the final report-artifact commit and push
