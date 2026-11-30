@@ -72,8 +72,10 @@ No interactive game was launched for manual acceptance.
 - Upstream: `origin/master`
 - Production closeout commit SHA: `1b58b81fb7d96a8b2ed90dbdece19d4f7d4c43a`
 - Commit message: `Complete accepted Level 20 production`
-- Push: pending final report update
-- GitHub verification: pending
+- Push: PASS — `master` pushed normally to `origin/master`
+- GitHub verification: PASS — `master` resolves to `d275793591faaa76b800d019b2cb2a448afaf66b`;
+  the production closeout commit and report commit are present, key Level 20
+  source exists remotely, and the pushed branch is not protected
 
 Protected TEMP, UserData, Videos, ROM/reference assets, private scratchpads,
 negative Level 20 recordings, and unrelated work remain excluded from the
