@@ -1,6 +1,6 @@
 # Tempest Post-Level-32 Architecture Experiment Plan
 
-STATUS: FUTURE PLAN — NOT YET AUTHORIZED FOR EXECUTION  
+STATUS: FUTURE PLAN — NOT YET AUTHORIZED FOR EXECUTION
 TRIGGER: Only after Level 32 is manually accepted, closed, committed, and pushed
 
 This is a durable planning document, not current behavior authority. It
