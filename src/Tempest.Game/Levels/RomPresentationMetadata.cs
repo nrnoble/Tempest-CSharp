@@ -63,19 +63,23 @@ public static class RomTubeMappingCatalog
     public static IReadOnlyList<int> DisplayedLevels1To16 => ShapeRowsByDisplayedLevel;
     public static IReadOnlyList<int> FirstCycleShapeRows => ShapeRowsByDisplayedLevel;
 
-    // ROM-BACKED get_tube_no: subtract 16 repeatedly, then remap the retained 16-level index.
-    // Level 17 therefore resolves to shape row 0 / canonical Level 1 geometry.
+    // ROM-BACKED get_tube_no: remap the displayed level within the repeating 16-shape cycle.
+    // This presentation lookup is intentionally independent of the playable campaign boundary.
     public static int ResolveShapeRow(int displayedLevel)
     {
         if (displayedLevel < 1)
             throw new ArgumentOutOfRangeException(nameof(displayedLevel), displayedLevel,
                 "Tempest displayed levels start at 1.");
-        if (displayedLevel > 24)
-            throw new ArgumentOutOfRangeException(nameof(displayedLevel), displayedLevel,
-                "Only bounded Level 24 cycle reuse is supported.");
         int cycleIndex = ((displayedLevel - 1) & 15);
         return ShapeRowsByDisplayedLevel[cycleIndex];
     }
+
+    /// <summary>
+    /// Resolves the canonical first-cycle presentation owner without implying that the
+    /// displayed level has a playable campaign configuration.
+    /// </summary>
+    public static int CanonicalOwnerForDisplayedLevel(int displayedLevel) =>
+        FirstDisplayedLevelForShapeRow(ResolveShapeRow(displayedLevel));
 
     public static int FirstDisplayedLevelForShapeRow(int shapeRow)
     {
@@ -171,45 +175,42 @@ public static class RomPresentationMetadataCatalog
 
     public static RomPresentationMetadata ForDisplayedLevel(int displayedLevel)
     {
-        if (displayedLevel == Level10.DisplayedLevel)
-            return Level10;
-        if (displayedLevel == Level11.DisplayedLevel)
-            return Level11;
-        if (displayedLevel == Level12.DisplayedLevel)
-            return Level12;
-        if (displayedLevel == Level13.DisplayedLevel)
-            return Level13;
-        if (displayedLevel == Level14.DisplayedLevel)
-            return Level14;
-        if (displayedLevel == Level15.DisplayedLevel)
-            return Level15;
-        if (displayedLevel == Level16.DisplayedLevel)
-            return Level16;
-        if (displayedLevel < 1)
-            throw new ArgumentOutOfRangeException(
-                nameof(displayedLevel),
-                displayedLevel,
-                "ROM presentation metadata starts at displayed Level 1.");
-        if (displayedLevel > 16)
-        {
-            int shapeRow = RomTubeMappingCatalog.ResolveShapeRow(displayedLevel);
-            RomPresentationMetadata canonicalShape = ProductionLevels.SingleOrDefault(
-                metadata => metadata.TubeTableIndex == shapeRow)
-                ?? throw new ArgumentOutOfRangeException(
-                    nameof(displayedLevel), displayedLevel,
-                    $"No canonical production metadata is cataloged for shape row {shapeRow}.");
-            return new RomPresentationMetadata(
-                displayedLevel,
-                shapeRow,
-                canonicalShape.ScaleRaw,
-                canonicalShape.CameraHeightRaw,
-                canonicalShape.ScreenYOffsetLowRaw,
-                canonicalShape.ScreenYOffsetHighRaw,
-                canonicalShape.OpenRaw,
-                canonicalShape.FlipperScaleLowRaw,
-                canonicalShape.FlipperScaleHighRaw);
-        }
+        int canonicalOwner =
+            RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(displayedLevel);
+        RomPresentationMetadata ownerMetadata =
+            ForCanonicalOwnerLevel(canonicalOwner);
+        if (displayedLevel == canonicalOwner)
+            return ownerMetadata;
 
-        return ProductionLevels[displayedLevel - 1];
+        return new RomPresentationMetadata(
+            displayedLevel,
+            ownerMetadata.TubeTableIndex,
+            ownerMetadata.ScaleRaw,
+            ownerMetadata.CameraHeightRaw,
+            ownerMetadata.ScreenYOffsetLowRaw,
+            ownerMetadata.ScreenYOffsetHighRaw,
+            ownerMetadata.OpenRaw,
+            ownerMetadata.FlipperScaleLowRaw,
+            ownerMetadata.FlipperScaleHighRaw);
+    }
+
+    public static RomPresentationMetadata ForCanonicalOwnerLevel(int canonicalOwnerLevel)
+    {
+        if (canonicalOwnerLevel is < 1 or > 16)
+            throw new ArgumentOutOfRangeException(
+                nameof(canonicalOwnerLevel), canonicalOwnerLevel,
+                "Canonical presentation owners are the first-cycle Levels 1-16.");
+
+        return canonicalOwnerLevel switch
+        {
+            10 => Level10,
+            11 => Level11,
+            12 => Level12,
+            13 => Level13,
+            14 => Level14,
+            15 => Level15,
+            16 => Level16,
+            _ => ProductionLevels[canonicalOwnerLevel - 1]
+        };
     }
 }

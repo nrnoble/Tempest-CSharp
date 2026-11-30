@@ -194,6 +194,8 @@ public sealed class Tanker : Enemy
              TankerReleaseKind.SuperZapperDestruction))
             throw new ArgumentOutOfRangeException(nameof(releaseKind));
 
+        if (configuration.UsesLevel25RomWavePolicy)
+            return TankerCargoMovementProgram.Straight07;
         if (configuration.BelowRimFlipperProgram ==
             BelowRimFlipperProgram.EightAdvanceTurn)
             return TankerCargoMovementProgram.EightAdvanceTurn;

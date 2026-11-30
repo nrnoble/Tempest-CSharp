@@ -22,7 +22,8 @@ public sealed class GameplayPlaybackSession
 	public GameplayPlaybackSession(
 		GameplayStartupConfiguration startupConfiguration,
 		PlayerInputReplay replay,
-		IAudioEvents? audioEvents = null)
+		IAudioEvents? audioEvents = null,
+		bool invincible = false)
 	{
 		StartupConfiguration = startupConfiguration ??
 			throw new ArgumentNullException(nameof(startupConfiguration));
@@ -37,7 +38,7 @@ public sealed class GameplayPlaybackSession
 				"The replay production level must match its startup configuration.", nameof(replay));
 
 		this.audioEvents = audioEvents ?? SilentAudioEvents.Instance;
-		Game = new TempestGame(startupConfiguration, this.audioEvents);
+		Game = new TempestGame(startupConfiguration, this.audioEvents, invincible);
 	}
 
 	public bool StepForward()
@@ -82,7 +83,7 @@ public sealed class GameplayPlaybackSession
 				$"The target boundary must be between 0 and {RecordingDurationTicks}.");
 
 		GameplayPlaybackSession reconstructed = new(
-			StartupConfiguration, replay, SilentAudioEvents.Instance);
+			StartupConfiguration, replay, SilentAudioEvents.Instance, Game.Invincible);
 		reconstructed.RunToBoundary(targetBoundary);
 		// Retain the visible sink on the replacement session for subsequent reconstructions.
 		reconstructed.audioEvents = audioEvents;

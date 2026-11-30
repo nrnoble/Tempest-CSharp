@@ -126,17 +126,19 @@ public static class AtariPresentationAdapter
 
 	public static bool HasModelFrameMapping(int displayedLevel)
 	{
-		if (displayedLevel > 16)
-		{
-			if (displayedLevel > 24)
-				return false;
-			int canonicalLevel = RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(
-				RomTubeMappingCatalog.ResolveShapeRow(displayedLevel));
-			return canonicalLevel is 1 or 2 or 3 or 4 or 5 or 6 or 7 or 8;
-		}
+		if (displayedLevel < 1)
+			return false;
 
-		return displayedLevel is 1 or 2 or 3 or 4 or 5 or 7 or 8 or 9 or 10 or
-			11 or 12 or 13 or 14 or 15 or 16;
+		int canonicalOwner =
+			RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(displayedLevel);
+		// Shape 6 has no scalar model-frame mapping. Its accepted repeated-cycle
+		// renderer path uses the separate Level 6 projection while direct Level 6
+		// remains on its explicit opt-in path.
+		if (canonicalOwner == 6)
+			return displayedLevel != canonicalOwner;
+
+		return canonicalOwner == 4 ||
+			TryGetModelFrameMappingForCanonicalOwner(canonicalOwner, out _);
 	}
 
 	public static AtariPresentationProjection ProjectLevel5(
@@ -262,6 +264,8 @@ public static class AtariPresentationAdapter
 		float tubeDepthYGain = DefaultTubeDepthYGain)
 	{
 		ArgumentNullException.ThrowIfNull(metadata);
+		int canonicalOwner =
+			RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(displayedLevel);
 		if (!float.IsFinite(level2VerticalAspectFactor) || level2VerticalAspectFactor <= 0)
 			throw new ArgumentOutOfRangeException(nameof(level2VerticalAspectFactor),
 				"The Level 2 vertical aspect factor must be positive and finite.");
@@ -271,7 +275,7 @@ public static class AtariPresentationAdapter
 		if (!float.IsFinite(tubeDepthYGain))
 			throw new ArgumentOutOfRangeException(nameof(tubeDepthYGain),
 				"The development tube depth Y gain must be finite.");
-		(float unitsPerRawUnit, int yOrientation) = RomTubeMappingCatalog.ResolveShapeRow(displayedLevel) == 3
+		(float unitsPerRawUnit, int yOrientation) = canonicalOwner == 4
 			? (1, 1)
 			: GetModelFrameMapping(displayedLevel);
 		ValidateMetadata(displayedLevel, metadata);
@@ -310,7 +314,7 @@ public static class AtariPresentationAdapter
 		if (nearDenominator == 0)
 			throw new InvalidOperationException("The Atari near camera denominator must be non-zero.");
 
-		if (RomTubeMappingCatalog.ResolveShapeRow(displayedLevel) == 3)
+		if (canonicalOwner == 4)
 		{
 			float denominator = z + zOffset;
 			EnsureFinite(denominator, "Level 4 camera denominator");
@@ -368,7 +372,7 @@ public static class AtariPresentationAdapter
 			};
 		}
 
-		if (RomTubeMappingCatalog.ResolveShapeRow(displayedLevel) == 1)
+		if (canonicalOwner == 2)
 		{
 			// Preserve Level 2's C# depth and shape; ROM reciprocal depth and signed Y2D would
 			// alter the established presentation frame.
@@ -402,7 +406,7 @@ public static class AtariPresentationAdapter
 			};
 		}
 
-		if (RomTubeMappingCatalog.ResolveShapeRow(displayedLevel) == 2)
+		if (canonicalOwner == 3)
 		{
 			// Preserve the canonical Shape 3 production composition for every repeated cycle.
 			// The Atari reciprocal and signed Y2D terms would clip the near rim and reverse
@@ -473,7 +477,7 @@ public static class AtariPresentationAdapter
 		if (tubeDepthYGain != DefaultTubeDepthYGain)
 		{
 			double drift;
-			if (displayedLevel == 16)
+			if (canonicalOwner == 16)
 			{
 				// PROJECT TRANSLATION: Level 16's ROM camera height equals AtariCenter,
 				// so camera-origin drift is zero. Scale model-Y depth displacement instead.
@@ -491,14 +495,14 @@ public static class AtariPresentationAdapter
 			}
 			screenY = (float)(screenY + ((double)tubeDepthYGain - 1) * drift);
 		}
-		if (displayedLevel == 8)
+		if (canonicalOwner == 8)
 			screenY += Level8VerticalPlacement;
-		if (displayedLevel == 9)
+		if (canonicalOwner == 9)
 			screenY += Level9VerticalPlacement;
 		// PROJECT TRANSLATION: repeated Shape 7 uses its canonical Level 7 placement.
-		if (metadata.TubeTableIndex == RomTubeMappingCatalog.ResolveShapeRow(7))
+		if (canonicalOwner == 7)
 			screenY += Level7VerticalPlacement;
-		if (displayedLevel == 10)
+		if (canonicalOwner == 10)
 			screenY += Level10VerticalPlacement;
 
 		float localScaleDenominator = unitsPerRawUnit * pointDenominator;
@@ -526,7 +530,7 @@ public static class AtariPresentationAdapter
 	}
 
 	public static AtariModelFrameMapping GetAffineModelFrameMapping(int displayedLevel) =>
-	RomTubeMappingCatalog.ResolveShapeRow(displayedLevel) == 3
+	RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(displayedLevel) == 4
 		? Level4ModelFrame
 		: throw new ArgumentOutOfRangeException(nameof(displayedLevel), displayedLevel,
 			"No independent-axis Atari model-frame mapping is established for this level.");
@@ -534,26 +538,48 @@ public static class AtariPresentationAdapter
 	public static (float UnitsPerRawUnit, int YOrientation) GetModelFrameMapping(
 	int displayedLevel)
 	{
-		if (displayedLevel > 16)
-			displayedLevel = RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(
-				RomTubeMappingCatalog.ResolveShapeRow(displayedLevel));
+		int canonicalOwner =
+			RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(displayedLevel);
+		if (TryGetModelFrameMappingForCanonicalOwner(canonicalOwner, out var mapping))
+			return mapping;
 
-		return displayedLevel switch
+		throw new ArgumentOutOfRangeException(nameof(displayedLevel), canonicalOwner,
+			"No Atari presentation model-frame mapping is established for this canonical owner.");
+	}
+
+	private static bool TryGetModelFrameMappingForCanonicalOwner(
+		int canonicalOwner,
+		out (float UnitsPerRawUnit, int YOrientation) mapping)
+	{
+		switch (canonicalOwner)
 		{
-			1 => (25f / 14f, 1),
+			case 1:
+				mapping = (25f / 14f, 1);
+				return true;
 			// Approximate Level 2 fit; comparison index alignment is not production reindexing.
-			2 => (1.436688312f, 1),
+			case 2:
+				mapping = (1.436688312f, 1);
+				return true;
 			// Approximate Level 3 fit; the comparison-only +2 index alignment is not production reindexing.
-			3 => (1.756696429f, 1),
+			case 3:
+				mapping = (1.756696429f, 1);
+				return true;
 			// PROJECT TRANSLATION: Level 7's established model-frame mapping.
-			7 => (1.678958593f, 1),
+			case 7:
+				mapping = (1.678958593f, 1);
+				return true;
 			// Canonical Shape 5 / cross reuse for displayed Level 5 and repeated cycle Level 21.
-			5 => (25f / 14f, -1),
+			case 5:
+				mapping = (25f / 14f, -1);
+				return true;
 			// Reuse established raw-tube normalization. Per-level gains and offsets are applied separately.
-			8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 => (25f / 14f, -1),
-			_ => throw new ArgumentOutOfRangeException(nameof(displayedLevel), displayedLevel,
-				"No Atari presentation model-frame mapping is established for this level.")
-		};
+			case 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16:
+				mapping = (25f / 14f, -1);
+				return true;
+			default:
+				mapping = default;
+				return false;
+		}
 	}
 
 	private static void ValidateMetadata(int displayedLevel, RomPresentationMetadata metadata)

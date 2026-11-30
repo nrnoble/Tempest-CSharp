@@ -8,11 +8,11 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-24.
+- Accepted production: Levels 1-25.
 - Current candidate: none.
-- Terminal supported level: Level 24.
-- Level 24: manually accepted for production.
-- Level 25+: unsupported.
+- Terminal supported level: Level 25.
+- Level 25: manually accepted for production.
+- Level 26+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5218,3 +5218,59 @@ Level 23 -> ExitZoom -> Level 24 Approach -> Level 24 Playing. Level 24 is
 terminal accepted production; the established terminal-boundary advancement
 rule remains in force. Direct startup accepts Level 24; Level 25+ remains
 unsupported.
+
+## Accepted production Level 25
+
+**LEVEL 25 MANUAL ACCEPTANCE — PASS:** Neal reports Level 25 gameplay and
+presentation pass manual testing. Level 24 -> 25 progression, enemy behavior,
+Tanker cargo, Flippers, Spikers, Pulsars, Fuseballs, firing/playability,
+completion, and recorded playback work without error. No remaining Level 25
+blocker is reported. The broader deferred Pulsar observation issue remains
+dormant and was not reopened.
+
+**PROJECT DECISION / ROM-BACKED CONFIGURATION:** displayed/effective Level 25
+uses canonical presentation owner Level 9, canonical Shape 14 / ROM shape row
+13, Board 13, and palette cycle 1. There is no Level-25-specific calibration;
+Level 25 reuses the accepted Level 9 presentation geometry and calibration.
+The ordinary enemy supply is 28 in a seven-slot physical envelope. Dynamic
+selector bounds are Flippers 0-4 with ordinary selection disabled, Tankers
+1-1, Spikers 1-2, Pulsars 2-2, and Fuseballs 1-1.
+
+Raw starting Spike `$C0` translates to accepted host height 85.714.
+Flipper/Tanker host speed is 3.28125, Spiker host speed 1.5, and fixed Pulsar
+host speed 1.375. These host values are accepted project translations of the
+raw ROM values, not claimed as ROM numeric identity.
+
+**PROJECT TRANSLATION — ORDINARY FLIPPERS:** ordinary Level 25 Flippers use
+ROM selector `$53` mapped to the existing `Level9SpikeSensitive` C# semantic
+strategy. The route advances, inspects the current-lane Spike, flips using
+existing direction state when the gate is met, continues/ends the flip,
+resumes movement, and hands off to the shared rim lifecycle. This does not
+change frozen Levels 5, 9, 13, or 21 mappings.
+
+**PROJECT TRANSLATION — TANKER CARGO:** Level 25 Tanker cargo remains separate
+from ordinary `$53` behavior. The accepted cargo group is the straight `$07`
+route carrying one pair of two Flippers; there is no inferred mixed cargo.
+
+Pulsar threshold `$A0`, pulse beat `$04`, and flip rate `$14` use the existing
+Pulsar configuration; medium/default Pulsar firing remains disabled. Fuseballs
+use the Level 25 accepted `$00/$C0` movement/probability configuration and
+shared actor behavior. Medium/default firing uses 20-tick holdoff, three active
+enemy-shot slots, and accepted +3 host enemy-shot speed.
+
+**PROGRESSION AND TERMINATION:** `Level 24 -> ExitZoom -> Level 25 Approach ->
+Level 25 Playing`. Level 25 is the terminal accepted production level.
+Direct startup accepts Levels 1-25. Level 26+ remains unsupported.
+
+**CANONICAL PRESENTATION CONSOLIDATION:** all 16 first-cycle canonical
+presentation owners resolve through one shared owner lookup. Presentation
+lookup is separate from campaign support, and repeated levels inherit existing
+owner metadata/model-frame/calibration without per-level presentation copies.
+The accepted Levels 1-24 presentation endpoints remain exact.
+
+**GLOBAL DEVELOPMENT-ONLY INVINCIBILITY:** the global `--invincible` diagnostic
+is manually accepted and preserves enemy behavior while suppressing Blaster
+destruction and life decrement. It applies to every supported level
+automatically, has no level-specific restriction, and does not extend the
+supported boundary or classify invincibility as arcade behavior. Unsupported
+levels remain unsupported.

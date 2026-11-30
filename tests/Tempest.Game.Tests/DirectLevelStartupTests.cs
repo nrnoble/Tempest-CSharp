@@ -107,7 +107,7 @@ public sealed class DirectLevelStartupTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level22Production));
         Assert.Same(LevelConfiguration.Level24Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level23Production));
-        Assert.Same(LevelConfiguration.Level24Production, LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level25Production, LevelProgression.GetLastProductionLevel());
 
         TempestGame levelEleven = new(startingProductionLevel: 11);
         Assert.Same(LevelConfiguration.Level11Production,

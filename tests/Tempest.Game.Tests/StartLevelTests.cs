@@ -149,15 +149,15 @@ public sealed class StartLevelTests
     }
 
     [Fact]
-    public void TerminalLevelTwentyFourCompletionRestartsAtLevelOne()
+    public void TerminalLevelTwentyFiveCompletionRestartsAtLevelOne()
     {
-        TempestGame game = new(startingProductionLevel: 24, startingLives: 5);
+        TempestGame game = new(startingProductionLevel: 25, startingLives: 5);
         game.Score.Add(1234);
 
         CompleteWaveAndExit(game);
 
         Assert.True(game.LevelComplete);
-        Assert.Same(LevelConfiguration.Level24Production, game.CurrentLevel.Configuration);
+        Assert.Same(LevelConfiguration.Level25Production, game.CurrentLevel.Configuration);
         game.RunOneStep(restartPressed: true);
         Assert.Same(LevelConfiguration.Level1, game.CurrentLevel.Configuration);
         Assert.Equal(0, game.Score.Score);
@@ -172,7 +172,7 @@ public sealed class StartLevelTests
             ["--start-level"], ["--start-level", "--lives", "5"],
             ["--start-level", "abc"], ["--start-level", "0"],
             ["--start-level", "-1"],
-            ["--start-level", "25"],
+            ["--start-level", "26"],
             ["--start-level", "999999999999999"], ["--start-level=11"],
             ["--start-level", "11", "--start-level", "12"],
             ["--start-level", "11", "--level", "11"],
@@ -526,13 +526,7 @@ public sealed class StartLevelTests
         for (int tick = 0; tick < LevelApproach.DurationTicks; tick++)
             game.RunOneStep();
         Assert.Equal(LevelState.Playing, game.State);
-        CompleteWaveAndExit(game);
-        Assert.True(game.LevelComplete);
         Assert.Same(LevelConfiguration.Level24Production, game.CurrentLevel.Configuration);
-        game.RunOneStep(restartPressed: true);
-        Assert.Same(LevelConfiguration.Level1, game.CurrentLevel.Configuration);
-        Assert.Equal(0, game.Score.Score);
-        Assert.Equal(7, game.Player.Lives);
     }
 
     [Theory]

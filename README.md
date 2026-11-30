@@ -161,8 +161,8 @@ play and exit from the arcade controller without reaching for the keyboard.
 
 `--level N` starts a fresh game directly at an implemented production level.
 Production starts follow the ordinary campaign progression; `--level` is not a
-selector that makes production starts terminal. The current production chain
-is Levels 1–16, with Level 16 terminal for the current production scope:
+selector that makes production starts terminal. The current production chain is Levels 1–25, with Level 25 terminal for the
+current production scope:
 
 ```powershell
 dotnet run --project src\Tempest.Game -- --level 5 --lives 10
@@ -175,6 +175,25 @@ currently accept the same production levels and have the same continuing behavio
 Level-specific `--levelN-test` and scenario selectors remain separate
 development diagnostics, not production campaign selectors. `--lives` remains
 available in either argument order.
+
+## Development-only global invincible Blaster diagnostic
+
+`--invincible` makes the active Blaster immune to enemy destruction while
+preserving enemy simulation and player controls. It is a valueless
+`DEVELOPMENT-ONLY` runtime option with no level restrictions: every currently
+supported level and every later supported level inherits the shared behavior
+automatically. It does not enable unsupported levels.
+
+```powershell
+dotnet run --project src\Tempest.Game -- --start-level 25 --lives 10 --invincible
+dotnet run --project src\Tempest.Game -- --start-level 25 --lives 10
+```
+
+The option suppresses the normal Blaster-destruction transition, life decrement,
+death presentation and re-entry. Enemy movement, firing, targeting, collision
+evaluation and normal wave obligations remain active. Invincibility is not saved
+as ordinary recording metadata; a recording captures input and startup, while
+runtime invincibility can be enabled separately for live or playback sessions.
 
 Neal manually accepted starting at Level 10 and continuing to Level 11, and
 normal progression from Level 9 through 10, 11, 12 and 13 with score, lives,
@@ -190,15 +209,15 @@ TRANSLATION, not an established arcade-mechanics claim.
 Level 16 is implemented from closed ROM shape row 11, including its ordered
 self-touching 16-lane geometry and production wave policy. Neal has manually
 accepted Level 16 gameplay and Atari presentation; it follows Level 15 and is
-the current terminal production level. Its accepted defaults are Y gain
+an accepted production level. Its accepted defaults are Y gain
 `1.1`, scale `1`, vertical offset `100`, and depth-Y gain `1`. The four
 `--tube-*` options remain runtime overrides. These are manually accepted
 presentation settings, not ROM metadata.
 
-The Atari presentation and per-level calibrations for production Levels 1–16
+The Atari presentation and per-level calibrations for production Levels 1–25
 are manually accepted. Neal also manually accepted selecting that same
 presentation by default for ordinary interactive gameplay after playing the
-complete current production campaign, Levels 1–16, under the promoted default.
+complete current production campaign, Levels 1–25, under the promoted default.
 The default-selection promotion changes no accepted projection, calibration,
 gameplay, or HUD behavior. `--atari-presentation` remains a valueless
 compatibility alias and is redundant for ordinary interactive launches.

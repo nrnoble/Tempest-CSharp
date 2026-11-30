@@ -32,9 +32,8 @@ public readonly record struct AtariPresentationCalibration(
 	{
 		if (displayedLevel > 16)
 		{
-			int shapeRow = RomTubeMappingCatalog.ResolveShapeRow(displayedLevel);
 			return ForDisplayedLevel(
-				RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(shapeRow));
+				RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(displayedLevel));
 		}
 
 		return displayedLevel switch

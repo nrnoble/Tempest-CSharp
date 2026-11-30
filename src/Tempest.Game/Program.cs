@@ -47,6 +47,7 @@ if (args.Contains("--help", StringComparer.Ordinal))
 {
     Console.WriteLine(
         "Interactive gameplay defaults to the accepted Atari portrait presentation.\n" +
+        "  --invincible enables the DEVELOPMENT-ONLY global Blaster diagnostic; enemy threats remain active but cannot destroy the Blaster.\n" +
         "  --atari-presentation is a redundant compatibility alias.\n" +
         "  --baseline-portrait-presentation selects the old portrait projection for development-only comparison.\n" +
         "  --legacy-presentation selects the separate legacy 4:3 presentation.\n" +
@@ -76,6 +77,13 @@ if (args.Contains("--level2-four-flipper-cap-test", StringComparer.Ordinal))
     Console.Error.WriteLine(
         "--level2-four-flipper-cap-test was removed; " +
         "production Level 2 now applies the four-Flipper limit automatically.");
+    return 2;
+}
+
+if (!DebugController.TryParseInvincible(args,
+    out bool invincible, out string? invincibleError))
+{
+    Console.Error.WriteLine(invincibleError);
     return 2;
 }
 
@@ -437,7 +445,8 @@ try
             throw new InvalidOperationException("File playback has no restored startup configuration.");
         PlayerInputReplay replay = playback ??
             throw new InvalidOperationException("File playback has no validated replay.");
-        visiblePlaybackController = new(new GameplayPlaybackSession(startup, replay, audio));
+        visiblePlaybackController = new(new GameplayPlaybackSession(
+            startup, replay, audio, invincible));
     }
     else if (DebugController.UseGameplayPlayback(args))
     {
@@ -445,12 +454,14 @@ try
             throw new InvalidOperationException("The Level 1 playback profile was not initialized.");
         GameplayStartupConfiguration startup = new(1, Player.DefaultStartingLives,
             1.0, replay.RandomSeed);
-        visiblePlaybackController = new(new GameplayPlaybackSession(startup, replay, audio));
+        visiblePlaybackController = new(new GameplayPlaybackSession(
+            startup, replay, audio, invincible));
     }
 
     TempestGame game = visiblePlaybackController?.Session.Game ??
         (gameplayStartupConfiguration is not null
-            ? new TempestGame(gameplayStartupConfiguration, audioEvents: audio)
+            ? new TempestGame(gameplayStartupConfiguration, audioEvents: audio,
+                invincible: invincible)
             : new TempestGame(DebugController.UseSpikerWave(args),
                 random: deterministicSeed is int seed ? new Random(seed) : null,
                 startingLives: DebugController.GetStartingLives(args),
@@ -468,7 +479,8 @@ try
                 rimSpeedMultiplier: rimSpeedMultiplier,
                 startingProductionLevel: startingProductionLevel,
                 level7SpikerSpeedOverride: level7SpikerSpeedOverride,
-                level9SpikerSpeedOverride: level9SpikerSpeedOverride));
+                level9SpikerSpeedOverride: level9SpikerSpeedOverride,
+                invincible: invincible));
     InputSystem input = new();
     VectorRenderer renderer = new(
         game, gameOverDensityMultiplier, atariPresentationEnabled,

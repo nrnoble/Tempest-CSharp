@@ -8,6 +8,43 @@ namespace Tempest.Game.Tests;
 public sealed class DebugControllerTests
 {
     [Fact]
+    public void InvincibleFlagParsesGloballyWithSupportedStartsAndLives()
+    {
+        Assert.True(DebugController.TryParseInvincible(
+            [], out bool omitted, out string? omittedError));
+        Assert.False(omitted);
+        Assert.Null(omittedError);
+
+        foreach (string[] arguments in new[]
+        {
+            new[] { "--invincible" },
+            new[] { "--start-level", "1", "--lives", "10", "--invincible" },
+            new[] { "--start-level", "16", "--lives", "10", "--invincible" },
+            new[] { "--start-level", "24", "--lives", "10", "--invincible" }
+        })
+        {
+            Assert.True(DebugController.TryParseInvincible(
+                arguments, out bool enabled, out string? error));
+            Assert.True(enabled);
+            Assert.Null(error);
+        }
+
+        Assert.False(DebugController.TryParseInvincible(
+            ["--invincible", "--invincible"], out bool duplicate, out string? duplicateError));
+        Assert.False(duplicate);
+        Assert.Equal("--invincible may be specified only once.", duplicateError);
+
+        Assert.False(DebugController.TryParseInvincible(
+            ["--invincible=true"], out bool malformed, out string? malformedError));
+        Assert.False(malformed);
+        Assert.Equal("--invincible takes no value.", malformedError);
+
+        Assert.False(DebugController.TryParseInvincible(
+            ["--invincibile"], out _, out string? nearMatchError));
+        Assert.Equal("Unknown invincibility option '--invincibile'; use --invincible.", nearMatchError);
+    }
+
+    [Fact]
     public void StartingLevelIsOptionalAndIndependentOfLivesArgumentOrder()
     {
         Assert.True(DebugController.TryParseStartingLevel([], out int? omitted, out string? omittedError));
@@ -293,7 +330,7 @@ public sealed class DebugControllerTests
         Assert.False(DebugController.TryParseStartingLevel(
             ["--level", value], out int? selected, out string? error));
         Assert.Null(selected);
-        Assert.Contains("implemented production campaign level (currently ending at Level 24)", error);
+        Assert.Contains("implemented production campaign level (currently ending at Level 25)", error);
     }
 
     [Fact]

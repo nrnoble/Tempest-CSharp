@@ -97,6 +97,43 @@ public readonly record struct TubeVerticalOffsetOptions(
 /// </summary>
 public sealed class DebugController
 {
+	public static bool TryParseInvincible(
+		IReadOnlyList<string> arguments,
+		out bool invincible,
+		out string? error)
+	{
+		invincible = false;
+		error = null;
+		int optionIndex = -1;
+
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			string option = arguments[index];
+			if (option.StartsWith("--invincible=", StringComparison.Ordinal))
+			{
+				error = "--invincible takes no value.";
+				return false;
+			}
+			if (option.StartsWith("--invincib", StringComparison.Ordinal) &&
+				option != "--invincible")
+			{
+				error = $"Unknown invincibility option '{option}'; use --invincible.";
+				return false;
+			}
+			if (option != "--invincible")
+				continue;
+			if (optionIndex >= 0)
+			{
+				error = "--invincible may be specified only once.";
+				return false;
+			}
+			optionIndex = index;
+		}
+
+		invincible = optionIndex >= 0;
+		return true;
+	}
+
 	public static bool TryParseBackgroundOpacityOptions(
 		IReadOnlyList<string> arguments,
 		out BackgroundOpacityOptions options,
@@ -1292,6 +1329,9 @@ public sealed class DebugController
 					return false;
 				continue;
 			}
+
+			if (option == "--invincible")
+				continue;
 
 			if (option == "--background-opacity")
 			{

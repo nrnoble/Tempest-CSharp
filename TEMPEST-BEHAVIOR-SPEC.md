@@ -4169,3 +4169,47 @@ literal ROM/host numeric equivalence.
 Level 23 -> ExitZoom -> Level 24 Approach -> Level 24 Playing. Level 24 is
 terminal accepted production; Level 25+ remains unsupported under the
 established terminal-boundary advancement rule.
+
+## Accepted production Level 25
+
+**ARCADE VERIFIED — MANUAL ACCEPTANCE:** **LEVEL 25 MANUAL ACCEPTANCE — PASS.**
+Neal reports Level 25 gameplay and presentation pass manual testing; Level
+24 -> 25 progression, enemy behavior, Tanker cargo, Flippers, Spikers,
+Pulsars, Fuseballs, firing/playability/completion, and recorded playback all
+pass. No remaining Level 25 blocker is reported. This acceptance is not Level
+26 evidence.
+
+**ROM-BACKED / PROJECT TRANSLATION — CONFIGURATION:** displayed/effective
+Level 25 uses canonical owner Level 9, canonical Shape 14 / ROM shape row 13,
+Board 13, and palette cycle 1. It has no Level-25-specific calibration.
+Ordinary enemy supply is 28 with seven physical enemy slots. Bounds are
+Flippers 0-4 with ordinary selection disabled, Tankers 1-1, Spikers 1-2,
+Pulsars 2-2, and Fuseballs 1-1. Starting Spike raw `$C0` translates to
+accepted host height 85.714.
+
+The ordinary Flipper route uses ROM `$53` translated to the existing
+`Level9SpikeSensitive` C# strategy: post-advance current-lane Spike gate,
+existing-direction flip, continuation, resumed movement, and shared rim
+handoff. This is an accepted PROJECT TRANSLATION, not a claim of C# route
+equivalence at unrelated levels. Tanker cargo is separate: straight `$07`
+Flipper cargo, with no mixed cargo.
+
+Accepted host speeds are Flipper/Tanker 3.28125, Spiker 1.5, and fixed Pulsar
+1.375. Pulsar threshold `$A0`, pulse `$04`, and flip rate `$14` use the shared
+Pulsar seam; medium/default Pulsar firing remains disabled. Fuseballs use
+`$00/$C0` and shared behavior. Medium/default firing uses 20-tick holdoff,
+three active enemy-shot slots, and accepted +3 host enemy-shot speed. Raw
+values remain ROM provenance rather than host numeric identity.
+
+**PROJECT DECISION — PRESENTATION AND PROGRESSION:** Level 25 reuses canonical
+Level 9 geometry and accepted calibration through the shared canonical owner
+lookup. Natural progression is `Level 24 -> ExitZoom -> Level 25 Approach ->
+Level 25 Playing`. Level 25 is terminal accepted production; Level 26+ remains
+unsupported.
+
+**DEVELOPMENT ONLY — GLOBAL INVINCIBILITY:** the `--invincible` diagnostic is
+accepted for the shared supported-level path. It suppresses Blaster destruction
+and life/death/re-entry consequences while leaving enemies, firing, targeting,
+collision evaluation, and wave obligations active. It automatically covers all
+supported current/future levels but does not expand supported levels. This is
+not arcade behavior.

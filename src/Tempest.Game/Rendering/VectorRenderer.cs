@@ -314,8 +314,7 @@ public sealed class VectorRenderer
 	private float TubeVerticalOffset => CurrentCalibration.VerticalOffset;
 	private float TubeDepthYGain => CurrentCalibration.TubeDepthYGain;
 	private static int GetCanonicalPresentationLevel(int displayedLevel) =>
-		RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(
-			RomTubeMappingCatalog.ResolveShapeRow(displayedLevel));
+		RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(displayedLevel);
 
 	public void SetGame(TempestGame game)
 	{
@@ -622,7 +621,7 @@ public sealed class VectorRenderer
 			return offset;
 
 		int displayedLevel = game.CurrentLevel.Configuration.DisplayedLevel;
-		if (RomTubeMappingCatalog.ResolveShapeRow(displayedLevel) == 1)
+		if (GetCanonicalPresentationLevel(displayedLevel) == 2)
 			return ScaleLocalOffset(offset, new Vector2(
 				TubeScale,
 				TubeScale * TubeYGain *

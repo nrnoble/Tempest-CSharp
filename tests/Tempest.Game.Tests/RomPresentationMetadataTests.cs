@@ -1,4 +1,5 @@
 using Tempest.Game.Levels;
+using Tempest.Game.Rendering;
 using Xunit;
 
 namespace Tempest.Game.Tests;
@@ -52,7 +53,7 @@ public sealed class RomPresentationMetadataTests
     }
 
     [Fact]
-    public void DisplayedLevelMetadataIncludesLevel23WithinTheBoundedCycle()
+    public void DisplayedLevelMetadataResolvesRepeatedOwnersWithoutEnablingCampaignLevels()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
             () => RomPresentationMetadataCatalog.ForDisplayedLevel(0));
@@ -63,10 +64,25 @@ public sealed class RomPresentationMetadataTests
         Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(21));
         Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(22));
         Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(24));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => RomPresentationMetadataCatalog.ForDisplayedLevel(25));
+        for (int displayedLevel = 25; displayedLevel <= 32; displayedLevel++)
+            Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(displayedLevel));
         Assert.Equal(6,
             RomPresentationMetadataCatalog.ForDisplayedLevel(23).TubeTableIndex);
+        Assert.Same(LevelConfiguration.Level25Production,
+            LevelProgression.GetDirectStartLevel(25));
+        Assert.Same(LevelConfiguration.Level25Production,
+            LevelProgression.GetLastProductionLevel());
+    }
+
+    [Fact]
+    public void CanonicalPresentationOwnerResolvesBothCompleteShapeCycles()
+    {
+        for (int displayedLevel = 1; displayedLevel <= 32; displayedLevel++)
+        {
+            int expectedOwner = ((displayedLevel - 1) % 16) + 1;
+            Assert.Equal(expectedOwner,
+                RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(displayedLevel));
+        }
     }
 
     [Fact]
@@ -83,8 +99,55 @@ public sealed class RomPresentationMetadataTests
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => RomTubeMappingCatalog.ShapeRowForDisplayedLevel(0));
+        Assert.Equal(9, RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(25));
+        Assert.Equal(10, RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(26));
+        Assert.Equal(11, RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(27));
         Assert.Equal(1, RomTubeMappingCatalog.ResolveShapeRow(18));
         Assert.Equal(2, RomTubeMappingCatalog.ResolveShapeRow(19));
+    }
+
+    [Theory]
+    [InlineData(25, 9)]
+    [InlineData(26, 10)]
+    [InlineData(27, 11)]
+    [InlineData(28, 12)]
+    [InlineData(29, 13)]
+    [InlineData(30, 14)]
+    [InlineData(31, 15)]
+    [InlineData(32, 16)]
+    public void FutureRepeatedDisplayIdsResolveOwnerMetadataAndPresentationInputs(
+        int displayedLevel, int canonicalOwner)
+    {
+        RomPresentationMetadata owner =
+            RomPresentationMetadataCatalog.ForCanonicalOwnerLevel(canonicalOwner);
+        RomPresentationMetadata displayed =
+            RomPresentationMetadataCatalog.ForDisplayedLevel(displayedLevel);
+
+        Assert.Equal(canonicalOwner,
+            RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(displayedLevel));
+        Assert.Equal(displayedLevel, displayed.DisplayedLevel);
+        Assert.Equal(owner.TubeTableIndex, displayed.TubeTableIndex);
+        Assert.Equal(owner.ScaleRaw, displayed.ScaleRaw);
+        Assert.Equal(owner.CameraHeightRaw, displayed.CameraHeightRaw);
+        Assert.Equal(owner.ScreenYOffsetCombinedRaw, displayed.ScreenYOffsetCombinedRaw);
+        Assert.Equal(owner.OpenRaw, displayed.OpenRaw);
+        Assert.Equal(owner.FlipperScaleLowRaw, displayed.FlipperScaleLowRaw);
+        Assert.Equal(owner.FlipperScaleHighRaw, displayed.FlipperScaleHighRaw);
+        Assert.True(AtariPresentationAdapter.HasModelFrameMapping(displayedLevel));
+        Assert.Equal(
+            AtariPresentationAdapter.GetModelFrameMapping(canonicalOwner),
+            AtariPresentationAdapter.GetModelFrameMapping(displayedLevel));
+        Assert.Equal(
+            AtariPresentationCalibration.ForDisplayedLevel(canonicalOwner),
+            AtariPresentationCalibration.ForDisplayedLevel(displayedLevel));
+
+        AtariPresentationProjection ownerProjection = AtariPresentationAdapter.Project(
+            canonicalOwner, 13, -9, 600, 512, 0, 400, 400, 0, 0,
+            70, 5, owner);
+        AtariPresentationProjection repeatedProjection = AtariPresentationAdapter.Project(
+            displayedLevel, 13, -9, 600, 512, 0, 400, 400, 0, 0,
+            70, 5, displayed);
+        Assert.Equal(ownerProjection, repeatedProjection);
     }
 
     [Fact]
