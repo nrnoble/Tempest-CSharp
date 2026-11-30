@@ -530,8 +530,14 @@ public sealed class VectorRenderer
 		RomPresentationMetadata metadata =
 			RomPresentationMetadataCatalog.ForDisplayedLevel(displayedLevel);
 		AtariPresentationAdapter.ValidateTopology(metadata, game.CurrentLevel.Definition.Continuous);
+		int adapterDisplayedLevel =
+			canonicalPresentationLevel != displayedLevel
+				? canonicalPresentationLevel
+				: displayedLevel;
+		RomPresentationMetadata adapterMetadata =
+			RomPresentationMetadataCatalog.ForDisplayedLevel(adapterDisplayedLevel);
 		return AtariPresentationAdapter.Project(
-			displayedLevel,
+			adapterDisplayedLevel,
 			x,
 			y,
 			depth,
@@ -543,7 +549,7 @@ public sealed class VectorRenderer
 			approachVerticalOffset,
 			k,
 			zOffset,
-			metadata,
+			adapterMetadata,
 			tubeYGain: TubeYGain,
 			tubeDepthYGain: TubeDepthYGain);
 	}

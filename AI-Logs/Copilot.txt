@@ -187,8 +187,9 @@ existing non-parallel xUnit collection. See
 LEVEL 23 MANUAL ACCEPTANCE - PASS. Neal reports that Level 23 passes all manual
 tests, including gameplay and presentation, Level 22 -> 23 progression, enemy
 composition, two-Flipper Tanker cargo, Spikers/Spikes, Pulsars, Fuseball,
-firing, playability, and completion. Levels 1-23 are accepted production;
-Level 23 is terminal and Level 24+ remains unsupported.
+firing, playability, and completion. At that closeout, Levels 1-23 were
+accepted production and Level 23 was terminal; the Level 24 closeout below
+supersedes that boundary.
 
 The accepted configuration, shared Shape 7 presentation, project translations,
 unresolved raw Fuseball flag semantics, frozen Level 22 discrepancy disposition,
@@ -208,3 +209,27 @@ Production closeout commit:
 (`Complete accepted Level 23 production`), pushed to `origin/master` and
 independently verified on GitHub. The unrelated untracked
 `Reference/arcade/MBUCOD.V05.txt` remains untouched and unstaged.
+
+## 2026-11-30 - Level 24 final closeout
+
+LEVEL 24 MANUAL ACCEPTANCE - PASS. Neal reports gameplay, presentation,
+Level 23 -> 24 progression, composition, Tanker/two-Flipper cargo, Spiker,
+Pulsar, Fuseball, firing, playability, and completion pass. No regressions or
+new bugs were observed; visible `lvl1-16.json` playback works as expected,
+and no Level 24 blocker is reported. Levels 1-24 are accepted production;
+Level 24 is terminal and Level 25+ remains unsupported.
+
+Level 24 uses effective parameter `$18`, canonical shared Shape 8 / Level 8,
+ordinary supply 27, seven physical slots, and `$01` Tanker cargo (two
+Flippers). Ordinary Fuseball support uses the accepted shared lifecycle.
+Fuseball raw `$40/$C0` observable mapping remains a non-blocking uncertainty.
+The frozen Level 22 evidence discrepancy was not reopened.
+
+Validation passed: focused Level 24/progression/cargo/presentation gate
+28/28; all supported repeated-shape production pairs included; Level 1-16
+campaign profile 5/5; protected Level 17-origin playback 2609/2609 with
+`RecordingCompleted`; full solution suite 2163/2163; fresh non-incremental
+Release build with zero warnings/errors; and `git diff --check`. No gameplay
+or presentation patching, profile regeneration, or interactive game launch
+occurred. Final closeout details are in
+`AI-Logs/Reports/2026-11-30-level24-final-closeout-report.md`.

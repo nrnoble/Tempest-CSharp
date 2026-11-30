@@ -4124,5 +4124,48 @@ equivalence.
 
 **PROJECT DECISION - PROGRESSION AND TERMINATION:** natural progression is
 Level 22 -> ExitZoom -> Level 23 Approach -> Level 23 Playing. Level 23 is
-terminal accepted production; direct startup accepts Level 23 and Level 24+
-remains unsupported.
+accepted production; direct startup accepts Level 23. Level 24 is accepted
+production as recorded below.
+
+## Accepted production Level 24
+
+**PROJECT DECISION - MANUAL ACCEPTANCE:** **LEVEL 24 MANUAL ACCEPTANCE — PASS.**
+Manual testing passes for gameplay and presentation, Level 23 -> 24
+progression, enemy composition and Tanker/two-Flipper cargo, Spiker, Pulsar,
+Fuseball, firing, playability, and completion. No regressions or new bugs
+were observed; no Level 24 blocker is reported. Neal reports visible playback
+of `lvl1-16.json` works as expected. Level 25 is not accepted.
+
+**ROM-BACKED / PROJECT TRANSLATION - CONFIGURATION:** displayed Level 24 uses
+effective parameter level `$18`, canonical Shape 8 / Level 8, ROM shape row 7,
+Board 7, and palette cycle 1. It has no Level-24-specific tube calibration;
+canonical Shape 8 presentation is shared across every displayed level using
+Shape 8. Ordinary supply is 27 with physical envelope 7. Bounds are Flippers
+0-5, Tankers 1-1, Spikers 1-2, Pulsars 2-2, and Fuseballs 1-1. Zero-minimum
+ordinary Flippers are excluded, and composition remains mixed fixed/variable.
+The cargo vector is `tanker_load = [$01,$01,$01,$01]`: every Tanker carries
+two Flippers, not Pulsars, Fuseballs, or mixed cargo. Cargo Flippers use
+accepted Tanker cargo behavior.
+
+Starting Spike raw `$C8` maps to approximately 71.42857 host units. The
+ordinary Flipper movement selector is `$19`, but ordinary Flippers are
+ineligible. Raw Flipper/Tanker speed `$9A` has ROM magnitude 3.1875 and the
+accepted host translation is 3.1875. Spikers are 1-2 with raw speed `$D0`,
+accepted 1.5 host speed, and shared fundamental behavior. Pulsars are 2-2
+with threshold `$A0`, pulse beat `$04`, flip rate `$28`, and disabled
+medium/default firing; their shared accepted project movement mapping is
+preserved. The ordinary Fuseball is 1-1 with movement flag `$40`, probability
+`$C0`, and shared Fuseball behavior. Exact observable mapping of the raw
+Fuseball values remains a non-blocking project-translation uncertainty, not a
+new behavior claim.
+
+Medium/default firing translates raw holdoff `$14` to 20 ticks, capacity
+`$02` to three simultaneous enemy-shot slots, and shot speed `$C0` to +3 host
+units/tick. Pulsar firing is disabled; other eligible actors retain shared
+firing policy. These host values are accepted project translations, not
+literal ROM/host numeric equivalence.
+
+**PROJECT DECISION - PROGRESSION AND TERMINATION:** natural progression is
+Level 23 -> ExitZoom -> Level 24 Approach -> Level 24 Playing. Level 24 is
+terminal accepted production; Level 25+ remains unsupported under the
+established terminal-boundary advancement rule.

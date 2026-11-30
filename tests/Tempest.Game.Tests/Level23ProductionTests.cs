@@ -17,8 +17,10 @@ public sealed class Level23ProductionTests
         Assert.Same(level23, LevelProgression.GetDirectStartLevel(23));
         Assert.Same(level23,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level22Production));
-        Assert.Null(LevelProgression.GetNextProductionLevel(level23));
-        Assert.Same(level23, LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level24Production,
+            LevelProgression.GetNextProductionLevel(level23));
+        Assert.Same(LevelConfiguration.Level24Production,
+            LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level7Production.Definition, level23.Definition);
         Assert.Equal((22, 23, 23, 6, 1, 6, 1),
             (level23.ProgressionIndex, level23.DisplayedLevel,
@@ -33,7 +35,7 @@ public sealed class Level23ProductionTests
     }
 
     [Fact]
-    public void DirectStartupAndCommandLineAcceptLevelTwentyThreeButRejectTwentyFour()
+    public void DirectStartupAndCommandLineAcceptLevelTwentyThreeAndLevelTwentyFourBoundary()
     {
         TempestGame game = new(startingProductionLevel: 23, startingLives: 9);
 
@@ -60,9 +62,9 @@ public sealed class Level23ProductionTests
         Assert.True(DebugController.TryParseStartingLevel(
             ["--level", "23"], out int? level, out _));
         Assert.Equal(23, level);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new TempestGame(startingProductionLevel: 24));
-        Assert.Null(LevelProgression.GetDirectStartLevel(24));
+        Assert.Same(LevelConfiguration.Level24Production,
+            LevelProgression.GetProductionLevel(24));
+        Assert.Null(LevelProgression.GetDirectStartLevel(25));
     }
 
     [Fact]

@@ -1042,6 +1042,10 @@ public sealed class TempestGame
                 !Level23WaveSelection.CanAdmitCargoFlipper(
                     CountProductionActiveEnemyUnitsIncludingPulsars()))
                 return null;
+            if (CurrentLevel.Configuration.UsesLevel24RomWavePolicy &&
+                !Level24WaveSelection.CanAdmitCargoFlipper(
+                    CountProductionActiveEnemyUnitsIncludingPulsars()))
+                return null;
             if (CurrentLevel.Configuration.UsesLevel18RomWavePolicy &&
                 !Level18WaveSelection.CanAdmitCargoFlipper(
                     CountProductionActiveEnemyUnitsIncludingPulsars()))
@@ -1068,6 +1072,7 @@ public sealed class TempestGame
                   CurrentLevel.Configuration.UsesLevel21RomWavePolicy ||
                   CurrentLevel.Configuration.UsesLevel22RomWavePolicy ||
                   CurrentLevel.Configuration.UsesLevel23RomWavePolicy ||
+                  CurrentLevel.Configuration.UsesLevel24RomWavePolicy ||
                   CurrentLevel.Configuration.UsesLevel14RomWavePolicy
                     ? egg.MovementDirection
                 : null;
@@ -1260,6 +1265,20 @@ public sealed class TempestGame
                     return null;
                 selectedType = level22SelectedType.Value;
             }
+            else if (CurrentLevel.Configuration.UsesLevel24RomWavePolicy)
+            {
+                Level3OriginalType? level24SelectedType = Level24WaveSelection.SelectOriginalType(
+                    NextRandomInclusive,
+                    tankers.Count,
+                    spikers.Count,
+                    pulsars.Count,
+                    fuseballs.Count,
+                    CountProductionActiveEnemyUnitsIncludingPulsars(),
+                    CountActiveAndLatentFlipperTypeUnits());
+                if (level24SelectedType is null)
+                    return null;
+                selectedType = level24SelectedType.Value;
+            }
             else if (CurrentLevel.Configuration.UsesLevel23RomWavePolicy)
             {
                 Level3OriginalType? level23SelectedType = Level23WaveSelection.SelectOriginalType(
@@ -1304,6 +1323,7 @@ public sealed class TempestGame
                 !CurrentLevel.Configuration.UsesLevel21RomWavePolicy &&
                 !CurrentLevel.Configuration.UsesLevel22RomWavePolicy &&
                 !CurrentLevel.Configuration.UsesLevel23RomWavePolicy &&
+                !CurrentLevel.Configuration.UsesLevel24RomWavePolicy &&
                 !HasLevel5AdmissionDiagnostic &&
                 !HasLevel6AdmissionDiagnostic)
                 Level3WaveSelection.SelectTwoFlipperCargo(NextRandomInclusive);
@@ -1311,6 +1331,11 @@ public sealed class TempestGame
 
         if (selectedType == Level3OriginalType.Spiker)
         {
+            if (CurrentLevel.Configuration.UsesLevel24RomWavePolicy &&
+                (spikers.Count >= Level24WaveSelection.MaximumSpikers ||
+                 !Level24WaveSelection.CanAdmitOriginalType(
+                     Level3OriginalType.Spiker, CountProductionActiveEnemyUnitsIncludingPulsars())))
+                return null;
             if (CurrentLevel.Configuration.UsesLevel23RomWavePolicy &&
                 (spikers.Count >= Level23WaveSelection.MaximumSpikers ||
                  !Level23WaveSelection.CanAdmitOriginalType(
@@ -1355,6 +1380,11 @@ public sealed class TempestGame
                             eligible: true,
                             Level21WaveSelection.SpikerSpeedRaw,
                             Level21WaveSelection.MediumSpikerSpeed)
+                    : CurrentLevel.Configuration.UsesLevel24RomWavePolicy
+                        ? ActiveSpikerSpeedResolver.Resolve(
+                            eligible: true,
+                            Level24WaveSelection.SpikerSpeedRaw,
+                            Level24WaveSelection.MediumSpikerSpeed)
                     : CurrentLevel.Configuration.UsesLevel23RomWavePolicy
                         ? ActiveSpikerSpeedResolver.Resolve(
                             eligible: true,
@@ -1377,6 +1407,12 @@ public sealed class TempestGame
 
         if (selectedType == Level3OriginalType.Tanker)
         {
+            if (CurrentLevel.Configuration.UsesLevel24RomWavePolicy &&
+                (tankers.Count >= Level24WaveSelection.MaximumTankers ||
+                 !Level24WaveSelection.CanAdmitOriginalType(
+                     Level3OriginalType.Tanker,
+                     CountProductionActiveEnemyUnitsIncludingPulsars())))
+                return null;
             if (CurrentLevel.Configuration.UsesLevel23RomWavePolicy &&
                 (tankers.Count >= Level23WaveSelection.MaximumTankers ||
                  !Level23WaveSelection.CanAdmitOriginalType(
@@ -1437,7 +1473,9 @@ public sealed class TempestGame
                                     ? Level12WaveSelection.MaximumPhysicalEnemySlots
                                     : Level11WaveSelection.MaximumPhysicalEnemySlots))
                 return null;
-            int maximumTankers = CurrentLevel.Configuration.UsesLevel23RomWavePolicy
+            int maximumTankers = CurrentLevel.Configuration.UsesLevel24RomWavePolicy
+                ? Level24WaveSelection.MaximumTankers
+                : CurrentLevel.Configuration.UsesLevel23RomWavePolicy
                 ? Level23WaveSelection.MaximumTankers
                 : CurrentLevel.Configuration.UsesLevel22RomWavePolicy
                 ? Level22WaveSelection.MaximumTankers
@@ -1481,7 +1519,9 @@ public sealed class TempestGame
             int ammunition = unlimitedAmmunition ? 0 : NextRandomInclusive(1, 2);
             int timer = 16 + NextRandomInclusive(1, 64);
             Tanker tanker = new(egg.EdgeIndex, originalId,
-                climbSpeed: CurrentLevel.Configuration.UsesLevel23RomWavePolicy
+                climbSpeed: CurrentLevel.Configuration.UsesLevel24RomWavePolicy
+                    ? Level24WaveSelection.MediumFlipperTankerSpeed
+                    : CurrentLevel.Configuration.UsesLevel23RomWavePolicy
                     ? Level23WaveSelection.MediumFlipperTankerSpeed
                     : CurrentLevel.Configuration.UsesLevel22RomWavePolicy
                     ? Level22WaveSelection.MediumFlipperTankerSpeed
@@ -1505,7 +1545,9 @@ public sealed class TempestGame
 
         if (selectedType == Level3OriginalType.Pulsar)
         {
-            int maximumPulsars = CurrentLevel.Configuration.UsesLevel23RomWavePolicy
+            int maximumPulsars = CurrentLevel.Configuration.UsesLevel24RomWavePolicy
+                ? Level24WaveSelection.MaximumPulsars
+                : CurrentLevel.Configuration.UsesLevel23RomWavePolicy
                 ? Level23WaveSelection.MaximumPulsars
                 : CurrentLevel.Configuration.UsesLevel22RomWavePolicy
                 ? Level22WaveSelection.MaximumPulsars
@@ -1518,7 +1560,10 @@ public sealed class TempestGame
                 : CurrentLevel.Configuration.UsesLevel18RomWavePolicy
                     ? Level18WaveSelection.MaximumPulsars
                     : Level17WaveSelection.MaximumPulsars;
-            bool pulsarSlotAvailable = CurrentLevel.Configuration.UsesLevel23RomWavePolicy
+            bool pulsarSlotAvailable = CurrentLevel.Configuration.UsesLevel24RomWavePolicy
+                ? Level24WaveSelection.CanAdmitOriginalType(
+                    Level3OriginalType.Pulsar, CountProductionActiveEnemyUnitsIncludingPulsars())
+                : CurrentLevel.Configuration.UsesLevel23RomWavePolicy
                 ? Level23WaveSelection.CanAdmitOriginalType(
                     Level3OriginalType.Pulsar, CountProductionActiveEnemyUnitsIncludingPulsars())
                 : CurrentLevel.Configuration.UsesLevel22RomWavePolicy
@@ -1549,7 +1594,9 @@ public sealed class TempestGame
 
         if (selectedType == Level3OriginalType.Fuseball)
         {
-            int maximumFuseballs = CurrentLevel.Configuration.UsesLevel23RomWavePolicy
+            int maximumFuseballs = CurrentLevel.Configuration.UsesLevel24RomWavePolicy
+                ? Level24WaveSelection.MaximumFuseballs
+                : CurrentLevel.Configuration.UsesLevel23RomWavePolicy
                 ? Level23WaveSelection.MaximumFuseballs
                 : CurrentLevel.Configuration.UsesLevel22RomWavePolicy
                 ? Level22WaveSelection.MaximumFuseballs
@@ -1965,7 +2012,8 @@ public sealed class TempestGame
                  !CurrentLevel.Configuration.UsesLevel20RomWavePolicy &&
                  !CurrentLevel.Configuration.UsesLevel21RomWavePolicy &&
                  !CurrentLevel.Configuration.UsesLevel22RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel23RomWavePolicy) ||
+                 !CurrentLevel.Configuration.UsesLevel23RomWavePolicy &&
+                 !CurrentLevel.Configuration.UsesLevel24RomWavePolicy) ||
                 enemyBullets.Count < CurrentLevel.Configuration.MaximumActiveEnemyShots;
             EnemyBullet? bullet = spiker.Update(CurrentLevel,
                 () => random.NextDouble() * 120 > 88,
@@ -2001,6 +2049,7 @@ public sealed class TempestGame
                 || CurrentLevel.Configuration.UsesLevel21RomWavePolicy
                 || CurrentLevel.Configuration.UsesLevel22RomWavePolicy
                 || CurrentLevel.Configuration.UsesLevel23RomWavePolicy
+                || CurrentLevel.Configuration.UsesLevel24RomWavePolicy
                 ? CurrentLevel.Level3Ledger!.PendingGenericOriginalCount
                 : 0;
             if (HasLevel7AdmissionDiagnostic &&
@@ -2064,6 +2113,12 @@ public sealed class TempestGame
                 spiker.RestartForPendingSupply();
                 continue;
             }
+            if (CurrentLevel.Configuration.UsesLevel24RomWavePolicy &&
+                pendingGenericOriginals > 0)
+            {
+                spiker.RestartForPendingSupply();
+                continue;
+            }
             spikers.RemoveAt(index--);
             developmentCollisionOrder.Remove(spiker);
             Level3WaveLedger ledger = CurrentLevel.Level3Ledger!;
@@ -2101,6 +2156,9 @@ public sealed class TempestGame
             bool level23Conversion =
                 CurrentLevel.Configuration.UsesLevel23RomWavePolicy &&
                 pendingGenericOriginals == 0;
+            bool level24Conversion =
+                CurrentLevel.Configuration.UsesLevel24RomWavePolicy &&
+                pendingGenericOriginals == 0;
             bool genericRomConversion = level7Conversion ||
                 (CurrentLevel.Configuration.UsesLevel8RomWavePolicy &&
                  CurrentLevel.PendingGenericEnemyUnits == 0) ||
@@ -2112,7 +2170,7 @@ public sealed class TempestGame
             if (terminalLevel4Conversion || terminalLevel5Conversion ||
                 terminalLevel6Conversion || level11Conversion || level16Conversion ||
                 level20Conversion || level21Conversion || level22Conversion ||
-                level23Conversion || genericRomConversion)
+                level23Conversion || level24Conversion || genericRomConversion)
             {
                 // ROM conversion follows generic pending supply; this C# height-zero retreat
                 // boundary is an approximation, not literal ROM coordinate or timing fidelity.
@@ -2121,7 +2179,9 @@ public sealed class TempestGame
                     CurrentLevel.Configuration.UsesLevel16RomWavePolicy ||
                     CurrentLevel.Configuration.UsesLevel18Through23RomWavePolicy;
                 Tanker converted = new(spiker.EdgeIndex, spiker.OriginalSlotId,
-                    climbSpeed: CurrentLevel.Configuration.UsesLevel23RomWavePolicy
+                    climbSpeed: CurrentLevel.Configuration.UsesLevel24RomWavePolicy
+                        ? Level24WaveSelection.MediumFlipperTankerSpeed
+                        : CurrentLevel.Configuration.UsesLevel23RomWavePolicy
                         ? Level23WaveSelection.MediumFlipperTankerSpeed
                         : CurrentLevel.Configuration.UsesLevel22RomWavePolicy
                         ? Level22WaveSelection.MediumFlipperTankerSpeed

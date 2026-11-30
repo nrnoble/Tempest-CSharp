@@ -8,11 +8,11 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-23.
+- Accepted production: Levels 1-24.
 - Current candidate: none.
-- Terminal supported level: Level 23.
-- Level 23: manually accepted for production.
-- Level 24+: unsupported.
+- Terminal supported level: Level 24.
+- Level 24: manually accepted for production.
+- Level 25+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5166,7 +5166,55 @@ the accepted +3 host translation. Other eligible actors use the accepted
 shared firing policy. These host values are project translations, not literal
 ROM numeric equivalence.
 
+**PROJECT DECISION - PROGRESSION AND TERMINATION:** the Level 23 closeout
+recorded natural progression from Level 22 and a Level 23 terminal boundary at
+that time. The later accepted Level 24 boundary is recorded below.
+
+## Accepted production Level 24
+
+**PROJECT DECISION - MANUAL ACCEPTANCE:** **LEVEL 24 MANUAL ACCEPTANCE — PASS.**
+Neal reports Level 24 gameplay and presentation pass manual testing, including
+Level 23 -> 24 progression, enemy composition, Tanker/two-Flipper cargo,
+Spiker, Pulsar, Fuseball, firing, playability, and completion. No regressions
+or new bugs were observed, and no remaining Level 24 blocker is reported.
+Visible playback of `lvl1-16.json` works as expected. This acceptance does not
+include Level 25.
+
+**ROM-BACKED / PROJECT TRANSLATION - IDENTITY AND PRESENTATION:** displayed
+Level 24 uses effective parameter level `$18`, canonical Shape 8 / Level 8,
+ROM shape row 7, Board 7, and palette cycle 1. No Level-24-specific tube
+calibration exists. Canonical Shape 8 geometry and presentation remain shared
+by every displayed level using Shape 8.
+
+**ROM-BACKED - WAVE AND TANKER CARGO:** ordinary original supply is 27 with a
+seven-record physical envelope. Bounds are Flippers 0-5, Tankers 1-1,
+Spikers 1-2, Pulsars 2-2, and Fuseballs 1-1. Ordinary Flippers are excluded
+while their minimum is zero; composition remains mixed fixed/variable under
+the accepted selector semantics. `tanker_load = [$01,$01,$01,$01]`; `$01`
+means a homogeneous pair of two Flippers. There is no Pulsar, Fuseball, or
+mixed cargo. Cargo Flippers use accepted Tanker cargo behavior.
+
+**PROJECT TRANSLATIONS / SHARED ACTORS:** starting Spike raw `$C8` maps to
+approximately 71.42857 host units. The ordinary Flipper movement selector is
+`$19`, but ordinary Flippers remain excluded; raw Flipper/Tanker speed `$9A`
+has ROM magnitude 3.1875 and uses the accepted 3.1875 host-speed translation.
+Spikers are 1-2 with raw speed `$D0`, accepted 1.5 host speed, and the shared
+fundamental lifecycle; no Level-24-specific Spiker behavior is introduced.
+Pulsars are 2-2 with threshold `$A0`, pulse beat `$04`, flip rate `$28`, and
+medium/default firing disabled. Their accepted project movement mapping uses
+1.375 fixed speed and the shared deep-side Flipper/Tanker speed. Fuseballs are
+1-1 with movement flag `$40` and probability `$C0`, using shared Fuseball
+behavior. The exact observable mapping of those raw Fuseball values remains a
+non-blocking PROJECT-TRANSLATION uncertainty and is not a new behavior claim.
+
+Medium/default firing uses raw holdoff `$14` as a 20-tick project translation,
+capacity raw `$02` as three simultaneous enemy-shot slots, and raw shot speed
+`$C0` as the accepted +3 host translation. Pulsar firing is disabled; other
+eligible actors retain the accepted shared firing policy. These host values
+are project translations, not literal ROM/host numeric equivalence.
+
 **PROJECT DECISION - PROGRESSION AND TERMINATION:** natural progression is
-Level 22 -> ExitZoom -> Level 23 Approach -> Level 23 Playing. Level 23 is
-terminal accepted production; direct startup accepts Level 23 and Level 24+
-remains unsupported.
+Level 23 -> ExitZoom -> Level 24 Approach -> Level 24 Playing. Level 24 is
+terminal accepted production; the established terminal-boundary advancement
+rule remains in force. Direct startup accepts Level 24; Level 25+ remains
+unsupported.

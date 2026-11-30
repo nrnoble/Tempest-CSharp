@@ -293,7 +293,7 @@ public sealed class DebugControllerTests
         Assert.False(DebugController.TryParseStartingLevel(
             ["--level", value], out int? selected, out string? error));
         Assert.Null(selected);
-        Assert.Contains("implemented production campaign level (currently ending at Level 23)", error);
+        Assert.Contains("implemented production campaign level (currently ending at Level 24)", error);
     }
 
     [Fact]
