@@ -5081,9 +5081,10 @@ captures actual renderer/camera tube output, compares supported repeated pairs
 dynamically, and allows only cycle palette differences. All supported repeated
 shape pairs are enrolled without per-level presentation exceptions.
 
-**PROGRESSION/BOUNDARY:** natural progression is Level 20 -> ExitZoom ->
-Level 21. Level 21 is the terminal supported production level; direct startup
-accepts Level 21, and Level 22 and later remain unsupported and unreachable.
+**PROGRESSION/BOUNDARY:** natural progression is Level 21 -> ExitZoom ->
+Level 22 Approach -> Level 22 Playing. Level 22 is the terminal supported
+production level; direct startup accepts Level 22, and Level 23+ remains
+unsupported and unreachable.
 
 ## Level 22 final closeout - 2026-11-30
 

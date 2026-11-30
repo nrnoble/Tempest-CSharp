@@ -80,7 +80,9 @@ Natural progression is:
 
 Level 22 is terminal accepted production. The durable checkpoint records
 accepted production Levels 1-22, no current candidate, terminal Level 22, and
-Level 23+ unsupported. No Level 23 acceptance is inferred.
+Level 23+ unsupported. Earlier Level 21 terminal wording in the durable
+development notes and behavior specification was replaced with this boundary.
+No Level 23 acceptance is inferred.
 
 ## Fresh final validation
 

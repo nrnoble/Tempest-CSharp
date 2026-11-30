@@ -4044,9 +4044,10 @@ final tube-line output through the actual renderer and portrait camera.
 Supported repeated-shape pairs are enrolled dynamically. Cycle-specific colors
 may differ; effective tube geometry and placement may not.
 
-**PROJECT DECISION - PROGRESSION AND TERMINATION:** natural Level 20 ->
-ExitZoom -> Level 21 progression is production-supported. Level 21 is terminal;
-direct startup accepts Level 21. Level 22 and later remain unsupported.
+**PROJECT DECISION - PROGRESSION AND TERMINATION:** natural progression is
+Level 21 -> ExitZoom -> Level 22 Approach -> Level 22 Playing. Level 22 is
+terminal accepted production; direct startup accepts Level 22. Level 23+ remains
+unsupported.
 
 ## Level 22 final closeout - 2026-11-30
 
