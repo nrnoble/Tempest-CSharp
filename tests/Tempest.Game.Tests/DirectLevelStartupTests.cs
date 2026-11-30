@@ -42,6 +42,7 @@ public sealed class DirectLevelStartupTests
     [InlineData(17)]
     [InlineData(18)]
     [InlineData(19)]
+    [InlineData(20)]
     public void DirectLevelStartsTheFreshProductionConfiguration(int displayedLevel)
     {
         TempestGame game = new(startingProductionLevel: displayedLevel, startingLives: 9);
@@ -92,8 +93,10 @@ public sealed class DirectLevelStartupTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level17Production));
         Assert.Same(LevelConfiguration.Level19Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level18Production));
-        Assert.Null(LevelProgression.GetNextProductionLevel(LevelConfiguration.Level19Production));
-        Assert.Same(LevelConfiguration.Level19Production, LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level20Production,
+            LevelProgression.GetNextProductionLevel(LevelConfiguration.Level19Production));
+        Assert.Null(LevelProgression.GetNextProductionLevel(LevelConfiguration.Level20Production));
+        Assert.Same(LevelConfiguration.Level20Production, LevelProgression.GetLastProductionLevel());
 
         TempestGame levelEleven = new(startingProductionLevel: 11);
         Assert.Same(LevelConfiguration.Level11Production,

@@ -244,8 +244,9 @@ public sealed class LevelConfigurationTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level17Production));
         Assert.Same(LevelConfiguration.Level19Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level18Production));
-        Assert.Null(LevelProgression.GetNextProductionLevel(LevelConfiguration.Level19Production));
-        Assert.Same(LevelConfiguration.Level19Production, LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level20Production,
+            LevelProgression.GetNextProductionLevel(LevelConfiguration.Level19Production));
+        Assert.Same(LevelConfiguration.Level20Production, LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level11Production, LevelProgression.GetProductionLevel(11));
         Assert.Same(LevelConfiguration.Level14Production, LevelProgression.GetProductionLevel(14));
         Assert.Same(LevelConfiguration.Level15Production, LevelProgression.GetProductionLevel(15));

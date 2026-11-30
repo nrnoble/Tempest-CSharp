@@ -7,6 +7,51 @@ goal is to reproduce original arcade gameplay and presentation to Neal's
 accepted fidelity standard, not to emulate Atari hardware cycle-for-cycle or
 clone another implementation exactly.
 
+The objective of the Tempest project is to reproduce the gameplay,
+presentation, state transitions, timing relationships, enemy behavior, level
+behavior, and other meaningful observable semantics of the Atari arcade game
+to Neal's accepted fidelity standard.
+
+The Atari ROM/disassembly is the primary engineering authority for establishing
+what the arcade game does when direct arcade observation does not establish
+otherwise. The C# implementation is not required to reproduce the Atari 6502
+program's internal data structures, table layouts, memory organization, byte
+packing, control-flow style, code reuse, or hardware-driven implementation
+constraints. ROM statements establish behavior, not mandatory C# architecture.
+
+### ROM semantics versus 6502 implementation constraints
+
+Preserve the semantic result established by ROM behavior in maintainable modern
+C#. ROM evidence may establish eligibility, population, movement, speed,
+firing, thresholds, state transitions, lane selection, lifecycle states,
+timing relationships, palette roles, projection behavior, or completion
+conditions. It does not require copying table chunking, address adjacency,
+memory aliases, P-code encoding, fixed table reuse, bit packing, awkward
+6502 branches, hardware-register organization, or exact internal representation
+when a clearer C# representation reproduces the behavior.
+
+Prefer typed configuration, semantic properties, explicit state, reusable
+strategies and helpers, meaningful naming, and modern behavior tests.
+
+### Behavior versus ROM storage
+
+A ROM table is evidence, not automatically a C# schema. Before translating a
+table, determine the behavior it controls, when entries are active, which
+entries are dormant, how the ROM consumer uses them, and which semantic fields
+have behavioral meaning. Do not assume shared table storage or repeated data
+means shared C# data or identical behavior.
+
+Feature and enemy eligibility must be established before parameter values are
+applied. A parameter on an ineligible level is dormant evidence. In particular,
+do not promote dormant Level 17-19 Spiker data into active Level 20 behavior
+unless the ROM control flow proves that relationship.
+
+Enemy species share fundamental identity and actions; levels select different
+ROM-backed quantities, speeds, movement parameters, firing parameters,
+boundaries, timing, routes, and movement envelopes. Discovering reused ROM
+code does not prove identical effective behavior. Identify all inputs and
+affected accepted levels before generalizing a mechanism.
+
 When evidence or behavior conflicts, use this order:
 
 1. Directly observed original arcade behavior, especially behavior Neal has
@@ -112,6 +157,10 @@ records for accepted decisions and behavior/evidence classifications.
   requirements, a basis for inferring current or historical behavior, or an
   authority for project commands. When access is explicitly requested for a
   specific task, limit it to that expressly authorized purpose.
+- Equivalent personal scratchpads and incidental editor selections have no
+  project authority. Ignore conflicts or distractions from them unless the
+  current explicit user task authorizes their use. Do not inspect or ask about
+  unrelated scratchpad content while executing the actual Tempest task.
 - Never use `git clean`, destructive reset, or equivalent cleanup against user
   or local material.
 
@@ -237,11 +286,255 @@ format is obsolete for new prompts; do not require both formats or rewrite
 historical prompts/reports. Do not require tokens for trivial questions,
 simple lookups, or minor interactions.
 
+### Substantial-prompt preflight
+
+Before substantial work, verify: exactly one standalone
+`TEMPEST-END-...` token; header/token prefix agreement; milestone level;
+read-only versus implementation scope; manual-testing boundary;
+commit/push authorization; Level N versus N+1 boundaries; accepted frozen
+level range; named AI-Log paths; and absence of obsolete or conflicting
+instructions caused by appended context.
+
+## Standard milestone workflow
+
+This is the default workflow for substantial Tempest milestones. Future prompts
+should describe the unique objective, evidence, and exceptions; they do not
+need to restate these stable rules. Apply the more specific sections named
+below when they govern the work.
+
+### Prompt and milestone preflight
+
+Before project action, verify the canonical standalone completion token, current
+milestone and task class, read-only/implementation/closeout scope, accepted
+frozen level range and next unsupported boundary, manual-acceptance status,
+commit/push authorization, AI prompt/report names, fresh authority status,
+conflicting appended context, and the private-scratchpad exclusion. The
+required authority and freshness rules are in sections 9-14. Current
+checkpoint: Levels 1-20 are accepted, Level 20 is terminal, and Level 21+
+is unsupported.
+
+Recurring classes are:
+
+- **Read-only investigation:** no production or test edits unless explicitly
+  authorized, no interactive-game launch, evidence/findings/readiness output,
+  and paired AI prompt/report for substantial work.
+- **Candidate implementation:** implement only the authorized scope, preserve
+  frozen behavior, validate mechanically, provide a task-appropriate manual
+  command, keep manual acceptance pending, and do not commit/push without
+  explicit authorization.
+- **Correction/bugfix:** identify the first incorrect assumption or mechanism,
+  fix the smallest safe authorized layer, protect frozen behavior, validate
+  mechanism plus integrated behavior, and keep acceptance pending.
+- **Rollback/recovery:** establish the exact rollback boundary, distinguish
+  retained and rejected work, avoid broad destructive Git operations, and
+  validate the restored accepted state.
+- **Final closeout:** follow manual acceptance, update durable documentation,
+  rerun fresh validation, selectively stage, and commit/push only with explicit
+  authorization.
+
+### New-level investigation and implementation
+
+For an independently investigated production level, determine displayed,
+internal, and effective ROM identity; difficulty context; canonical shape,
+topology, presentation reuse, palette, Enemy Composition Verification,
+starting hazards/Spikes, movement programs, speeds, firing, Tanker cargo,
+species parameters and eligibility, identity/ledger compatibility,
+death/reconstruction, completion, natural progression, direct startup,
+terminal boundary, next unsupported level, recording impact, and unresolved
+confidence. Use the permanent composition policy in section 10 instead of
+duplicating it. Investigate neighboring levels as comparison evidence only;
+ROM and consumer semantics must independently establish the new level.
+
+Unless the task authorizes otherwise, implementing Level N means one production
+Level N configuration, natural N-1 -> N progression, direct startup through
+accepted CLI forms, N terminal for that milestone, N+1 and later unsupported,
+and Levels 1 through N-1 frozen. Reusable/shared code is allowed only when
+effective behavior in that frozen zone remains unchanged.
+
+If a newly supported displayed level repeats a canonical first-cycle shape,
+reuse canonical first-cycle model geometry and established model-frame,
+projection/calibration, and effective tube/entity/lane presentation dispatch.
+Key shape-specific dispatch by canonical shape identity/ROM shape row, not
+first-owner displayed level. Keep cycle palette/HUD independent. Add numerical
+effective-output equivalence coverage for the supported pair.
+
+### Explicit-new-behavior rule
+
+Neal will explicitly identify genuinely new behavior. Descriptive observations,
+comparisons, spatial wording, and a resemblance to an existing level do not
+create a new behavior class or authorize copying another level's configuration.
+Parameter, amount, speed, timing, position, frequency, envelope, and appearance
+differences are initially evidence/configuration questions. A distinct lifecycle
+or strategy requires independent ROM/arcade evidence unless Neal explicitly
+states that it exists. Apply this to M365 prompts and VS Code execution.
+
+### Candidate acceptance lifecycle
+
+Use:
+
+`investigation -> candidate implementation -> automated validation -> manual
+handoff -> Neal manual acceptance -> separately authorized final closeout`
+
+Investigation readiness, implementation PASS, and full-suite PASS are not
+acceptance. Do not infer acceptance or update durable behavior documents before
+Neal accepts it. Copilot must not launch the interactive game for acceptance;
+provide the task-appropriate command and stop.
+
+### Validation and recording gates
+
+Default candidate implementation validation is:
+
+1. task-specific focused tests;
+2. applicable fundamental/semantic behavior contracts;
+3. frozen accepted-contract tests;
+4. the campaign profile gate for possible Levels 1-16 gameplay effects;
+5. other recordings affected by scope;
+6. broader focused regressions;
+7. full solution suite for substantial production changes;
+8. fresh non-incremental Release build;
+9. `git diff --check`;
+10. manual handoff.
+
+For complex actors/subsystems, helper tests are insufficient. Add end-to-end
+production-path behavioral contracts for established fundamentals when bug or
+level strategy touches movement, lifecycle, hazards/projectiles, collision,
+destruction, visual/game-state relationships, or identity/completion.
+
+The accepted-good `lvl1-16` campaign profile and any other accepted recording
+are immutable oracles. Profile/checkpoint mismatch means STOP; report the first
+failed and last passing checkpoint and retain final telemetry. Never regenerate
+a profile automatically or rewrite an accepted-contract test to fit candidate
+output. Negative bug-reproduction fixtures remain immutable inputs whose
+defective output is not an oracle; successful correction tests must assert
+absence of the defect and required positive behavior, never playback-compatible
+defect preservation.
+
+### Investigation and implementation reports
+
+Substantial investigation reports record executive summary, starting state,
+current checkpoint, authority/freshness, exact scope, evidence, findings,
+evidence classifications/conflicts, confidence, unresolved issues,
+readiness/disposition, changed paths, Git actions, and next step.
+
+Substantial implementation/correction reports record executive summary,
+starting state and authority/freshness, scope, design/change, files/tests,
+focused and accepted-contract validation, recordings/profile results, broader
+suite/build/diff checks when applicable, unresolved issues, manual command,
+manual acceptance status, final Git state, stage/commit/push disposition,
+next unsupported level, and next step.
+
+For substantial tasks, prompt/report filenames use the current date,
+matching descriptive kebab-case slugs, and:
+
+- `AI-Logs/Prompts/YYYY-MM-DD-<slug>-prompt.md`
+- `AI-Logs/Reports/YYYY-MM-DD-<slug>-report.md`
+
+Keep historical AI-Logs historical and preserve prompt/report provenance.
+
+### Evidence, visuals, Git, and tooling
+
+Repository image/video/frame analysis is opt-in. Unless the current task
+identifies specific visual assets and scope, do not search or inspect protected
+screenshots, enumerate or visually analyze recordings/videos, or infer constants
+from images.
+
+Normal Git/worktree safety in sections 5 and 11 applies; prompts need state
+the exception, not repeat the checklist. Closeouts may specify task-specific
+staging or commit/push details. Use the repository-selected and actually
+installed .NET SDK/toolchain. Do not probe, retarget, or migrate to a newer
+.NET major version speculatively; migration requires explicit authorization or
+a demonstrated project requirement.
+
+Future substantial prompts should rely on this workflow and existing numbered
+sections rather than restating stable policies. State only the objective,
+unique evidence, exceptional scope/stop condition, task-specific level values,
+validation exception, or report addition.
+
 ## 10. Enemy, palette, and tube architecture requirements
 
 - Establish enemy or gameplay-feature eligibility before applying ROM
   parameters. A valid nonzero parameter does not imply that the feature is
   active.
+- Every future new production-level ROM/configuration investigation must
+  independently establish enemy composition from active ROM evidence before
+  implementation. Future Level 21, 22, 23, and later prompts normally inherit
+  this requirement automatically.
+- Do not derive a new level's composition by copying or extrapolating an
+  accepted neighboring level. Neighboring levels may serve only as
+  comparison/control evidence; the new level's active ROM rows and consumer
+  control flow must be established independently, even when tube shape,
+  palette, or enemy species repeat.
+- Enemy eligibility must be established before parameters are interpreted.
+  A table parameter does not prove that an enemy is selectable. Zero minimum
+  does not necessarily mean ineligible, positive maximum does not necessarily
+  mean directly selectable, and dormant values do not establish active behavior.
+  The applicable ROM consumer/control flow determines semantic meaning.
+- Independently verify for each new level: displayed/internal/effective ROM
+  indexing; total ordinary original supply; simultaneous/physical enemy-record
+  envelope; Egg/admission behavior; eligibility of every species; every species
+  ROM minimum and maximum; those minima/maxima in their actual ROM consumers;
+  minimum-satisfaction behavior; remaining/random selection; fixed versus
+  variable composition; RNG influence; Tanker cargo type/count; ordinary,
+  cargo, reconstruction, conversion, and other identity sources; whether
+  starting Spikes/lane state participate in enemy accounting; C# equivalence;
+  field-level confidence; and unresolved composition questions. Exhaustive
+  whole-wave enumeration is not required when ROM behavior is variable.
+- ROM species minimum/maximum values must not automatically be interpreted as
+  final whole-wave species totals. Determine whether each value means required
+  active minimum, simultaneous active maximum, availability, admission
+  constraint, final total, or another ROM-defined semantic.
+- Keep ordinary original supply, simultaneous active actors, Egg/reserve state,
+  Tanker cargo identities, converted representations, and Spike/lane state
+  distinct. Visible actor presence alone does not establish ordinary wave
+  composition.
+- For every visibly applicable species, distinguish ordinary original
+  selection, Tanker cargo, released cargo, cargo re-entry, ordinary
+  reconstruction, species conversion, terminal conversion, and any other
+  ROM-backed identity source.
+- Explicitly classify each level as `FIXED COMPOSITION`,
+  `VARIABLE COMPOSITION`, `MIXED FIXED/VARIABLE COMPOSITION`, or
+  `COMPOSITION VARIABILITY UNRESOLVED`. If randomness participates, document
+  the random source/consumer and which of identity, admission, lane, timing,
+  or other state it affects; distinguish fixed-seed deterministic tests/
+  playback from fresh production variation.
+- Report separate HIGH/MEDIUM/LOW confidence for original supply, physical
+  envelope, each species eligibility, each species minimum/maximum, min/max
+  semantics, cargo, remaining selection, fixed/variable conclusion, and C#
+  semantic equivalence. MEDIUM or LOW confidence must state what is known,
+  what remains unresolved, and whether implementation is safe.
+- Use `BLOCKING` for unknown required species/supply, identity/cargo accounting
+  that cannot be modeled safely, contradictory C# behavior that directly
+  determines the level, or required invented behavior. Use
+  `NON-BLOCKING / PARTIALLY VERIFIED` when required eligibility/core
+  accounting is known and implementation is safe despite finer weighting,
+  ordering, randomness, or final-total uncertainty. Partial verification must
+  preserve the unresolved item and must not claim exact ROM equivalence.
+- Every future new-level investigation report must contain a dedicated section
+  titled `Enemy Composition Verification` containing ROM indices/rows,
+  ordinary supply, physical envelope, per-species eligibility/min/max,
+  semantic interpretation, cargo, identity sources, selection algorithm,
+  fixed/variable result, randomness, C# comparison, confidence, unresolved
+  questions, and one final result: `VERIFIED`, `PARTIALLY VERIFIED`, or
+  `DEFECT FOUND`.
+- Before implementation, the investigation handoff must identify
+  `Enemy Composition Verification: VERIFIED` or
+  `Enemy Composition Verification: PARTIALLY VERIFIED - NON-BLOCKING`.
+  A BLOCKING composition problem prevents implementation. A partially verified
+  implementation report must carry unresolved composition forward.
+- Permanent tests for each implemented level must protect ordinary supply,
+  eligibility, required minima, maxima/availability semantics where practical,
+  cargo, ineligible-species absence, identity conservation, physical envelope,
+  directly proven selection constraints, and deterministic fixed/variable
+  behavior. Do not hard-code a static species tuple when ROM composition is
+  variable.
+- Manual observation may trigger an audit but does not define numeric targets
+  unless Neal provides accepted arcade evidence. If manual perception conflicts
+  with ROM-derived composition, report the contradiction, verify indexing and
+  semantics, and do not tune counts to perceived normality.
+- Preserve modern C# representation through typed configuration, semantic
+  selectors, explicit eligibility, identity categories, or reusable selection
+  helpers. The objective is semantic arcade behavior, not copying ROM table
+  structure.
 - Keep enemy and gameplay-object core behavior shared across levels. Level
   configurations select eligibility, supply, speed, timing, cargo, firing,
   and movement programs rather than duplicating per-level actor engines.
@@ -273,3 +566,122 @@ simple lookups, or minor interactions.
    Shape-specific projection dispatch must key by canonical shape identity/ROM
    shape row. For each newly supported second-cycle pair, add effective-output
    equivalence coverage to the repeated-shape regression seam.
+
+## 11. Accepted-behavior compatibility and authority
+
+Manually accepted earlier-level behavior is frozen compatibility behavior
+unless the current task explicitly authorizes changing that specific behavior.
+For implementation of Level N, Levels 1 through N-1 are the frozen
+compatibility zone. Shared source may change, but effective observable or
+deterministic behavior in that zone must remain unchanged.
+
+If a shared change alters accepted earlier behavior, STOP. Report the affected
+level, accepted behavior, proposed behavior, evidence conflict, and whether
+ROM evidence suggests an earlier fidelity defect. Wait for explicit
+authorization before reopening the earlier behavior.
+
+New ROM evidence does not itself grant permission to rewrite manually accepted
+earlier C# behavior during a later-level task. Report and preserve it, then
+STOP if the current scope would require changing it.
+
+Current project/process authority, in descending order:
+
+1. explicit current user task authorization;
+2. current production source/worktree at task start;
+3. this instruction file;
+4. `TEMPEST-BEHAVIOR-SPEC.md`;
+5. `TEMPEST-DEVELOPMENT-NOTES.md`;
+6. latest accepted/manual closeout for the affected milestone;
+7. later corrective reports that explicitly supersede earlier findings;
+8. earlier AI reports/prompts as historical provenance;
+9. secondary reference implementations where permitted.
+
+For arcade behavior: direct accepted arcade/MAME observation; Atari ROM/
+disassembly evidence; accepted project translations; and secondary references
+only where allowed. Preserve the ROM-versus-direct-observation precedence
+already established here. If documents disagree with current source or a later
+report, identify the disagreement rather than silently choosing stale data.
+
+## 12. AI-Log freshness and corrective evidence
+
+AI-Logs are historical/provenance artifacts, not automatically current
+authority. Before reuse, identify milestone/date and whether the artifact is
+investigation, candidate, rejected candidate, accepted implementation, or
+closeout; search later corrections; check current source and durable documents;
+and classify the finding as CURRENT, SUPERSEDED, REJECTED, DORMANT, DEFERRED,
+HISTORICAL ONLY, or UNRESOLVED. STOP if classification is unclear and
+production behavior may be affected.
+
+A rejected candidate is never future authority merely because its report
+remains in AI-Logs. Rejected constants, lifecycle decisions, level policies,
+tests, token conventions, and architecture assumptions must not be copied.
+
+Corrective reports should prospectively include near the top:
+
+```text
+Supersedes:
+- <report>
+  - <specific finding only>
+
+Does not supersede:
+- <other findings still valid>
+```
+
+Do not retrofit supersedes metadata into historical reports.
+
+## 13. Test and recording authority
+
+Accepted-contract tests protecting manually accepted earlier behavior are
+frozen by default. During a new-level task, do not rewrite such a test to fit
+a new implementation. A disagreement is a regression/conflict, not evidence to
+change the test. STOP unless the task explicitly authorizes reopening the
+behavior. ROM-mechanics tests may evolve with evidence but do not themselves
+authorize production changes. Candidate tests for unaccepted work may evolve
+within scope.
+
+When shared production code fails an earlier-level test, preserve the test and
+classify the failure; do not make implementation and test self-consistent
+without independent evidence. A deterministic recording is an independent
+oracle for behavior it exercises. For unapproved later-level changes, classify
+recording divergences as expected authorized change, regression, or unresolved;
+STOP on an accepted earlier-level recording change unless explicitly authorized.
+
+For shared actor/lifecycle/presentation/progression/collision changes:
+
+1. make the smallest change;
+2. run focused affected tests;
+3. run deterministic earlier-level regression probes;
+4. run the appropriate accepted gameplay recording early;
+5. continue broad validation only after those gates.
+
+`TEMP/GameplayRecordings/lvl1-16.json` is the high-priority early gate for
+Levels 1-16 gameplay changes. Protected recording files are not committed
+unless separately authorized.
+
+Automated tests establish implementation properties. ROM analysis establishes
+source behavior and parameter semantics. Deterministic recordings establish
+repeatable integrated simulation behavior. Neal's manual gameplay remains final
+for perceptual fidelity and playability.
+
+## 14. Contradiction, fundamental-cause, and blast-radius safety
+
+When ROM interpretation, implementation, accepted behavior, tests, or
+recordings contradict one another, treat it as evidence requiring resolution.
+Do not assume old information is stale or new interpretation is automatically
+superior. STOP when a proposed resolution would affect frozen behavior.
+
+For every bug, identify the first incorrect assumption or decision and whether
+it is level-specific data, project translation, generic architecture, stale
+evidence, or test-oracle drift. Fix the highest safe authorized layer,
+preserve frozen behavior, add a mechanism test, and do not generalize farther
+than evidence permits.
+
+Before changing a shared actor or lifecycle, identify all supported levels
+using it, accepted-contract tests, recordings exercising it, legitimate
+level-specific inputs, and predicted frozen-level effects. If effective
+behavior should change outside authorized scope, STOP before editing.
+
+For implementation of Level N: Level N is candidate scope; Levels 1 through
+N-1 are frozen; Level N+1 and later remain unsupported unless explicitly
+included. Generic changes are allowed only while frozen-level effective
+behavior remains compatible.

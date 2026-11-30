@@ -36,6 +36,9 @@ public sealed class GameplayStateSummary
 	public LevelState LevelState { get; }
 	public int Score { get; }
 	public int RemainingLives { get; }
+	public int RemainingOrdinaryIdentities { get; }
+	public int ReserveOriginalCount { get; }
+	public int UnresolvedTankerCargoCount { get; }
 	public int PlayerLane { get; }
 	public float PlayerLanePosition { get; }
 	public float PlayerDepth { get; }
@@ -49,6 +52,7 @@ public sealed class GameplayStateSummary
 	public int ActiveSpikeCount { get; }
 	public int ActiveFuseballCount { get; }
 	public int ActivePulsarCount { get; }
+	public int ActiveTankerCargoFlipperCount { get; }
 	public IReadOnlyList<GameplayFlipperSummary> Flippers { get; }
 
 	private GameplayStateSummary(
@@ -74,6 +78,9 @@ public sealed class GameplayStateSummary
 		LevelState = game.State;
 		Score = game.Score.Score;
 		RemainingLives = game.Player.Lives;
+		RemainingOrdinaryIdentities = game.CurrentLevel.RemainingEnemies;
+		ReserveOriginalCount = game.CurrentLevel.ReserveEggs;
+		UnresolvedTankerCargoCount = game.TankerCargoUnitsRemaining;
 		PlayerLane = game.Player.EdgeIndex;
 		PlayerLanePosition = game.Player.EdgePosition;
 		PlayerDepth = game.Player.Depth;
@@ -87,6 +94,7 @@ public sealed class GameplayStateSummary
 		ActiveSpikeCount = game.Spikes.Count;
 		ActiveFuseballCount = game.Fuseballs.Count;
 		ActivePulsarCount = game.Pulsars.Count;
+		ActiveTankerCargoFlipperCount = game.ActiveTankerCargoFlippers;
 		Flippers = Array.AsReadOnly(flippers.ToArray());
 	}
 

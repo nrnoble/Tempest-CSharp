@@ -34,6 +34,43 @@ disassemblies, especially console versions such as Atari 2600, are not
 interchangeable evidence for the arcade ROM. Do not consult alternate online
 disassemblies as evidence for arcade behavior.
 
+The objective is to reproduce meaningful observable arcade gameplay,
+presentation, state transitions, timing relationships, enemy behavior, and
+level behavior to Neal's accepted fidelity standard. The local Atari ROM/
+disassembly is primary engineering evidence when direct arcade observation does
+not establish otherwise. It establishes semantics, not a requirement to
+preserve 6502 storage or control-flow structure in C#.
+
+ROM tables are evidence rather than C# schemas. Establish feature eligibility
+before parameters, distinguish active from dormant entries, trace ROM
+consumers, and translate only meaningful behavior into maintainable C#.
+
+Enemy species share fundamental actions, while individual levels may select
+different quantities, speeds, firing, timing, routes, and movement envelopes.
+Reuse of ROM code or C# actor classes does not prove identical effective
+behavior across levels.
+
+Enemy composition is determined by active ROM selection semantics and consumer
+control flow, not by raw parameter tables alone. For a new level, ordinary
+original supply, simultaneous/physical actor envelopes, Egg/reserve state,
+Tanker cargo identities, ordinary reconstruction, species conversion, and
+terminal conversion are distinct identity/accounting sources. A visible enemy
+does not establish how its identity originated.
+
+Manually accepted earlier behavior is frozen compatibility behavior unless the
+current task explicitly reopens it. For Level N work, Levels 1 through N-1 are
+the frozen zone. A proposed shared change that alters observable or
+deterministic behavior in that zone is a compatibility conflict requiring
+STOP and explicit authorization; an earlier accepted test or recording must
+not be rewritten merely to accommodate the candidate.
+
+ROM, C# implementation, accepted manual behavior, tests, and recordings have
+different authority roles. Contradictions must be classified and investigated
+rather than silently cleaned up. Historical AI reports are provenance:
+identify their milestone and disposition, seek later corrections, and classify
+findings as CURRENT, SUPERSEDED, REJECTED, DORMANT, DEFERRED, HISTORICAL ONLY,
+or UNRESOLVED.
+
 ## 2. Global gameplay behavior
 
 ### Player, firing, and score
@@ -3920,8 +3957,55 @@ and portrait-host coordinates. For future second-cycle levels, add the newly
 supported pair as a distinct effective-output equivalence case; do not add
 fake unsupported configurations.
 
-**PROJECT DECISION - PROGRESSION AND TERMINATION:** natural Level 18 to Level
+**PROJECT DECISION - PRIOR-BOUNDARY TERMINATION:** natural Level 18 to Level
 19 progression uses the existing ExitZoom and Approach paths. Direct
-`--level 19` and `--start-level 19` use the same terminal production
-configuration. Level 19 is terminal; Level 20 and later production are
-unsupported and unreachable.
+`--level 19` and `--start-level 19` use the accepted Level 19 terminal-at-that-stage
+production configuration.
+
+## Level 20 final closeout - 2026-11-29
+
+**ARCADE VERIFIED - MANUAL ACCEPTANCE - LEVEL 20:** Neal manually tested the
+freshly rebuilt Level 20 candidate after automated validation and reports no
+regressions and no new bugs. Level 20 gameplay and presentation are accepted
+for production closeout. This acceptance does not establish Level 21 behavior.
+
+**ROM-BACKED / PROJECT TRANSLATION - IDENTITY AND WAVE:** Level 20 uses
+displayed/effective parameter level 20, canonical Shape 4, ROM shape row 3,
+Board 4, and cycle-1 palette. Ordinary supply is 23 identities in a maximum
+seven-slot physical enemy envelope. Ordinary original Flippers are not
+directly selectable. Tankers are 1-1, Spikers 1-2, Pulsars exactly 2, and
+Fuseballs 0-0/absent. One Tanker carries two Flipper identities outside the
+ordinary supply. Final live composition remains dynamically selected within
+these constraints; no fixed final 23-identity tuple is part of the accepted
+behavior.
+
+**PROJECT TRANSLATION - MOVEMENT AND CARGO:** raw Flipper/Tanker speed `$A6`
+maps to 2.59375 C# medium host movement. Tanker cargo uses the Straight `$07`
+route and the existing Tanker/cargo identity architecture. Raw starting Spike
+lane value `$E0` maps to 28.571428 C# lane height.
+
+**PROJECT TRANSLATION - SPIKER:** the 1-2 eligible Spikers use positive ascent,
+functional persistent Spike growth, retreat, and ordinary destruction. A Spike
+remains below/disconnected from the rim and a Spiker head remains below the rim.
+If not destroyed in the applicable ascent cycle, the Spiker retreats down the
+tube and completes the shared lifecycle. Raw Spiker speed `$D0` resolves to
+1.5 C# host speed; firing is enabled.
+
+**PROJECT TRANSLATION - PULSAR AND FIRING:** the exactly two Pulsars use the
+verified raw-$14 threshold mapping and existing Pulsar movement behavior;
+medium/default firing is disabled. Medium Level 20 firing uses shot holdoff 23,
+three simultaneous enemy shots, and existing accepted enemy-shot host movement
+of +3 depth units/tick. Cargo Flipper, Tanker, and Spiker firing are enabled;
+Pulsar firing is disabled and Fuseballs are ineligible.
+
+**PROJECT DECISION - SHAPE AND PALETTE:** canonical Shape 4 remains owned by
+Level 4 and is reused by displayed Level 20. Shape-specific geometry,
+projection, and effective tube/entity/lane presentation dispatch remain
+canonical Shape 4 keyed, while displayed Level 20 gameplay and cycle-1 palette
+remain separate.
+
+**PROJECT DECISION - PROGRESSION AND TERMINATION:** progression is Level 19 ->
+ExitZoom -> Level 20 Approach/Playing. Direct `--level 20` and
+`--start-level 20` use the terminal Level 20 production configuration.
+Level 20 is terminal for the accepted campaign boundary. Level 21 and later
+remain unsupported and unreachable.

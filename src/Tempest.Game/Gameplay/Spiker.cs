@@ -52,14 +52,11 @@ public sealed class Spiker : Enemy
                     }
                     else if (Height > spike.Height)
                     {
-                        // Incitti assigns height - 4, even if this briefly shortens the spike.
                         spike.Height = Height - 4;
                         Growth += Speed;
                         if (Growth > 100 && shouldRetreat())
                         {
                             State = SpikerState.Retreating;
-                            // Preserve the development/legacy firing path; canonical Level 7
-                            // uses TempestGame's independent shared-shot phase instead.
                             if (allowGrowthRetreatShot &&
                                 randomInclusive is not null && randomInclusive(0, 100) > 70)
                                 return new EnemyBullet(EdgeIndex, Height);
@@ -74,7 +71,7 @@ public sealed class Spiker : Enemy
             case SpikerState.Retreating:
                 Growth = 0;
                 if (Height > 0)
-                    Height -= Speed * .90f;
+                    Height = MathF.Max(0, Height - Speed * .90f);
                 else
                 {
                     Height = 0;

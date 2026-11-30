@@ -128,11 +128,11 @@ public static class AtariPresentationAdapter
 	{
 		if (displayedLevel > 16)
 		{
-			if (displayedLevel > 19)
+			if (displayedLevel > 20)
 				return false;
 			int canonicalLevel = RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(
 				RomTubeMappingCatalog.ResolveShapeRow(displayedLevel));
-			return canonicalLevel is 1 or 2 or 3;
+			return canonicalLevel is 1 or 2 or 3 or 4;
 		}
 
 		return displayedLevel is 1 or 2 or 3 or 4 or 7 or 8 or 9 or 10 or
@@ -271,7 +271,7 @@ public static class AtariPresentationAdapter
 		if (!float.IsFinite(tubeDepthYGain))
 			throw new ArgumentOutOfRangeException(nameof(tubeDepthYGain),
 				"The development tube depth Y gain must be finite.");
-		(float unitsPerRawUnit, int yOrientation) = displayedLevel == 4
+		(float unitsPerRawUnit, int yOrientation) = RomTubeMappingCatalog.ResolveShapeRow(displayedLevel) == 3
 			? (1, 1)
 			: GetModelFrameMapping(displayedLevel);
 		ValidateMetadata(displayedLevel, metadata);
@@ -310,7 +310,7 @@ public static class AtariPresentationAdapter
 		if (nearDenominator == 0)
 			throw new InvalidOperationException("The Atari near camera denominator must be non-zero.");
 
-		if (displayedLevel == 4)
+		if (RomTubeMappingCatalog.ResolveShapeRow(displayedLevel) == 3)
 		{
 			float denominator = z + zOffset;
 			EnsureFinite(denominator, "Level 4 camera denominator");
@@ -525,7 +525,7 @@ public static class AtariPresentationAdapter
 	}
 
 	public static AtariModelFrameMapping GetAffineModelFrameMapping(int displayedLevel) =>
-	displayedLevel == 4
+	RomTubeMappingCatalog.ResolveShapeRow(displayedLevel) == 3
 		? Level4ModelFrame
 		: throw new ArgumentOutOfRangeException(nameof(displayedLevel), displayedLevel,
 			"No independent-axis Atari model-frame mapping is established for this level.");

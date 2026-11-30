@@ -6,16 +6,76 @@ This document is the durable development reference for the C# Tempest recreation
 
 The goal is to recreate the behavior and feel of the original Atari Tempest arcade game. Mark Incitti's BlitzMax `tempest.bmx` is an important implementation reference, but observed arcade behavior takes priority when the two differ or when an interpretation of the source produces behavior that does not match the arcade game.
 
+## CURRENT PROJECT CHECKPOINT
+
+- Accepted production: Levels 1-20.
+- Current production candidate: none.
+- Level 20: accepted after a clean rebuild from the accepted Level 19 boundary.
+- Level 20 is terminal.
+- Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
+- Levels 21+: unsupported.
+- Canonical completion-token prefix: `TEMPEST-END-`.
+
+Future closeouts and corrective reports must maintain this section; it records
+current state, not historical narrative.
+
 ## Authority Order
 
 When deciding behavior, use this order:
 
-1. Observed original Atari Tempest arcade behavior, including manual comparison with real arcade controls and reliable gameplay footage.
-2. Mark Incitti's `tempest.bmx` implementation as an engineering reference.
-3. The current tested C# implementation.
-4. New assumptions only when the first three do not answer the question.
+1. Explicit current task authorization.
+2. Directly observed/Neal-accepted arcade behavior.
+3. Atari ROM/disassembly evidence, subject to explicit conflict handling.
+4. Accepted project decisions and translations in durable documents.
+5. The latest accepted/manual closeout for the affected milestone.
+6. Later corrective reports that explicitly supersede earlier findings.
+7. Historical AI-Logs as provenance only.
+8. Mark Incitti's `tempest.bmx` implementation as a permitted secondary
+   engineering reference.
+9. Existing C# behavior where stronger evidence does not establish otherwise.
 
 Do not silently change established arcade behavior because another implementation seems cleaner.
+
+The objective is behavioral/presentational arcade fidelity, not 6502 structural
+imitation. Preserve ROM semantics while using maintainable modern C#.
+
+### Historical and compatibility rules
+
+- A ROM table is evidence, not automatically a C# schema. Establish behavior,
+  eligibility, active/dormant entries, and ROM consumers before translation.
+- Species share fundamental behavior; levels supply eligible quantities,
+  speeds, movement parameters, firing, boundaries, timing, and routes.
+- Shared ROM reuse does not prove identical effective behavior.
+- Manually accepted Levels 1 through N-1 are frozen for Level N work unless
+  the task explicitly reopens a named earlier behavior.
+- New ROM evidence may reveal an earlier defect, but it does not authorize
+  changing manually accepted earlier behavior during a later-level task.
+- AI-Logs are provenance, not automatic authority. A rejected candidate remains
+  rejected; later evidence must supersede it explicitly.
+- Accepted-contract tests are frozen by default. ROM-mechanics tests may evolve,
+  and candidate tests may evolve only within the unaccepted milestone.
+- When shared code creates an earlier-level test or recording regression,
+  preserve the oracle and STOP; do not rewrite it without authorization.
+- Contradictions trigger investigation and classification, not silent cleanup.
+- Every future new-level investigation must independently verify enemy
+  composition from active ROM consumers before implementation. This is not
+  satisfied by matching raw table values: the Level 20 ordinary-Flipper finding
+  showed that `min=0` and positive availability have consumer-specific meaning.
+- Composition uncertainty may be `BLOCKING` or
+  `NON-BLOCKING / PARTIALLY VERIFIED`; it must not become a reason to invent
+  behavior or claim exact ROM equivalence. Future investigations require
+  field-level HIGH/MEDIUM/LOW confidence and final
+  `VERIFIED` / `PARTIALLY VERIFIED` / `DEFECT FOUND` status.
+
+Before implementation, establish HEAD/worktree state, current instructions,
+the checkpoint, relevant behavior spec, latest closeout, later corrections,
+historical findings, current production source, frozen levels, and shared-code
+blast radius. STOP if authority cannot be established.
+
+Personal scratchpads, including `TEMP/myNotes.md`, are not project authority.
+Do not inspect, quote, or use them unless the explicit current task requests
+it. Ignore scratchpad/editor-selection conflicts and execute the authorized
+task.
 
 ## Current Development Workflow
 
@@ -3051,6 +3111,12 @@ dotnet run --project src\Tempest.Game -- --headless-playback <recording-file>
 dotnet run --project src\Tempest.Game -- --headless-playback <recording-file> --boundary 4820 --json
 ```
 
+Accepted deterministic gameplay recordings may also have versioned checkpoint
+profiles containing compact semantic state summaries. These profiles are
+regression oracles: normal tests replay the recording, compare the first
+semantic boundary mismatch, and never rewrite the profile. Regeneration
+requires explicit authorization after a legitimate accepted behavior change.
+
 For Copilot investigation, compare fresh JSON summaries at N-1, N and N+1,
 then add a focused typed regression test for any confirmed change. The CLI
 does not implement an assertion language or first-divergence comparison.
@@ -4912,4 +4978,51 @@ use canonical shape identity/ROM row. Permanent coverage now protects Shapes
 second-cycle additions must add their supported pair to this seam.
 
 **PROGRESSION/BOUNDARY:** natural Level 18 to 19 and direct 19 startup share
-one terminal Level 19 configuration. Level 20 remains unsupported and unimplemented.
+the accepted terminal-at-that-stage Level 19 configuration.
+
+## Level 20 final closeout - 2026-11-29
+
+**MANUAL ACCEPTANCE - LEVEL 20 - PASS:** Neal manually tested the freshly rebuilt
+Level 20 implementation after automated validation and reports no regressions
+and no new bugs. Gameplay and presentation are accepted as part of the tested
+candidate. This does not reopen or infer behavior for Level 21.
+
+**ROM-BACKED / PROJECT TRANSLATION - IDENTITY AND WAVE:** Level 20 is displayed
+level 20, progression index 19, effective gameplay parameter level 20,
+canonical Shape 4, ROM shape row 3, Board 4, and cycle-1 palette index 1.
+Medium/default ordinary supply is 23 identities with a maximum seven physical
+enemy slots. Ordinary original Flippers are not selectable. Tankers are
+1-1, Spikers 1-2, Pulsars exactly 2, and Fuseballs 0-0/absent. Exactly one
+Tanker carries two Flipper identities outside ordinary supply. The live final
+identity tuple remains dynamically selected within these active constraints;
+the project does not require a fixed 23-identity tuple.
+
+**PROJECT TRANSLATION - MOVEMENT AND CARGO:** the accepted fresh
+implementation reuses the existing Tanker/cargo architecture. Tanker/Flipper
+medium host movement uses 2.59375, raw Flipper/Tanker speed `$A6`, and the
+Straight `$07` cargo route. Cargo Flippers use cargo identity ownership and
+shared release/reconstruction behavior rather than raw player-shot-slot
+coupling. Raw starting Spike lane state `$E0` maps to 28.571428 C# height.
+
+**SPIKER - ACCEPTED FUNDAMENTALS:** eligible Spikers 1-2 use positive ascent,
+functional persistent Spike growth, and an applicable-lifecycle retreat back
+down the tube. The Spike remains below/disconnected from the rim, the Spiker
+head remains below the rim, ordinary destruction works, and an undestroyed
+Spiker remains lifecycle-completable. Raw Spiker speed `$D0` resolves through
+the accepted active resolver to 1.5 C# host speed; firing is enabled.
+
+**PULSAR / FIRING:** exactly two Pulsars use the verified threshold mapping
+from raw `$14` and accepted existing Pulsar movement behavior. Medium Pulsar
+firing is disabled. Medium/default firing has 23-tick holdoff and three
+simultaneous enemy-shot slots, with accepted enemy-shot host movement +3
+depth units/tick. Cargo Flipper, Tanker, and Spiker firing are enabled;
+Pulsar firing is disabled and Fuseballs are ineligible.
+
+**PRESENTATION:** canonical Shape 4 effective presentation is reused through
+the Level 4 canonical definition. Shape 4/Level 20 numerical effective-output
+and repeated-presentation coverage remain separate from cycle palette
+selection.
+
+**PROGRESSION/BOUNDARY:** accepted progression is Level 19 -> ExitZoom ->
+Level 20 Approach/Playing. Level 20 is terminal; direct startup accepts
+Level 20; Level 21 and later are unsupported and unreachable.

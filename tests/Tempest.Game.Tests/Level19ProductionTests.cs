@@ -19,8 +19,8 @@ public sealed class Level19ProductionTests
         Assert.Same(level19, LevelProgression.GetDirectStartLevel(19));
         Assert.Same(LevelConfiguration.Level19Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level18Production));
-        Assert.Null(LevelProgression.GetNextProductionLevel(level19));
-        Assert.Same(level19, LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level20Production,
+            LevelProgression.GetNextProductionLevel(level19));
         Assert.Same(LevelConfiguration.Level3Mixed.Definition, level19.Definition);
         Assert.Equal((18, 19, 19, 2, 1, 2, 1),
             (level19.ProgressionIndex, level19.DisplayedLevel,
@@ -160,6 +160,7 @@ public sealed class Level19ProductionTests
     [InlineData(1, 17)]
     [InlineData(2, 18)]
     [InlineData(3, 19)]
+    [InlineData(4, 20)]
     public void RepeatedShapesProduceEquivalentEffectivePresentation(int ownerLevel, int repeatedLevel)
     {
         LevelConfiguration owner = LevelProgression.GetProductionLevel(ownerLevel)!;

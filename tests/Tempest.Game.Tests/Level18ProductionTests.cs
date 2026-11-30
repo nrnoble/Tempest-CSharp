@@ -736,8 +736,9 @@ public sealed class Level18ProductionTests
         Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(19));
         Assert.Equal(AtariPresentationCalibration.ForDisplayedLevel(3),
             AtariPresentationCalibration.ForDisplayedLevel(19));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => RomPresentationMetadataCatalog.ForDisplayedLevel(20));
+        Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(20));
+        Assert.Equal(AtariPresentationCalibration.ForDisplayedLevel(4),
+            AtariPresentationCalibration.ForDisplayedLevel(20));
 
         static AtariPresentationProjection Project(
             LevelConfiguration configuration,

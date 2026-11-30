@@ -112,6 +112,7 @@ public sealed record LevelConfiguration(
         17 => Level17WaveSelection.ShotHoldoffRaw,
         18 => Level18WaveSelection.ShotHoldoffRaw,
         19 => Level19WaveSelection.ShotHoldoffRaw,
+        20 => Level20WaveSelection.ShotHoldoffRaw,
         _ => throw new InvalidOperationException(
             $"No arcade Flipper shot holdoff is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -140,6 +141,7 @@ public sealed record LevelConfiguration(
         17 => Level17WaveSelection.DefaultMaximumActiveEnemyShots,
         18 => Level18WaveSelection.DefaultMaximumActiveEnemyShots,
         19 => Level19WaveSelection.DefaultMaximumActiveEnemyShots,
+        20 => Level20WaveSelection.DefaultMaximumActiveEnemyShots,
         _ => throw new InvalidOperationException(
             $"No arcade enemy-shot capacity is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -163,8 +165,11 @@ public sealed record LevelConfiguration(
     public bool UsesLevel17RomWavePolicy { get; init; }
     public bool UsesLevel18RomWavePolicy { get; init; }
     public bool UsesLevel19RomWavePolicy { get; init; }
+    public bool UsesLevel20RomWavePolicy { get; init; }
     public bool UsesLevel18Or19RomWavePolicy =>
         UsesLevel18RomWavePolicy || UsesLevel19RomWavePolicy;
+    public bool UsesLevel18Or19Or20RomWavePolicy =>
+        UsesLevel18RomWavePolicy || UsesLevel19RomWavePolicy || UsesLevel20RomWavePolicy;
     public PulsarMovementConfiguration PulsarMovement { get; init; } =
         PulsarMovementConfiguration.Level17Compatibility;
     // PROJECT DECISION: Level 15 retains the separately recovered Level 11 parameter
@@ -183,6 +188,7 @@ public sealed record LevelConfiguration(
         UsesLevel17RomWavePolicy ||
         UsesLevel18RomWavePolicy ||
         UsesLevel19RomWavePolicy ||
+        UsesLevel20RomWavePolicy ||
         UsesLevel11ParameterDevelopmentBaseline ||
         ReferenceEquals(this, Level5Production) ||
         ReferenceEquals(this, Level6Production);
@@ -817,4 +823,42 @@ public sealed record LevelConfiguration(
             Level19WaveSelection.FixedPulsarMovementSpeed,
             Level19WaveSelection.DeepSidePulsarMovementSpeed)
     };
+
+    // ROM-BACKED medium/default Level 20 reuses canonical Shape 4 and cycle-1 palette data.
+    public static LevelConfiguration Level20Production { get; } = new(
+        ProgressionIndex: 19,
+        DisplayedLevel: 20,
+        BoardIndex: 3,
+        PaletteIndex: 1,
+        Definition: Level4Candidate.Definition,
+        Depth: Level.Depth,
+        Position: Level.Position,
+        InitialPlayerLane: 7,
+        InitialPlayerLanePosition: 0.5f,
+        EnemySupply: Level20WaveSelection.OrdinaryEnemySupply,
+        InitialActiveEggCount: 4,
+        ReserveReleaseIntervalTicks: 50,
+        MaximumActiveEggs: 4,
+        MaximumApproachingEggs: 2,
+        HatchSelectionIntervalTicks: 50,
+        SpawnLaneSequence: Array.AsReadOnly(Enumerable.Range(0, 16).ToArray()),
+        EggDirectionSequence: Array.AsReadOnly(new[] { 1, -1 }),
+        ExitPolicy: LevelExitPolicy.Standard,
+        NormalEnemyComposition: LevelEnemyComposition.FlippersTankersAndSpikers)
+    {
+        EffectiveGameplayParameterLevelOverride = 20,
+        Flipper = new(true, Level20WaveSelection.MediumFlipperTankerSpeed, 8, 21, 24),
+        FlipperPivotMode = FlipperPivotGeometry.EndpointHinge,
+        BelowRimFlipperProgram = BelowRimFlipperProgram.Straight07,
+        UsesLevel20RomWavePolicy = true,
+        AllowsOrdinaryFlipperSelection = false,
+        ProgrammedFlipperInitialDirection = 1,
+        StartingSpikeHeight = StartingSpikeHeightForDisplayedLevel(20),
+        PulsarMovement = new(
+            Level20WaveSelection.MapPulsarThresholdToHostHeight(
+                Level20WaveSelection.PulsarFlipRateRaw, Level.Depth),
+            1f,
+            87f / 55f)
+    };
+
 }

@@ -149,15 +149,15 @@ public sealed class StartLevelTests
     }
 
     [Fact]
-    public void TerminalLevelNineteenCompletionRestartsAtLevelOne()
+    public void TerminalLevelTwentyCompletionRestartsAtLevelOne()
     {
-        TempestGame game = new(startingProductionLevel: 19, startingLives: 5);
+        TempestGame game = new(startingProductionLevel: 20, startingLives: 5);
         game.Score.Add(1234);
 
         CompleteWaveAndExit(game);
 
         Assert.True(game.LevelComplete);
-        Assert.Same(LevelConfiguration.Level19Production, game.CurrentLevel.Configuration);
+        Assert.Same(LevelConfiguration.Level20Production, game.CurrentLevel.Configuration);
         game.RunOneStep(restartPressed: true);
         Assert.Same(LevelConfiguration.Level1, game.CurrentLevel.Configuration);
         Assert.Equal(0, game.Score.Score);
@@ -172,7 +172,7 @@ public sealed class StartLevelTests
             ["--start-level"], ["--start-level", "--lives", "5"],
             ["--start-level", "abc"], ["--start-level", "0"],
             ["--start-level", "-1"],
-            ["--start-level", "20"],
+            ["--start-level", "21"],
             ["--start-level", "999999999999999"], ["--start-level=11"],
             ["--start-level", "11", "--start-level", "12"],
             ["--start-level", "11", "--level", "11"],
@@ -188,6 +188,7 @@ public sealed class StartLevelTests
         Assert.True(DebugController.TryParseStartingLevel(["--level", "14"], out _, out _));
         Assert.True(DebugController.TryParseStartingLevel(["--start-level", "13"], out _, out _));
         Assert.True(DebugController.TryParseStartingLevel(["--start-level", "14"], out _, out _));
+        Assert.True(DebugController.TryParseStartingLevel(["--start-level", "20"], out _, out _));
         Assert.True(DebugController.TryParseStartingLevel(["--start-level", "19"], out _, out _));
         Assert.True(DebugController.TryParseStartingLevel(["--start-level", "15"], out _, out _));
         Assert.True(DebugController.TryParseStartingLevel(["--level", "15"], out _, out _));
@@ -297,7 +298,7 @@ public sealed class StartLevelTests
     [Theory]
     [InlineData("--level")]
     [InlineData("--start-level")]
-    public void DirectProductionStartsContinueThroughNineteenAndStopThere(string option)
+    public void DirectProductionStartsContinueThroughTwentyAndStopThere(string option)
     {
         string[] args = [option, "11", "--lives", "7"];
         Assert.True(DebugController.TryParseStartingLevel(args, out int? level, out _));
@@ -456,8 +457,22 @@ public sealed class StartLevelTests
             game.RunOneStep();
         Assert.Equal(LevelState.Playing, game.State);
         CompleteWaveAndExit(game);
+        Assert.False(game.LevelComplete);
+        Assert.Same(LevelConfiguration.Level20Production, game.CurrentLevel.Configuration);
+        Assert.Equal(LevelState.Approach, game.State);
+        Assert.Equal(19, game.CurrentApproach!.ExitedLevel);
+        Assert.Equal(1234, game.Score.Score);
+        Assert.Equal(4, game.Player.Lives);
+        Assert.Equal(LevelConfiguration.Level20Production.InitialActiveEggCount, game.Eggs.Count);
+        Assert.Equal(AtariPresentationCalibration.ForDisplayedLevel(4),
+            AtariPresentationCalibration.ForDisplayedLevel(20));
+
+        for (int tick = 0; tick < LevelApproach.DurationTicks; tick++)
+            game.RunOneStep();
+        Assert.Equal(LevelState.Playing, game.State);
+        CompleteWaveAndExit(game);
         Assert.True(game.LevelComplete);
-        Assert.Same(LevelConfiguration.Level19Production, game.CurrentLevel.Configuration);
+        Assert.Same(LevelConfiguration.Level20Production, game.CurrentLevel.Configuration);
         game.RunOneStep(restartPressed: true);
         Assert.Same(LevelConfiguration.Level1, game.CurrentLevel.Configuration);
         Assert.Equal(0, game.Score.Score);

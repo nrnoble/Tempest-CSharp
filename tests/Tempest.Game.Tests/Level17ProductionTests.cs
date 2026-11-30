@@ -25,6 +25,8 @@ public sealed class Level17ProductionTests
         Assert.Same(LevelConfiguration.Level18Production, LevelProgression.GetProductionLevel(18));
         Assert.Same(LevelConfiguration.Level19Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level18Production));
+        Assert.Same(LevelConfiguration.Level20Production,
+            LevelProgression.GetNextProductionLevel(LevelConfiguration.Level19Production));
     }
 
     [Fact]
