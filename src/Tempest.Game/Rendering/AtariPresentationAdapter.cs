@@ -128,11 +128,11 @@ public static class AtariPresentationAdapter
 	{
 		if (displayedLevel > 16)
 		{
-			if (displayedLevel > 22)
+			if (displayedLevel > 23)
 				return false;
 			int canonicalLevel = RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(
 				RomTubeMappingCatalog.ResolveShapeRow(displayedLevel));
-			return canonicalLevel is 1 or 2 or 3 or 4 or 5 or 6;
+			return canonicalLevel is 1 or 2 or 3 or 4 or 5 or 6 or 7;
 		}
 
 		return displayedLevel is 1 or 2 or 3 or 4 or 5 or 7 or 8 or 9 or 10 or
@@ -495,7 +495,8 @@ public static class AtariPresentationAdapter
 			screenY += Level8VerticalPlacement;
 		if (displayedLevel == 9)
 			screenY += Level9VerticalPlacement;
-		if (displayedLevel == 7)
+		// PROJECT TRANSLATION: repeated Shape 7 uses its canonical Level 7 placement.
+		if (metadata.TubeTableIndex == RomTubeMappingCatalog.ResolveShapeRow(7))
 			screenY += Level7VerticalPlacement;
 		if (displayedLevel == 10)
 			screenY += Level10VerticalPlacement;

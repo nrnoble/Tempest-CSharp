@@ -8,11 +8,11 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-22.
+- Accepted production: Levels 1-23.
 - Current candidate: none.
-- Terminal supported level: Level 22.
-- Level 22: manually accepted for production.
-- Level 23+: unsupported.
+- Terminal supported level: Level 23.
+- Level 23: manually accepted for production.
+- Level 24+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5124,3 +5124,49 @@ all levels using Shape 6; Level 22 has no specific presentation calibration.
 Natural progression is Level 21 -> ExitZoom -> Level 22 Approach -> Level 22
 Playing. Level 22 is terminal production; direct startup accepts Level 22 and
 Level 23+ remains unsupported.
+
+## Level 23 final closeout - 2026-11-30
+
+**PROJECT DECISION - MANUAL ACCEPTANCE:** **LEVEL 23 MANUAL ACCEPTANCE — PASS.**
+Neal reports that Level 23 passes all manual tests. Gameplay and presentation,
+Level 22 -> 23 progression, enemy composition, Tanker/two-Flipper cargo,
+Spikers/Spikes, Pulsars, Fuseball behavior, firing, playability, and completion
+pass. No remaining Level 23 blocker is reported.
+
+**ROM-BACKED / PROJECT TRANSLATION - IDENTITY AND PRESENTATION:** displayed
+Level 23 uses effective parameter level `$17`, canonical Shape 7 / Level 7,
+ROM shape row 6, Board 6, and cycle-1 palette. Shape 7 presentation remains
+canonical and shared with every level using Shape 7; Level 23 has no
+level-specific tube calibration.
+
+**ROM-BACKED - WAVE AND TANKER CARGO:** ordinary original supply is 26 with a
+seven-record physical envelope. Bounds are Flippers 0-4, Tankers 1-1,
+Spikers 1-2, Pulsars 2-2, and Fuseballs 1-1. Ordinary Flippers are excluded
+because their minimum is zero; the `$24` Flipper table value does not admit
+ordinary Flippers. Composition remains mixed fixed/variable under the accepted
+selector semantics. `tanker_load = [$01,$01,$01,$01]`; `$01` is two Flippers.
+Level 23 Tankers carry exactly that homogeneous pair, not Pulsars, Fuseballs,
+or mixed cargo. Cargo Flippers use accepted Tanker cargo behavior, not dormant
+ordinary-Flipper admission.
+
+**PROJECT TRANSLATIONS / SHARED ACTORS:** starting Spike raw `$D0` maps to
+57.142857 host units. The Level 23 Flipper/Tanker raw speed `$9D` has ROM
+magnitude 3.09375 and uses the accepted 3.09375 host-speed translation.
+Spikers are 1-2 with raw speed `$D0` and the accepted 1.5 host translation,
+using the shared Spiker lifecycle. Pulsars are 2-2 with threshold `$A0`,
+pulse beat `$04`, and flip rate `$14`; medium/default firing is disabled and
+the accepted shared Pulsar policy applies. The ordinary Fuseball is 1-1 with
+movement flag `$00` and probability `$C0`; it uses the accepted shared
+Fuseball lifecycle. The raw flag's exact semantics remain unresolved and are
+not a new Level-23-specific behavior claim.
+
+Medium/default firing uses raw holdoff `$14` as a 20-tick translation, raw
+capacity `$02` as three active enemy-shot slots, and raw shot speed `$C0` as
+the accepted +3 host translation. Other eligible actors use the accepted
+shared firing policy. These host values are project translations, not literal
+ROM numeric equivalence.
+
+**PROJECT DECISION - PROGRESSION AND TERMINATION:** natural progression is
+Level 22 -> ExitZoom -> Level 23 Approach -> Level 23 Playing. Level 23 is
+terminal accepted production; direct startup accepts Level 23 and Level 24+
+remains unsupported.

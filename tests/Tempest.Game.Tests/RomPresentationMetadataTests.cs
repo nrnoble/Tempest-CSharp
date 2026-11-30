@@ -52,7 +52,7 @@ public sealed class RomPresentationMetadataTests
     }
 
     [Fact]
-    public void UnsupportedDisplayedLevelsDoNotFallBackToMetadata()
+    public void DisplayedLevelMetadataIncludesLevel23WithinTheBoundedCycle()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
             () => RomPresentationMetadataCatalog.ForDisplayedLevel(0));
@@ -63,7 +63,9 @@ public sealed class RomPresentationMetadataTests
         Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(21));
         Assert.NotNull(RomPresentationMetadataCatalog.ForDisplayedLevel(22));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => RomPresentationMetadataCatalog.ForDisplayedLevel(23));
+            () => RomPresentationMetadataCatalog.ForDisplayedLevel(24));
+        Assert.Equal(6,
+            RomPresentationMetadataCatalog.ForDisplayedLevel(23).TubeTableIndex);
     }
 
     [Fact]

@@ -404,12 +404,24 @@ public sealed class GameplayRecordingTests
 
 	[Theory]
 	[InlineData(0)]
-	[InlineData(23)]
 	[InlineData(-1)]
 	public void VersionTwoRejectsUnsupportedStartingLevels(int level)
 	{
 		WithRecording(CreateJson(startingDisplayedLevel: level),
 			exception => Assert.IsType<InvalidDataException>(exception));
+	}
+
+	[Fact]
+	public void VersionTwoAcceptsLevel23StartingLevel()
+	{
+		WithTemporaryDirectory(directory =>
+		{
+			string path = Path.Combine(directory, "level23.json");
+			File.WriteAllText(path, CreateJson(startingDisplayedLevel: 23));
+			GameplayRecording recording = GameplayRecordingFile.LoadRecording(path);
+
+			Assert.Equal(23, recording.StartupConfiguration.StartingDisplayedLevel);
+		});
 	}
 
 	[Theory]

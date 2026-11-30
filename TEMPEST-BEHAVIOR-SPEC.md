@@ -4088,3 +4088,41 @@ translations, not literal ROM numeric equivalence.
 Level 21 -> ExitZoom -> Level 22 Approach -> Level 22 Playing. Level 22 is
 the terminal accepted production level; direct startup accepts Level 22 and
 Level 23+ remains unsupported.
+
+## Level 23 final closeout - 2026-11-30
+
+**PROJECT DECISION - MANUAL ACCEPTANCE:** **LEVEL 23 MANUAL ACCEPTANCE — PASS.**
+Neal reports all manual tests pass: gameplay and presentation, Level 22 -> 23
+progression, enemy composition and Tanker/two-Flipper cargo, Spikers/Spikes,
+Pulsars, ordinary Fuseball behavior, firing, playability, and completion. No
+remaining Level 23 blocker is reported.
+
+**ROM-BACKED / PROJECT TRANSLATION - CONFIGURATION:** displayed Level 23 uses
+effective parameter level `$17`, Shape 7 / Level 7, ROM shape row 6, Board 6,
+and cycle-1 palette. Canonical Shape 7 geometry and presentation are shared by
+all levels using that shape; Level 23 has no specific tube calibration.
+Ordinary supply is 26 with physical envelope 7. Bounds are Flippers 0-4,
+Tankers 1-1, Spikers 1-2, Pulsars 2-2, and Fuseballs 1-1; zero-minimum
+ordinary Flippers are not admitted. Composition remains mixed fixed/variable.
+The cargo vector is `tanker_load = [$01,$01,$01,$01]`: every Level 23 Tanker
+carries two Flippers, with no Pulsar, Fuseball, or mixed cargo.
+
+Starting Spike raw `$D0` maps to 57.142857 host units. Flipper/Tanker raw
+speed `$9D` has ROM magnitude 3.09375 and the accepted 3.09375 host
+translation. Spikers use raw `$D0`, accepted 1.5 host speed, and shared
+fundamental behavior. Pulsars use bounds 2-2, threshold `$A0`, pulse beat
+`$04`, flip rate `$14`, and disabled medium/default firing under the shared
+Pulsar policy. The ordinary Fuseball uses flag `$00`, probability `$C0`, and
+the shared Fuseball lifecycle; the exact semantics of raw flag `$00` remain
+unresolved and are not promoted to a new behavior claim.
+
+Medium/default firing translates raw holdoff `$14` to 20 ticks, capacity
+`$02` to three active enemy-shot slots, and shot speed `$C0` to +3 host
+units/tick. Other eligible actors retain shared firing policy. These are
+accepted project translations, not claims of literal ROM/host numeric
+equivalence.
+
+**PROJECT DECISION - PROGRESSION AND TERMINATION:** natural progression is
+Level 22 -> ExitZoom -> Level 23 Approach -> Level 23 Playing. Level 23 is
+terminal accepted production; direct startup accepts Level 23 and Level 24+
+remains unsupported.

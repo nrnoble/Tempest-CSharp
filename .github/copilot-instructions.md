@@ -310,7 +310,7 @@ frozen level range and next unsupported boundary, manual-acceptance status,
 commit/push authorization, AI prompt/report names, fresh authority status,
 conflicting appended context, and the private-scratchpad exclusion. The
 required authority and freshness rules are in sections 9-14. Current
-checkpoint: Levels 1-20 are accepted, Level 20 is terminal, and Level 21+
+checkpoint: Levels 1-23 are accepted, Level 23 is terminal, and Level 24+
 is unsupported.
 
 Recurring classes are:
@@ -350,6 +350,11 @@ Level N configuration, natural N-1 -> N progression, direct startup through
 accepted CLI forms, N terminal for that milestone, N+1 and later unsupported,
 and Levels 1 through N-1 frozen. Reusable/shared code is allowed only when
 effective behavior in that frozen zone remains unchanged.
+
+Implementing Level N implicitly authorizes updating only the immediately
+preceding terminal/unsupported-next-level assertions necessary to advance the
+campaign boundary from Level N-1 to Level N. This does not authorize changing
+Level N-1 gameplay, presentation, configuration, or other accepted behavior.
 
 If a newly supported displayed level repeats a canonical first-cycle shape,
 reuse canonical first-cycle model geometry and established model-frame,
@@ -457,7 +462,7 @@ validation exception, or report addition.
   active.
 - Every future new production-level ROM/configuration investigation must
   independently establish enemy composition from active ROM evidence before
-  implementation. Future Level 21, 22, 23, and later prompts normally inherit
+  implementation. Future Level 24 and later prompts normally inherit
   this requirement automatically.
 - Do not derive a new level's composition by copying or extrapolating an
   accepted neighboring level. Neighboring levels may serve only as

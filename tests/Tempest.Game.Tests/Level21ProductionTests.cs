@@ -19,7 +19,7 @@ public sealed class Level21ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level20Production));
         Assert.Same(LevelConfiguration.Level22Production,
             LevelProgression.GetNextProductionLevel(level21));
-        Assert.Same(LevelConfiguration.Level22Production,
+        Assert.Same(LevelConfiguration.Level23Production,
             LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level5Production.Definition, level21.Definition);
         Assert.Equal((20, 21, 21, 4, 1, 4, 1),
@@ -32,7 +32,7 @@ public sealed class Level21ProductionTests
     }
 
     [Fact]
-    public void DirectStartupIsSupportedAndLevelTwentyTwoIsRejected()
+    public void DirectStartupUsesTheSupportedProductionBoundary()
     {
         TempestGame level21 = new(startingProductionLevel: 21, startingLives: 9);
 
@@ -42,7 +42,7 @@ public sealed class Level21ProductionTests
         Assert.Equal(24, level21.CurrentLevel.EnemySupply);
         Assert.Equal(16, level21.Spikes.Count);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new TempestGame(startingProductionLevel: 23));
+            () => new TempestGame(startingProductionLevel: 24));
         Assert.Same(LevelConfiguration.Level22Production,
             LevelProgression.GetDirectStartLevel(22));
     }

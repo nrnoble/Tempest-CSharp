@@ -74,5 +74,7 @@ public static class LevelProgression
                                                                                         ? LevelConfiguration.Level21Production
                                                                                         : ReferenceEquals(current, LevelConfiguration.Level21Production)
                                                                                             ? LevelConfiguration.Level22Production
-                                                                                            : null;
+                                                                                            : ReferenceEquals(current, LevelConfiguration.Level22Production)
+                                                                                                ? LevelConfiguration.Level23Production
+                                                                                                : null;
 }

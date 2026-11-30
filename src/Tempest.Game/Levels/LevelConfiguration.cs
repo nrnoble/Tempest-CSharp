@@ -115,6 +115,7 @@ public sealed record LevelConfiguration(
         20 => Level20WaveSelection.ShotHoldoffRaw,
         21 => Level21WaveSelection.ShotHoldoffRaw,
         22 => Level22WaveSelection.ShotHoldoffRaw,
+        23 => Level23WaveSelection.ShotHoldoffRaw,
         _ => throw new InvalidOperationException(
             $"No arcade Flipper shot holdoff is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -146,6 +147,7 @@ public sealed record LevelConfiguration(
         20 => Level20WaveSelection.DefaultMaximumActiveEnemyShots,
         21 => Level21WaveSelection.DefaultMaximumActiveEnemyShots,
         22 => Level22WaveSelection.DefaultMaximumActiveEnemyShots,
+        23 => Level23WaveSelection.DefaultMaximumActiveEnemyShots,
         _ => throw new InvalidOperationException(
             $"No arcade enemy-shot capacity is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -172,6 +174,7 @@ public sealed record LevelConfiguration(
     public bool UsesLevel20RomWavePolicy { get; init; }
     public bool UsesLevel21RomWavePolicy { get; init; }
     public bool UsesLevel22RomWavePolicy { get; init; }
+    public bool UsesLevel23RomWavePolicy { get; init; }
     public bool UsesLevel18Or19RomWavePolicy =>
         UsesLevel18RomWavePolicy || UsesLevel19RomWavePolicy;
     public bool UsesLevel18Or19Or20RomWavePolicy =>
@@ -180,6 +183,8 @@ public sealed record LevelConfiguration(
         UsesLevel18Or19Or20RomWavePolicy || UsesLevel21RomWavePolicy;
     public bool UsesLevel18Through22RomWavePolicy =>
         UsesLevel18Through21RomWavePolicy || UsesLevel22RomWavePolicy;
+    public bool UsesLevel18Through23RomWavePolicy =>
+        UsesLevel18Through22RomWavePolicy || UsesLevel23RomWavePolicy;
     public PulsarMovementConfiguration PulsarMovement { get; init; } =
         PulsarMovementConfiguration.Level17Compatibility;
     // PROJECT DECISION: Level 15 retains the separately recovered Level 11 parameter
@@ -201,6 +206,7 @@ public sealed record LevelConfiguration(
         UsesLevel20RomWavePolicy ||
         UsesLevel21RomWavePolicy ||
         UsesLevel22RomWavePolicy ||
+        UsesLevel23RomWavePolicy ||
         UsesLevel11ParameterDevelopmentBaseline ||
         ReferenceEquals(this, Level5Production) ||
         ReferenceEquals(this, Level6Production);
@@ -945,6 +951,42 @@ public sealed record LevelConfiguration(
                 Level22WaveSelection.PulsarThresholdRaw, Level.Depth),
             Level22WaveSelection.FixedPulsarMovementSpeed,
             Level22WaveSelection.DeepSidePulsarMovementSpeed)
+    };
+
+    // ROM-BACKED medium/default Level 23 reuses canonical Shape 7 and cycle-1 palette data.
+    public static LevelConfiguration Level23Production { get; } = new(
+        ProgressionIndex: 22,
+        DisplayedLevel: 23,
+        BoardIndex: 6,
+        PaletteIndex: 1,
+        Definition: Level7Production.Definition,
+        Depth: Level.Depth,
+        Position: Level.Position,
+        InitialPlayerLane: 7,
+        InitialPlayerLanePosition: 0.5f,
+        EnemySupply: Level23WaveSelection.OrdinaryEnemySupply,
+        InitialActiveEggCount: 4,
+        ReserveReleaseIntervalTicks: 50,
+        MaximumActiveEggs: 4,
+        MaximumApproachingEggs: 2,
+        HatchSelectionIntervalTicks: 50,
+        SpawnLaneSequence: Array.AsReadOnly(Enumerable.Range(0, 16).ToArray()),
+        EggDirectionSequence: Array.AsReadOnly(new[] { 1, -1 }),
+        ExitPolicy: LevelExitPolicy.Standard,
+        NormalEnemyComposition: LevelEnemyComposition.FlippersTankersAndSpikers)
+    {
+        EffectiveGameplayParameterLevelOverride = 23,
+        Flipper = new(true, Level23WaveSelection.MediumFlipperTankerSpeed, 8, 21, 24),
+        FlipperPivotMode = FlipperPivotGeometry.EndpointHinge,
+        UsesLevel23RomWavePolicy = true,
+        AllowsOrdinaryFlipperSelection = false,
+        ProgrammedFlipperInitialDirection = 1,
+        StartingSpikeHeight = StartingSpikeHeightForDisplayedLevel(23),
+        PulsarMovement = new(
+            Level23WaveSelection.MapPulsarThresholdToHostHeight(
+                Level23WaveSelection.PulsarThresholdRaw, Level.Depth),
+            Level23WaveSelection.FixedPulsarMovementSpeed,
+            Level23WaveSelection.DeepSidePulsarMovementSpeed)
     };
 
 }
