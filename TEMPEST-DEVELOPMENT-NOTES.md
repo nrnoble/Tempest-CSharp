@@ -11,7 +11,7 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 - Accepted production: Levels 1-22.
 - Current candidate: none.
 - Terminal supported level: Level 22.
-- Level 22: manually accepted for production closeout.
+- Level 22: manually accepted for production.
 - Level 23+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
