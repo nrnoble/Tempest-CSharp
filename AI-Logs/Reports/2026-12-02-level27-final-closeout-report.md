@@ -115,6 +115,18 @@ Protected recordings/profile inputs, TEMP/private files, screenshots, videos,
 MAME artifacts, the existing Process Audit, Session Thoughts, and unrelated
 `.github` changes are excluded.
 
+Primary closeout commit:
+
+- SHA: `e7f4883ab119ef31c7d4cceb97e3d9efef16961a`
+- Short SHA: `e7f4883`
+- Message: `Complete accepted Level 27 production`
+- Push: `master -> origin/master` succeeded
+
+GitHub independently verified the commit SHA, message, parent, and changed
+file set. Remote `master` and local `HEAD` are both `e7f4883`. The remote
+production source, Level 27 test file, and durable development checkpoint
+contain the accepted Level 27 configuration and terminal boundary.
+
 ## Final boundary
 
 - Accepted production: Levels 1-27
