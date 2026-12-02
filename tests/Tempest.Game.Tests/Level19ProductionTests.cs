@@ -191,6 +191,12 @@ public sealed class Level19ProductionTests
         AssertRepeatedShapesProduceEquivalentProductionPresentation(5, 21);
     }
 
+    [Fact]
+    public void LevelElevenAndTwentySevenProduceEquivalentProductionPresentation()
+    {
+        AssertRepeatedShapesProduceEquivalentProductionPresentation(11, 27);
+    }
+
     private static void AssertRepeatedShapesProduceEquivalentProductionPresentation(
         int ownerLevel, int repeatedLevel)
     {

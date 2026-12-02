@@ -4254,3 +4254,53 @@ and life/death/re-entry consequences while leaving enemies, firing, targeting,
 collision evaluation, and wave obligations active. It automatically covers all
 supported current/future levels but does not expand supported levels. This is
 not arcade behavior.
+
+## Level 27 final closeout
+
+**ARCADE VERIFIED — MANUAL ACCEPTANCE:** Level 27 gameplay, playability and
+completion, Flipper behavior, and presentation/tube alignment pass manual
+testing. Record `LEVEL 27 MANUAL ACCEPTANCE — PASS`. Levels 1-27 are accepted
+production; Level 27 is terminal and Level 28+ is unsupported.
+
+**PROJECT DECISION / ROM-BACKED CONFIGURATION:** Level 27 is effective
+progression index 26 and displayed/effective level 27. It reuses canonical
+presentation owner Level 11, with no Level-27-specific tube geometry,
+projection, calibration, placement, or entity compensation. Ordinary original
+supply is 27 in a seven-record physical envelope. Ordinary Flippers are
+ineligible and disabled. Tanker, Spiker, Pulsar, and Fuseball minima/maxima
+are 1/1, 1/2, 2/2, and 1/1. Tanker cargo is one homogeneous pair of two
+Flipper identities. Flipper/Tanker host speed is 3.09375, Spiker host speed is
+1.5, starting Spike host translation is approximately 114.286, enemy-shot
+holdoff is 20 ticks, and active enemy-shot slots are 3.
+
+**PROJECT DECISION — FLIPPER REUSE:** Level 27 reuses the accepted Level 11
+semantic Flipper behavior and `BelowRimFlipperProgram.Level11Repeating24`; it
+does not add a Level-27 Flipper movement strategy. This relationship is
+accepted through manual gameplay testing, not established as a separate ROM
+investigation.
+
+**PROJECT WORKING ASSUMPTION — LEVELS 27-32:** fundamental enemy behavior is
+treated as stable through the game unless Neal's manual gameplay testing
+demonstrates a concrete discrepancy. Levels 27-32 reuse the accepted enemy
+fundamentals and corresponding Levels 11-16 Flipper patterns for the matching
+tube-pattern behavior. This is a project working assumption and manual
+validation strategy, not a whole-game ROM-proven invariance.
+
+**PROJECT TRANSLATION — PROJECTILES:** effective Levels 21-32 retain the
+shared 5 host units/update enemy-projectile translation. It applies to Level
+27 through the shared Tanker, Spiker, and Flipper firing path and preserves
+Tanker-projectile lead. It is not a Level-27-specific projectile tuning.
+
+**DEFERRED / NON-BLOCKING — SHARED RIM-ENTITY RENDERING:** MAME comparison
+found that rim Flippers on Levels 11 and 27 and Level 27 Pulsars appear
+vertically stretched/taller and narrower relative to arcade rendering. Pulsar
+pulsing makes the apparent distortion more noticeable. The tube aligns
+extremely closely and this is not a tube geometry or projection defect. It is
+deferred without gameplay or rendering changes. Future investigation is
+limited to shared entity rendering and Incitti engineering comparison, not ROM
+vector drawing or MAME vector-renderer research.
+
+**DEFERRED — PULSAR BEHAVIOR:** the broader Pulsar behavior investigation
+remains deferred until after Level 32 unless Neal reopens it earlier. Level
+27 Pulsars are accepted for this milestone. The visual aspect issue is separate
+from Pulsar gameplay behavior.

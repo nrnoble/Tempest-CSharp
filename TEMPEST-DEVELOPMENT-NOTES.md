@@ -8,11 +8,11 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-26.
+- Accepted production: Levels 1-27.
 - Current candidate: none.
-- Terminal supported level: Level 26.
-- Level 26: manually accepted for production.
-- Level 27+: unsupported.
+- Terminal supported level: Level 27.
+- Level 27: manually accepted for production.
+- Level 28+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5318,3 +5318,49 @@ destruction and life decrement. It applies to every supported level
 automatically, has no level-specific restriction, and does not extend the
 supported boundary or classify invincibility as arcade behavior. Unsupported
 levels remain unsupported.
+
+## Accepted production Level 27
+
+**MANUAL ACCEPTANCE - PASS:** Neal manually accepted Level 27 gameplay,
+playability/completion, Flipper behavior, presentation/tube alignment, and
+overall playability. Record `LEVEL 27 MANUAL ACCEPTANCE — PASS`. Accepted
+production advances to Levels 1-27, Level 27 is terminal, and Level 28+
+remains unsupported.
+
+**CONFIGURATION:** displayed/effective Level 27 uses progression index 26,
+Board 10, canonical presentation owner Level 11, and no Level-27-specific
+presentation calibration or entity compensation. Ordinary original supply is
+27 in seven physical enemy-record slots. Ordinary Flippers are excluded.
+Tanker, Spiker, Pulsar, and Fuseball bounds are 1/1, 1/2, 2/2, and 1/1.
+Tanker cargo is two Flipper identities.
+
+Flipper/Tanker host speed is 3.09375, Spiker host speed is 1.5, starting Spike
+host height is approximately 114.286, enemy-shot holdoff is 20 ticks, and
+maximum active enemy shots is 3. The accepted shared enemy-projectile
+translation for effective Levels 21-32 remains 5 host units/update; it is not
+redefined for Level 27.
+
+**FLIPPER AND PRESENTATION REUSE:** Level 27 reuses accepted Level 11
+`BelowRimFlipperProgram.Level11Repeating24` semantics and Level 11 canonical
+tube presentation. No Level-27-specific Flipper strategy or rendering
+correction was added.
+
+**WORKING ASSUMPTION:** fundamental enemy behavior is treated as stable through
+the game unless Neal manually observes a concrete discrepancy. Levels 27-32
+reuse accepted fundamentals and repeat corresponding Levels 11-16 Flipper
+patterns. This remains a project working assumption/manual-validation strategy,
+not a ROM-proven whole-game invariant.
+
+**DEFERRED PRESENTATION:** the shared rim-entity issue in Levels 11 and 27
+affects rim Flippers and Level 27 Pulsars, which can appear vertically
+stretched/taller and narrower than MAME. The apparent issue is more visible
+during Pulsar pulse, but the tube alignment itself passed. It is
+`SHARED LEVEL 11/27 RIM-ENTITY RENDERING DISCREPANCY — DEFERRED /
+NON-BLOCKING`. Future work, if authorized, compares shared entity rendering
+with Incitti's implementation only; it must not alter tube geometry or reopen
+Level 27 behavior.
+
+**DEFERRED PULSAR:** broader Pulsar gameplay behavior remains deferred until
+after Level 32 unless Neal opens it earlier. Level 27 Pulsar mechanics are
+accepted for this milestone, and visual distortion is not conflated with
+Pulsar gameplay behavior.

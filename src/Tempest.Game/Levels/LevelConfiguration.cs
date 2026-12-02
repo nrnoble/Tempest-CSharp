@@ -127,6 +127,7 @@ public sealed record LevelConfiguration(
         24 => Level24WaveSelection.ShotHoldoffRaw,
         25 => Level25WaveSelection.ShotHoldoffRaw,
         26 => Level26WaveSelection.ShotHoldoffRaw,
+        27 => Level27WaveSelection.ShotHoldoffRaw,
         _ => throw new InvalidOperationException(
             $"No arcade Flipper shot holdoff is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -162,6 +163,7 @@ public sealed record LevelConfiguration(
         24 => Level24WaveSelection.DefaultMaximumActiveEnemyShots,
         25 => Level25WaveSelection.DefaultMaximumActiveEnemyShots,
         26 => Level26WaveSelection.DefaultMaximumActiveEnemyShots,
+        27 => Level27WaveSelection.DefaultMaximumActiveEnemyShots,
         _ => throw new InvalidOperationException(
             $"No arcade enemy-shot capacity is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -196,6 +198,7 @@ public sealed record LevelConfiguration(
     public bool UsesLevel24RomWavePolicy { get; init; }
     public bool UsesLevel25RomWavePolicy { get; init; }
     public bool UsesLevel26RomWavePolicy { get; init; }
+    public bool UsesLevel27RomWavePolicy { get; init; }
     public bool UsesLevel18Or19RomWavePolicy =>
         UsesLevel18RomWavePolicy || UsesLevel19RomWavePolicy;
     public bool UsesLevel18Or19Or20RomWavePolicy =>
@@ -212,6 +215,8 @@ public sealed record LevelConfiguration(
         UsesLevel18Through24RomWavePolicy || UsesLevel25RomWavePolicy;
     public bool UsesLevel18Through26RomWavePolicy =>
         UsesLevel18Through25RomWavePolicy || UsesLevel26RomWavePolicy;
+    public bool UsesLevel18Through27RomWavePolicy =>
+        UsesLevel18Through26RomWavePolicy || UsesLevel27RomWavePolicy;
     public PulsarMovementConfiguration PulsarMovement { get; init; } =
         PulsarMovementConfiguration.Level17Compatibility;
     // PROJECT DECISION: Level 15 retains the separately recovered Level 11 parameter
@@ -237,6 +242,7 @@ public sealed record LevelConfiguration(
         UsesLevel24RomWavePolicy ||
         UsesLevel25RomWavePolicy ||
         UsesLevel26RomWavePolicy ||
+        UsesLevel27RomWavePolicy ||
         UsesLevel11ParameterDevelopmentBaseline ||
         ReferenceEquals(this, Level5Production) ||
         ReferenceEquals(this, Level6Production);
@@ -1132,6 +1138,43 @@ public sealed record LevelConfiguration(
                 Level26WaveSelection.PulsarThresholdRaw, Level.Depth),
             Level26WaveSelection.FixedPulsarMovementSpeed,
             Level26WaveSelection.DeepSidePulsarMovementSpeed)
+    };
+
+    // Level 27 reuses Level 11's accepted Flipper and canonical presentation semantics.
+    public static LevelConfiguration Level27Production { get; } = new(
+        ProgressionIndex: 26,
+        DisplayedLevel: 27,
+        BoardIndex: 10,
+        PaletteIndex: 1,
+        Definition: Level11Production.Definition,
+        Depth: Level.Depth,
+        Position: Level.Position,
+        InitialPlayerLane: 7,
+        InitialPlayerLanePosition: 0.5f,
+        EnemySupply: Level27WaveSelection.OrdinaryEnemySupply,
+        InitialActiveEggCount: 4,
+        ReserveReleaseIntervalTicks: 50,
+        MaximumActiveEggs: 4,
+        MaximumApproachingEggs: 2,
+        HatchSelectionIntervalTicks: 50,
+        SpawnLaneSequence: Array.AsReadOnly(Enumerable.Range(0, 15).ToArray()),
+        EggDirectionSequence: Array.AsReadOnly(new[] { 1, -1 }),
+        ExitPolicy: LevelExitPolicy.Standard,
+        NormalEnemyComposition: LevelEnemyComposition.FlippersTankersAndSpikers)
+    {
+        EffectiveGameplayParameterLevelOverride = 27,
+        Flipper = new(true, Level27WaveSelection.MediumFlipperTankerSpeed, 8, 21, 24),
+        FlipperPivotMode = FlipperPivotGeometry.EndpointHinge,
+        BelowRimFlipperProgram = BelowRimFlipperProgram.Level11Repeating24,
+        UsesLevel27RomWavePolicy = true,
+        AllowsOrdinaryFlipperSelection = false,
+        ProgrammedFlipperInitialDirection = 1,
+        StartingSpikeHeight = StartingSpikeHeightForDisplayedLevel(27),
+        PulsarMovement = new(
+            Level27WaveSelection.MapPulsarThresholdToHostHeight(
+                Level27WaveSelection.PulsarThresholdRaw, Level.Depth),
+            Level27WaveSelection.FixedPulsarMovementSpeed,
+            Level27WaveSelection.DeepSidePulsarMovementSpeed)
     };
 
 }
