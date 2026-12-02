@@ -33,7 +33,9 @@ public sealed class Spiker : Enemy
     public int ShotDelayTicks { get; private set; }
 
     public EnemyBullet? Update(Level level, Func<bool> shouldRetreat,
-        Func<int, int, int>? randomInclusive = null, bool allowGrowthRetreatShot = true)
+        Func<int, int, int>? randomInclusive = null,
+        bool allowGrowthRetreatShot = true,
+        float enemyBulletMovementSpeed = EnemyBullet.DefaultMovementSpeed)
     {
         Rotation = (Rotation + 45) % 360;
         switch (State)
@@ -59,7 +61,8 @@ public sealed class Spiker : Enemy
                             State = SpikerState.Retreating;
                             if (allowGrowthRetreatShot &&
                                 randomInclusive is not null && randomInclusive(0, 100) > 70)
-                                return new EnemyBullet(EdgeIndex, Height);
+                                return new EnemyBullet(
+                                    EdgeIndex, Height, enemyBulletMovementSpeed);
                         }
                     }
                 }

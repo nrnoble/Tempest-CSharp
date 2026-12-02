@@ -4032,8 +4032,9 @@ through the accepted C# 3.375 movement translation; raw Spiker speed `$D0`
 uses the shared accepted 1.5 C# movement translation. Pulsar threshold/pulse/
 flip fields use the existing Level 21 project translations, with fixed and
 deep-side movement of 1 and 3.375 C# units. Medium firing uses the accepted
-20-tick holdoff, three active enemy-shot slots, +3 depth-unit enemy-shot
-movement, and medium Pulsar firing disabled. These mappings are project
+20-tick holdoff, three active enemy-shot slots, and the stable high-level
+shared enemy-shot project translation of +5 host units/update. Medium Pulsar
+firing remains disabled. These mappings are project
 translations, not claims of literal ROM numeric equivalence.
 
 **PRESENTATION AND REPEATED-SHAPE SAFEGUARD:** Level 21 reuses canonical Shape
@@ -4080,8 +4081,9 @@ lifecycle. Pulsars are 1-3 with threshold `$A0`, beat `$04`, flip rate `$14`,
 and medium/default firing disabled. Fuseballs are 1-1 with movement flag
 `$40` and probability `$C0`, using the accepted shared Fuseball lifecycle.
 Medium/default firing uses raw holdoff `$14` as a 20-tick project cadence,
-three active enemy-shot slots from last-slot raw `$02`, and raw shot speed
-`$C0` translated to +3 depth units/tick. These host values are project
+three active enemy-shot slots from last-slot raw `$02`, and the stable
+high-level shared enemy-shot project translation of +5 host units/update.
+These host values are project
 translations, not literal ROM numeric equivalence.
 
 **PROJECT DECISION - PROGRESSION AND TERMINATION:** natural progression is
@@ -4117,8 +4119,9 @@ the shared Fuseball lifecycle; the exact semantics of raw flag `$00` remain
 unresolved and are not promoted to a new behavior claim.
 
 Medium/default firing translates raw holdoff `$14` to 20 ticks, capacity
-`$02` to three active enemy-shot slots, and shot speed `$C0` to +3 host
-units/tick. Other eligible actors retain shared firing policy. These are
+`$02` to three active enemy-shot slots, and shot speed `$C0` to the stable
+high-level shared +5 host units/update project translation. Other eligible
+actors retain shared firing policy. These are
 accepted project translations, not claims of literal ROM/host numeric
 equivalence.
 
@@ -4160,8 +4163,9 @@ Fuseball values remains a non-blocking project-translation uncertainty, not a
 new behavior claim.
 
 Medium/default firing translates raw holdoff `$14` to 20 ticks, capacity
-`$02` to three simultaneous enemy-shot slots, and shot speed `$C0` to +3 host
-units/tick. Pulsar firing is disabled; other eligible actors retain shared
+`$02` to three simultaneous enemy-shot slots, and shot speed `$C0` to the stable
+high-level shared +5 host units/update project translation. Pulsar firing is
+disabled; other eligible actors retain shared
 firing policy. These host values are accepted project translations, not
 literal ROM/host numeric equivalence.
 
@@ -4198,14 +4202,51 @@ Accepted host speeds are Flipper/Tanker 3.28125, Spiker 1.5, and fixed Pulsar
 1.375. Pulsar threshold `$A0`, pulse `$04`, and flip rate `$14` use the shared
 Pulsar seam; medium/default Pulsar firing remains disabled. Fuseballs use
 `$00/$C0` and shared behavior. Medium/default firing uses 20-tick holdoff,
-three active enemy-shot slots, and accepted +3 host enemy-shot speed. Raw
-values remain ROM provenance rather than host numeric identity.
+three active enemy-shot slots, and the stable high-level shared +5 host
+enemy-shot project translation. Raw values remain ROM provenance rather than
+host numeric identity.
 
 **PROJECT DECISION — PRESENTATION AND PROGRESSION:** Level 25 reuses canonical
 Level 9 geometry and accepted calibration through the shared canonical owner
 lookup. Natural progression is `Level 24 -> ExitZoom -> Level 25 Approach ->
-Level 25 Playing`. Level 25 is terminal accepted production; Level 26+ remains
-unsupported.
+Level 25 Playing`.
+
+**LEVEL 26 — MANUAL ACCEPTANCE:** `LEVEL 26 MANUAL ACCEPTANCE — PASS`.
+Neal manually accepted composition, Tanker-cargo Flipper behavior,
+post-Blaster-death reconstruction, presentation, playability, and completion.
+Ordinary original Flippers are disabled. Visible Flippers arise from Tanker
+cargo or the accepted cargo-lifecycle representation. All Eggs remain visually
+identical tiny red dots: there is no individual Flipper entering independently
+from the bottom and no Egg that materializes an individual Flipper after
+accepted reconstruction.
+
+The accepted Tanker cargo is two Flippers. ROM movement program `$87` maps to
+the reusable C# semantic strategy `PlayerRelativeFlipAwayFourAdvance`: cargo
+repeatedly flips while climbing, advances four steps after the flip,
+recalculates relative to the player, and repeats until rim arrival or
+destruction where depth permits. This is a **PROJECT TRANSLATION**; it is not
+permanent `Straight07` or a Level-26-only actor engine.
+
+Level 26 uses `UsesGenericRomDeathReconstruction`. Unresolved cargo obligations
+are reconstructed generically after Blaster death rather than re-entering by
+individual cargo Egg/bottom Flipper. Later visible Flippers arise through
+Tanker release. This generic ledger translation is **PROJECT TRANSLATION /
+PROJECT DECISION**, not literal Atari identity bookkeeping.
+
+Displayed Level 26 reuses canonical first-cycle owner Level 10 presentation.
+There is no Level-26-specific calibration. Natural progression is
+`Level 25 -> ExitZoom -> Level 26 Approach -> Level 26 Playing`. Level 26 is
+terminal accepted production; Level 27+ remains unsupported.
+
+**TANKER-SHOT — MANUAL ACCEPTANCE:** `TANKER-SHOT STABLE LEVELS 17-32
+TRANSLATION MANUAL ACCEPTANCE — PASS`. Level 20 and Level 21 MAME runtime
+measurements establish a sustained approximately 2-unit Tanker/projectile lead
+in the high-level region. The accepted C# translation preserves existing Tanker
+movement and routes one shared projectile movement through the enemy-projectile
+path: effective Levels 1-20 retain 3 host units/update, while effective Levels
+21-32 use 5 host units/update. The value `5` is a practical
+**PROJECT TRANSLATION**, not a literal ROM conversion. It keeps projectiles
+ahead of Tankers and preserves coherent Tanker, Spiker, and Flipper firing.
 
 **DEVELOPMENT ONLY — GLOBAL INVINCIBILITY:** the `--invincible` diagnostic is
 accepted for the shared supported-level path. It suppresses Blaster destruction

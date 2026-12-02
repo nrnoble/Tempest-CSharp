@@ -11,7 +11,7 @@ public enum FlipperState
     Flipping
 }
 
-internal enum ProgrammedFlipperRouteStep
+public enum ProgrammedFlipperRouteStep
 {
     Disabled,
     LeadIn,
@@ -30,7 +30,10 @@ internal enum ProgrammedFlipperRouteStep
     Level9Along,
     Level9Turning,
     Level9Straight,
-    Level9StraightTurning
+    Level9StraightTurning,
+    PlayerRelative87Start,
+    PlayerRelative87Turning,
+    PlayerRelative87FourAdvance
 }
 
 /// <summary>
@@ -58,6 +61,8 @@ public sealed class Flipper : Enemy
     private bool useStraight07Program;
     private int eightAdvanceCount;
     private bool useRepeating24Program;
+    private bool usePlayerRelative87Program;
+    private int playerRelative87FourAdvanceCount;
 
     public Flipper(int edge = 0, float height = 0)
     {
@@ -91,8 +96,10 @@ public sealed class Flipper : Enemy
     public bool IsTankerCargo => CargoUnitId >= 0;
     public TankerCargoMovementProgram CargoMovementProgram { get; private set; }
     internal int ProgrammedFlipsRemaining => programmedFlipsRemaining;
-    internal ProgrammedFlipperRouteStep ProgrammedRouteStep => programmedRouteStep;
+    public ProgrammedFlipperRouteStep ProgrammedRouteStep => programmedRouteStep;
     internal bool UsesLevel8ConstantFlipProgram => useLevel8ConstantFlipProgram;
+    public bool UsesPlayerRelative87Program => usePlayerRelative87Program;
+    public int PlayerRelative87FourAdvanceCount => playerRelative87FourAdvanceCount;
 
     public void Update(Level level, int playerEdge, Func<int, int, int>? randomInclusive = null)
     {
@@ -154,6 +161,15 @@ public sealed class Flipper : Enemy
             InitializeLevel9SpikeSensitiveRoute(
                 level.Configuration.ProgrammedFlipperInitialDirection);
 
+        if (programmedRouteStep == ProgrammedFlipperRouteStep.Disabled &&
+            ((!IsTankerCargo &&
+              level.Configuration.BelowRimFlipperProgram ==
+                BelowRimFlipperProgram.PlayerRelativeFlipAwayFourAdvance) ||
+             (IsTankerCargo &&
+              CargoMovementProgram ==
+                TankerCargoMovementProgram.PlayerRelativeFlipAwayFourAdvance)))
+            InitializePlayerRelative87Route(playerEdge);
+
         if (useLevel9SpikeSensitiveProgram &&
             programmedRouteStep != ProgrammedFlipperRouteStep.RimHandoff)
         {
@@ -165,6 +181,13 @@ public sealed class Flipper : Enemy
             programmedRouteStep != ProgrammedFlipperRouteStep.RimHandoff)
         {
             UpdateLevel9StraightCargoRoute(level, playerEdge, tuning);
+            return;
+        }
+
+        if (usePlayerRelative87Program &&
+            programmedRouteStep != ProgrammedFlipperRouteStep.RimHandoff)
+        {
+            UpdatePlayerRelative87Route(level, playerEdge, tuning);
             return;
         }
 
@@ -228,8 +251,8 @@ public sealed class Flipper : Enemy
         }
     }
 
-    // Existing cargo starts in its release pivot. Canonical Level 6 selects a movement program
-    // that starts at the release lane instead; all cargo resumes player pursuit at the rim.
+    // Some cargo programs start at the release lane rather than adding a second pivot; all cargo
+    // resumes player pursuit at the rim.
     public static Flipper CreateTankerCargo(
         Level level, TankerCargoSpawn cargo, int cargoUnitId,
         bool useLevel7ProgrammedRoute = false,
@@ -286,6 +309,9 @@ public sealed class Flipper : Enemy
             flipper.useLevel8StraightCargoProgram = true;
             flipper.InitializeLevel8CargoRoute(cargo.Direction, constantFlipProgram: false);
         }
+        else if (tankerCargoMovementProgram ==
+            TankerCargoMovementProgram.PlayerRelativeFlipAwayFourAdvance)
+            flipper.InitializePlayerRelative87CargoRoute();
         else if (tankerCargoMovementProgram == TankerCargoMovementProgram.Level17Straight07)
         {
             flipper.useStraight07Program = true;
@@ -334,6 +360,9 @@ public sealed class Flipper : Enemy
             flipper.useLevel8StraightCargoProgram = true;
             flipper.InitializeLevel8CargoRoute(initialDirection ?? 1, constantFlipProgram: false);
         }
+        else if (tankerCargoMovementProgram ==
+            TankerCargoMovementProgram.PlayerRelativeFlipAwayFourAdvance)
+            flipper.InitializePlayerRelative87CargoRoute();
         else if (tankerCargoMovementProgram == TankerCargoMovementProgram.Level17Straight07)
         {
             flipper.useStraight07Program = true;
@@ -497,6 +526,133 @@ public sealed class Flipper : Enemy
         useLevel9SpikeSensitiveProgram = true;
         Direction = initialDirection;
         programmedRouteStep = ProgrammedFlipperRouteStep.Level9Along;
+    }
+
+    private void InitializePlayerRelative87Route(int playerEdge)
+    {
+        usePlayerRelative87Program = true;
+        playerRelative87FourAdvanceCount = 0;
+        Direction = SelectPlayerRelativeAwayDirection(playerEdge);
+        programmedRouteStep = ProgrammedFlipperRouteStep.PlayerRelative87Start;
+    }
+
+    private void InitializePlayerRelative87CargoRoute()
+    {
+        usePlayerRelative87Program = true;
+        playerRelative87FourAdvanceCount = 0;
+        SourceEdge = EdgeIndex;
+        DestinationEdge = EdgeIndex;
+        ActiveTransition = null;
+        TurnAngle = 0;
+        TotalTurnAngle = 0;
+        PauseTicks = 0;
+        State = FlipperState.Climbing;
+        programmedRouteStep = ProgrammedFlipperRouteStep.Disabled;
+    }
+
+    private int SelectPlayerRelativeAwayDirection(int playerEdge)
+    {
+        int towardPlayer = EdgeIndex switch
+        {
+            var lane when lane < playerEdge => -1,
+            var lane when lane > playerEdge => 1,
+            _ => 1
+        };
+        return -towardPlayer;
+    }
+
+    private void UpdatePlayerRelative87Route(
+        Level level, int playerEdge, FlipperConfiguration tuning)
+    {
+        switch (programmedRouteStep)
+        {
+            case ProgrammedFlipperRouteStep.PlayerRelative87Start:
+                if (Height >= Level.Depth)
+                {
+                    HandOffToRim(tuning);
+                    return;
+                }
+                BeginPlayerRelative87Pivot(level);
+                programmedRouteStep = ProgrammedFlipperRouteStep.PlayerRelative87Turning;
+                break;
+
+            case ProgrammedFlipperRouteStep.PlayerRelative87Turning:
+                ContinuePlayerRelative87Pivot(level, playerEdge, tuning);
+                break;
+
+            case ProgrammedFlipperRouteStep.PlayerRelative87FourAdvance:
+                AdvancePlayerRelative87FourTick(level, playerEdge, tuning);
+                break;
+
+            default:
+                throw new InvalidOperationException(
+                    $"Unsupported $87 Flipper route step {programmedRouteStep}.");
+        }
+    }
+
+    private void BeginPlayerRelative87Pivot(Level level)
+    {
+        SourceEdge = EdgeIndex;
+        int direction = Direction;
+        DestinationEdge = GetDirectedNeighborLane(
+            level, EdgeIndex, ref direction, out _);
+        Direction = direction;
+        ActiveTransition = level.CalculateDirectedLaneTransition(
+            SourceEdge, DestinationEdge, Direction);
+        TotalTurnAngle = ActiveTransition.Value.SweepMagnitudeDegrees;
+        TurnAngle = 0;
+        State = FlipperState.Flipping;
+    }
+
+    private void ContinuePlayerRelative87Pivot(
+        Level level, int playerEdge, FlipperConfiguration tuning)
+    {
+        DirectedLaneTransition transition = ActiveTransition ??
+            throw new InvalidOperationException("A $87 Flipper turn requires an active transition.");
+        AdvanceTurnAngle(level, tuning);
+        Height = MathF.Min(Level.Depth, Height + tuning.ClimbSpeed);
+        if (TurnAngle < TotalTurnAngle)
+            return;
+
+        EdgeIndex = transition.DestinationLane;
+        SourceEdge = EdgeIndex;
+        DestinationEdge = EdgeIndex;
+        ActiveTransition = null;
+        TurnAngle = 0;
+        TotalTurnAngle = 0;
+        PauseTicks = 0;
+        State = FlipperState.Climbing;
+        if (Height >= Level.Depth)
+        {
+            if (EdgeIndex == playerEdge)
+                CompletedIntoPlayer = true;
+            HandOffToRim(tuning);
+            return;
+        }
+
+        playerRelative87FourAdvanceCount = 0;
+        programmedRouteStep = ProgrammedFlipperRouteStep.PlayerRelative87FourAdvance;
+    }
+
+    private void AdvancePlayerRelative87FourTick(
+        Level level, int playerEdge, FlipperConfiguration tuning)
+    {
+        Height = MathF.Min(Level.Depth, Height + tuning.ClimbSpeed);
+        if (Height >= Level.Depth)
+        {
+            if (EdgeIndex == playerEdge)
+                CompletedIntoPlayer = true;
+            HandOffToRim(tuning);
+            return;
+        }
+
+        playerRelative87FourAdvanceCount++;
+        if (playerRelative87FourAdvanceCount >= 4)
+        {
+            playerRelative87FourAdvanceCount = 0;
+            Direction = SelectPlayerRelativeAwayDirection(playerEdge);
+            programmedRouteStep = ProgrammedFlipperRouteStep.PlayerRelative87Start;
+        }
     }
 
     private void UpdateLevel9SpikeSensitiveRoute(

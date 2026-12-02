@@ -47,6 +47,26 @@ public sealed class ArcadeFlipperFiringTests
     }
 
     [Fact]
+    public void FlipperShotUsesConfiguredEnemyProjectileMovementSpeed()
+    {
+        LevelConfiguration configuration = LevelConfiguration.Level1 with
+        {
+            EffectiveGameplayParameterLevelOverride = 21
+        };
+        TempestGame game = CreateGame(configuration, new ScriptedRandom([255]));
+        MakeReady(game.Eggs[0], game.CurrentLevel);
+
+        game.RunOneStep();
+        EnemyBullet bullet = Assert.Single(game.EnemyBullets);
+        float initialHeight = bullet.Height;
+
+        game.RunOneStep();
+
+        Assert.Equal(configuration.EnemyBulletMovementSpeed, bullet.MovementSpeed);
+        Assert.Equal(configuration.EnemyBulletMovementSpeed, bullet.Height - initialHeight);
+    }
+
+    [Fact]
     public void PressureThresholdsAreInclusiveAndRejectionOrFullCapacityKeepsFlipperReady()
     {
         int[] rolls = [255, 223, 224, 239, 240, 249, 250, 254, 255];

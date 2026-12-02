@@ -25,7 +25,8 @@ public enum TankerCargoMovementProgram
     Level9Straight07,
     Repeating24,
     Straight07,
-    Level17Straight07
+    Level17Straight07,
+    PlayerRelativeFlipAwayFourAdvance
 }
 
 public readonly record struct TankerReleaseResult(
@@ -96,7 +97,8 @@ public sealed class Tanker : Enemy
     // update to register. The Tanker itself never touches game collections.
     public TankerUpdateResult UpdateForDevelopment(
         Func<int, int, int>? randomInclusive, out EnemyBullet? bullet,
-        int shotHoldoffTicks = BulletTimerResetTicks)
+        int shotHoldoffTicks = BulletTimerResetTicks,
+        float enemyBulletMovementSpeed = EnemyBullet.DefaultMovementSpeed)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shotHoldoffTicks);
         bullet = null;
@@ -109,7 +111,8 @@ public sealed class Tanker : Enemy
         // Incitti climbs first and then gates firing on the post-climb height (`If height < 380`),
         // so the bullet origin is always the just-advanced height and exactly 380 is silent.
         if (Height < BulletFiringCeiling)
-            bullet = TryFireBullet(randomInclusive, shotHoldoffTicks);
+            bullet = TryFireBullet(
+                randomInclusive, shotHoldoffTicks, enemyBulletMovementSpeed);
 
         if (Height > CargoReleaseThreshold)
         {
@@ -125,7 +128,9 @@ public sealed class Tanker : Enemy
     // bullet, so a failed roll keeps the shot available for the next 16-tick window (same
     // convention as Flipper.TryFireBullet).
     private EnemyBullet? TryFireBullet(
-        Func<int, int, int>? randomInclusive, int shotHoldoffTicks)
+        Func<int, int, int>? randomInclusive,
+        int shotHoldoffTicks,
+        float enemyBulletMovementSpeed)
     {
         if ((!UnlimitedBulletAmmunition && BulletAmmunition <= 0) || randomInclusive is null)
             return null;
@@ -140,7 +145,7 @@ public sealed class Tanker : Enemy
 
         if (!UnlimitedBulletAmmunition)
             BulletAmmunition--;
-        return new EnemyBullet(EdgeIndex, Height);
+        return new EnemyBullet(EdgeIndex, Height, enemyBulletMovementSpeed);
     }
 
     // A shot hits only from below the Tanker's current height; there is no upper window.
@@ -196,6 +201,8 @@ public sealed class Tanker : Enemy
 
         if (configuration.UsesLevel25RomWavePolicy)
             return TankerCargoMovementProgram.Straight07;
+        if (configuration.UsesLevel26RomWavePolicy)
+            return TankerCargoMovementProgram.PlayerRelativeFlipAwayFourAdvance;
         if (configuration.BelowRimFlipperProgram ==
             BelowRimFlipperProgram.EightAdvanceTurn)
             return TankerCargoMovementProgram.EightAdvanceTurn;

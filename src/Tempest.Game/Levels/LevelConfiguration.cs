@@ -1,3 +1,5 @@
+using Tempest.Game.Gameplay;
+
 namespace Tempest.Game.Levels;
 
 public enum LevelExitPolicy
@@ -35,7 +37,9 @@ public enum BelowRimFlipperProgram
     Level12ConstantFlip,
     Level16Repeating24,
     // ROM Level 17 $07: move straight toward the rim with no below-rim flip/reversal.
-    Straight07
+    Straight07,
+    // ROM Level 26 $87: player-relative flip away, then four straight advances, repeated.
+    PlayerRelativeFlipAwayFourAdvance
 }
 
 // REFERENCE VERIFIED: Incitti lv=0/1 values; exact gameplay fidelity remains unverified.
@@ -79,6 +83,10 @@ public sealed record LevelConfiguration(
     LevelExitPolicy ExitPolicy,
     LevelEnemyComposition NormalEnemyComposition)
 {
+    // PROJECT TRANSLATION: round the measured high-level projectile pace to one practical,
+    // shared value.
+    public const float StableHighLevelEnemyBulletMovementSpeed = 5f;
+
     public int VertexCount => Definition.VertexCount;
     public int PlayableLaneCount => Definition.PlayableLaneCount;
     // Gameplay parameter rows are independent of displayed identity and tube-table selection.
@@ -118,6 +126,7 @@ public sealed record LevelConfiguration(
         23 => Level23WaveSelection.ShotHoldoffRaw,
         24 => Level24WaveSelection.ShotHoldoffRaw,
         25 => Level25WaveSelection.ShotHoldoffRaw,
+        26 => Level26WaveSelection.ShotHoldoffRaw,
         _ => throw new InvalidOperationException(
             $"No arcade Flipper shot holdoff is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -152,9 +161,14 @@ public sealed record LevelConfiguration(
         23 => Level23WaveSelection.DefaultMaximumActiveEnemyShots,
         24 => Level24WaveSelection.DefaultMaximumActiveEnemyShots,
         25 => Level25WaveSelection.DefaultMaximumActiveEnemyShots,
+        26 => Level26WaveSelection.DefaultMaximumActiveEnemyShots,
         _ => throw new InvalidOperationException(
             $"No arcade enemy-shot capacity is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
+    public float EnemyBulletMovementSpeed =>
+        EffectiveGameplayParameterLevel is >= 21 and <= 32
+            ? StableHighLevelEnemyBulletMovementSpeed
+            : EnemyBullet.DefaultMovementSpeed;
     public FlipperConfiguration Flipper { get; init; } = new(false, 2, 8, 21, 24);
     public bool FlipperCanFlip => Flipper.CanFlip;
     public FlipperPivotGeometry FlipperPivotMode { get; init; } = FlipperPivotGeometry.LegacyLaneTurn;
@@ -181,6 +195,7 @@ public sealed record LevelConfiguration(
     public bool UsesLevel23RomWavePolicy { get; init; }
     public bool UsesLevel24RomWavePolicy { get; init; }
     public bool UsesLevel25RomWavePolicy { get; init; }
+    public bool UsesLevel26RomWavePolicy { get; init; }
     public bool UsesLevel18Or19RomWavePolicy =>
         UsesLevel18RomWavePolicy || UsesLevel19RomWavePolicy;
     public bool UsesLevel18Or19Or20RomWavePolicy =>
@@ -195,6 +210,8 @@ public sealed record LevelConfiguration(
         UsesLevel18Through23RomWavePolicy || UsesLevel24RomWavePolicy;
     public bool UsesLevel18Through25RomWavePolicy =>
         UsesLevel18Through24RomWavePolicy || UsesLevel25RomWavePolicy;
+    public bool UsesLevel18Through26RomWavePolicy =>
+        UsesLevel18Through25RomWavePolicy || UsesLevel26RomWavePolicy;
     public PulsarMovementConfiguration PulsarMovement { get; init; } =
         PulsarMovementConfiguration.Level17Compatibility;
     // PROJECT DECISION: Level 15 retains the separately recovered Level 11 parameter
@@ -203,7 +220,7 @@ public sealed record LevelConfiguration(
     // Shared terminal actors consume pending supply for either Level-11-derived configuration.
     public bool UsesLevel11DerivedGenericPendingSupplyPolicy =>
         UsesLevel11RomWavePolicy || UsesLevel11ParameterDevelopmentBaseline;
-    // Canonical ROM-policy levels share generic reconstruction; copied configurations stay isolated.
+    // PROJECT TRANSLATION / PROJECT DECISION: generic reconstruction replaces released cargo after death.
     public bool UsesGenericRomDeathReconstruction =>
         UsesLevel7RomWavePolicy || UsesLevel8RomWavePolicy ||
         UsesLevel9RomWavePolicy || UsesLevel11RomWavePolicy ||
@@ -219,6 +236,7 @@ public sealed record LevelConfiguration(
         UsesLevel23RomWavePolicy ||
         UsesLevel24RomWavePolicy ||
         UsesLevel25RomWavePolicy ||
+        UsesLevel26RomWavePolicy ||
         UsesLevel11ParameterDevelopmentBaseline ||
         ReferenceEquals(this, Level5Production) ||
         ReferenceEquals(this, Level6Production);
@@ -1075,6 +1093,45 @@ public sealed record LevelConfiguration(
                 Level25WaveSelection.PulsarThresholdRaw, Level.Depth),
             Level25WaveSelection.FixedPulsarMovementSpeed,
             Level25WaveSelection.DeepSidePulsarMovementSpeed)
+    };
+
+    // ROM-BACKED medium/default Level 26 reuses canonical Shape 10 / Level 10
+    // presentation and cycle-1 palette data. Tanker cargo uses the $87
+    // player-relative flip-away route; ordinary Flipper selection is disabled.
+    public static LevelConfiguration Level26Production { get; } = new(
+        ProgressionIndex: 25,
+        DisplayedLevel: 26,
+        BoardIndex: 9,
+        PaletteIndex: 1,
+        Definition: Level10Production.Definition,
+        Depth: Level.Depth,
+        Position: Level.Position,
+        InitialPlayerLane: 7,
+        InitialPlayerLanePosition: 0.5f,
+        EnemySupply: Level26WaveSelection.OrdinaryEnemySupply,
+        InitialActiveEggCount: 4,
+        ReserveReleaseIntervalTicks: 50,
+        MaximumActiveEggs: 4,
+        MaximumApproachingEggs: 2,
+        HatchSelectionIntervalTicks: 50,
+        SpawnLaneSequence: Array.AsReadOnly(Enumerable.Range(0, 15).ToArray()),
+        EggDirectionSequence: Array.AsReadOnly(new[] { 1, -1 }),
+        ExitPolicy: LevelExitPolicy.Standard,
+        NormalEnemyComposition: LevelEnemyComposition.FlippersTankersAndSpikers)
+    {
+        EffectiveGameplayParameterLevelOverride = 26,
+        Flipper = new(true, Level26WaveSelection.MediumFlipperTankerSpeed, 8, 21, 24),
+        FlipperPivotMode = FlipperPivotGeometry.EndpointHinge,
+        BelowRimFlipperProgram = BelowRimFlipperProgram.PlayerRelativeFlipAwayFourAdvance,
+        UsesLevel26RomWavePolicy = true,
+        AllowsOrdinaryFlipperSelection = false,
+        ProgrammedFlipperInitialDirection = 1,
+        StartingSpikeHeight = StartingSpikeHeightForDisplayedLevel(26),
+        PulsarMovement = new(
+            Level26WaveSelection.MapPulsarThresholdToHostHeight(
+                Level26WaveSelection.PulsarThresholdRaw, Level.Depth),
+            Level26WaveSelection.FixedPulsarMovementSpeed,
+            Level26WaveSelection.DeepSidePulsarMovementSpeed)
     };
 
 }

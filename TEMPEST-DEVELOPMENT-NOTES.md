@@ -8,11 +8,11 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-25.
+- Accepted production: Levels 1-26.
 - Current candidate: none.
-- Terminal supported level: Level 25.
-- Level 25: manually accepted for production.
-- Level 26+: unsupported.
+- Terminal supported level: Level 26.
+- Level 26: manually accepted for production.
+- Level 27+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5115,8 +5115,8 @@ shared lifecycle. Pulsars are 1-3 with threshold `$A0`, pulse beat `$04`, and
 flip rate `$14`; medium/default Pulsar firing is disabled. Fuseballs are 1-1
 with movement flag `$40` and probability `$C0`, using the shared Fuseball
 lifecycle. Medium/default firing uses raw holdoff `$14` translated to 20 ticks,
-three active shots from last-slot raw `$02`, and raw shot speed `$C0`
-translated to +3 depth units per tick. Host-space values are project
+three active shots from last-slot raw `$02`, and the stable high-level shared
+`+5` host enemy-shot project translation. Host-space values are project
 translations, not literal ROM numeric equivalence.
 
 **PRESENTATION AND BOUNDARY:** Shape 6 production presentation is shared by
@@ -5161,8 +5161,8 @@ Fuseball lifecycle. The raw flag's exact semantics remain unresolved and are
 not a new Level-23-specific behavior claim.
 
 Medium/default firing uses raw holdoff `$14` as a 20-tick translation, raw
-capacity `$02` as three active enemy-shot slots, and raw shot speed `$C0` as
-the accepted +3 host translation. Other eligible actors use the accepted
+capacity `$02` as three active enemy-shot slots, and the stable high-level
+shared `+5` host enemy-shot project translation. Other eligible actors use the accepted
 shared firing policy. These host values are project translations, not literal
 ROM numeric equivalence.
 
@@ -5208,8 +5208,8 @@ behavior. The exact observable mapping of those raw Fuseball values remains a
 non-blocking PROJECT-TRANSLATION uncertainty and is not a new behavior claim.
 
 Medium/default firing uses raw holdoff `$14` as a 20-tick project translation,
-capacity raw `$02` as three simultaneous enemy-shot slots, and raw shot speed
-`$C0` as the accepted +3 host translation. Pulsar firing is disabled; other
+capacity raw `$02` as three simultaneous enemy-shot slots, and the stable
+high-level shared `+5` host enemy-shot project translation. Pulsar firing is disabled; other
 eligible actors retain the accepted shared firing policy. These host values
 are project translations, not literal ROM/host numeric equivalence.
 
@@ -5256,17 +5256,61 @@ Pulsar threshold `$A0`, pulse beat `$04`, and flip rate `$14` use the existing
 Pulsar configuration; medium/default Pulsar firing remains disabled. Fuseballs
 use the Level 25 accepted `$00/$C0` movement/probability configuration and
 shared actor behavior. Medium/default firing uses 20-tick holdoff, three active
-enemy-shot slots, and accepted +3 host enemy-shot speed.
+enemy-shot slots, and the stable high-level shared +5 host enemy-shot project
+translation.
 
 **PROGRESSION AND TERMINATION:** `Level 24 -> ExitZoom -> Level 25 Approach ->
-Level 25 Playing`. Level 25 is the terminal accepted production level.
-Direct startup accepts Levels 1-25. Level 26+ remains unsupported.
+Level 25 Playing`, followed by `Level 25 -> ExitZoom -> Level 26 Approach ->
+Level 26 Playing`. Level 26 is the terminal accepted production level.
+Direct startup accepts Levels 1-26. Level 27+ remains unsupported.
+
+**LEVEL 26 MANUAL ACCEPTANCE:** Level 26 composition and presentation,
+Tanker-cargo Flippers, cargo movement, post-death reconstruction, and
+playability/completion are **MANUAL ACCEPTANCE - PASS**. Ordinary original
+Flippers are disabled. Visible Level 26 Flippers arise from Tanker cargo or
+the accepted lifecycle representation of those obligations. This is distinct
+from visual Eggs: all Eggs remain visually identical tiny red dots, and Neal's
+arcade/MAME observation found no independent bottom-entry Flipper or Egg that
+materializes an individual Flipper.
+
+**LEVEL 26 TANKER CARGO:** the ordinary supply is 29; the accepted Tanker
+cargo is two Flipper identities. ROM movement program `$87` maps to the
+reusable C# semantic strategy `PlayerRelativeFlipAwayFourAdvance`: released
+cargo repeatedly flips while climbing, executes four post-flip advances,
+recalculates relative to the current player lane, and repeats until
+rim/destruction where depth permits. This is not a permanent `Straight07`
+route and not a `Level26Special` strategy.
+
+**LEVEL 26 RECONSTRUCTION:** Level 26 uses the existing accepted generic
+`UsesGenericRomDeathReconstruction` policy. After an accepted post-Blaster-death
+reconstruction, unresolved cargo obligations return as generic obligations;
+no individual Flipper enters from the bottom and no cargo Egg materializes an
+individual Flipper. Later visible Flippers arise through Tanker release. The
+generic identity model is a **PROJECT TRANSLATION / PROJECT DECISION**, not
+literal Atari cargo identity bookkeeping.
+
+**LEVEL 26 PRESENTATION:** Displayed Level 26 reuses canonical presentation
+owner Level 10. There is no Level-26-specific presentation calibration.
+Shape, tube/entity/lane effective presentation, and cycle-one presentation
+reuse the canonical Level 10 owner through the shared architecture.
+
+**TANKER-SHOT STABLE TRANSLATION:** Level 20 and Level 21 MAME runtime
+measurements establish that Tanker/projectile lead remains practically stable
+at approximately 2 rimward units/update in the high-level region. The accepted
+project translation retains existing Tanker movement and changes only shared
+enemy-projectile movement: effective Levels 1-20 continue at 3 host
+units/update, while effective Levels 21-32 use 5 host units/update. This is a
+**PROJECT TRANSLATION**, not a claim that `5` is literal ROM speed. It is
+routed through the shared enemy-projectile path for representative Tanker,
+Spiker, and Flipper firing behavior. Spiker projectiles remain faster than
+their firing Spikers. The Levels 21-26 Tanker-shot lead manual acceptance is
+**MANUAL ACCEPTANCE - PASS**.
 
 **CANONICAL PRESENTATION CONSOLIDATION:** all 16 first-cycle canonical
 presentation owners resolve through one shared owner lookup. Presentation
 lookup is separate from campaign support, and repeated levels inherit existing
 owner metadata/model-frame/calibration without per-level presentation copies.
-The accepted Levels 1-24 presentation endpoints remain exact.
+The accepted Levels 1-26 presentation endpoints remain exact.
 
 **GLOBAL DEVELOPMENT-ONLY INVINCIBILITY:** the global `--invincible` diagnostic
 is manually accepted and preserves enemy behavior while suppressing Blaster
