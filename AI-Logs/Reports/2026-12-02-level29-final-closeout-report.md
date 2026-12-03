@@ -136,10 +136,25 @@ dotnet run --project src\Tempest.Game -- --start-level 29 --lives 10 --invincibl
 
 ## Commit, push, GitHub verification, and final state
 
-- Commit: not yet performed.
-- Push `master -> origin/master`: not yet performed.
-- Independent GitHub verification: not yet performed.
-- Final branch/HEAD/upstream/index/worktree state: not yet captured.
+- Commit: `e34c2c36add4a561c7d7c3cefeb6ded271b8fd61` —
+  `Complete accepted Level 29 production`.
+- Push `master -> origin/master`: **PASS** — `53148d1..e34c2c3`.
+- Independent GitHub verification: **PASS** through GitHub REST/raw content.
+  `master` resolves to the same full SHA and commit message, with the expected
+  Level 28 parent. Remote Level 29 selector/tests, configuration, closeout
+  documentation, and Level 1-29 / Level 29 terminal / Level 30+ unsupported
+  checkpoint were verified. The report version on the primary closeout commit
+  still had pre-action placeholders; this report-only follow-up publishes the
+  completed commit, push, and verification results without changing production.
+- Repository state after primary closeout verification and before report sync:
+  branch `master`, local HEAD and
+  `origin/master` both `e34c2c36add4a561c7d7c3cefeb6ded271b8fd61`, staging
+  clean. Tracked worktree modifications are `.github/copilot-instructions.md`
+  (pre-existing, excluded) and this closeout report (post-commit
+  synchronization). Unrelated untracked Process Audits, prompts/reports,
+  Session Thoughts, MAME/reference material, and other local artifacts remain
+  excluded.
 
-Each field above must be updated immediately after its corresponding action.
-The staged index must contain only the authorized Level 29 closeout inventory.
+**REPORT-ONLY FOLLOW-UP:** Neal authorized a separate report-only commit/push
+to publish the completed closeout fields. It contains no production or test
+changes.
