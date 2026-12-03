@@ -102,11 +102,14 @@ Level 32 terminal support boundary, and Level 32 production tests.
 ## Final local repository state
 
 - Branch: `master`.
-- `HEAD`: `dbc9f8c9e006b1bd2ed0acd16d776c5df1704e0d`.
-- `origin/master`: `dbc9f8c9e006b1bd2ed0acd16d776c5df1704e0d`; no ahead/behind
+- Final report-only synchronization commit:
+  `b5837177d0220152c9cf0e9e2fcf0f8ea7ca53f4`,
+  `Record Level 32 closeout commit and verification`.
+- Reported synchronized `HEAD`/`origin/master`:
+  `b5837177d0220152c9cf0e9e2fcf0f8ea7ca53f4`; no ahead/behind
   commits after the production push.
-- Staging state: the closeout report synchronization is handled by a separate
-  report-only commit and is not included in the production commit.
+- Staging state: the report synchronization is separate from the production
+  commit and does not include gameplay/source changes.
 - Tracked worktree: pre-existing `.github/copilot-instructions.md`,
   Level 30/31 closeout-report edits, and this report synchronization remain
   outside the production commit.
