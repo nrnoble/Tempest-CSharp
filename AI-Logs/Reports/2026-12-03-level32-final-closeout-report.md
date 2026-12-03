@@ -78,4 +78,37 @@ Level 16 itself, and Level 32 canonical repetition.
 
 ## Staging, commit, push, and remote verification
 
-Status pending synchronization after repository actions.
+**Staging and staged review — PASS.** The index contained exactly 39 coherent
+Level 32 production, test, documentation, and paired AI-Log paths.
+`git diff --cached --check` passed. Unrelated `.github` changes, Level 30/31
+closeout edits, Process Audits, Session Thoughts, MAME/reference material,
+protected recordings, screenshots/videos, TEMP/private files, and unrelated
+historical work remained excluded.
+
+**Primary production commit — PASS:**
+`dbc9f8c9e006b1bd2ed0acd16d776c5df1704e0d`,
+`Complete accepted Level 32 production`.
+
+**Push — PASS:** `63fedfd..dbc9f8c` for `master -> origin/master`.
+
+**Independent GitHub verification — PASS:** read-only Git verification and
+GitHub API/raw-content retrieval confirm that remote `master` tip is
+`dbc9f8c9e006b1bd2ed0acd16d776c5df1704e0d`, with message
+`Complete accepted Level 32 production`. GitHub content confirms Level 32
+production source, selector ownership, `RomFlipperLaneAngles`, 3.09375 host
+speed, raw `$8B`, enemy projectile 5, Level 16 presentation/Flipper reuse,
+Level 32 terminal support boundary, and Level 32 production tests.
+
+## Final local repository state
+
+- Branch: `master`.
+- `HEAD`: `dbc9f8c9e006b1bd2ed0acd16d776c5df1704e0d`.
+- `origin/master`: `dbc9f8c9e006b1bd2ed0acd16d776c5df1704e0d`; no ahead/behind
+  commits after the production push.
+- Staging state: the closeout report synchronization is handled by a separate
+  report-only commit and is not included in the production commit.
+- Tracked worktree: pre-existing `.github/copilot-instructions.md`,
+  Level 30/31 closeout-report edits, and this report synchronization remain
+  outside the production commit.
+- Untracked work: existing Process Audits, Session Thoughts, MAME/reference
+  files, and protected local/user assets remain excluded and untouched.
