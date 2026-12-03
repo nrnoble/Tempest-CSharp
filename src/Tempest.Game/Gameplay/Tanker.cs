@@ -206,7 +206,8 @@ public sealed class Tanker : Enemy
         if (configuration.BelowRimFlipperProgram ==
             BelowRimFlipperProgram.EightAdvanceTurn)
             return TankerCargoMovementProgram.EightAdvanceTurn;
-        if (configuration.UsesLevel13RomWavePolicy)
+        if (configuration.UsesLevel13RomWavePolicy ||
+            configuration.UsesLevel29RomWavePolicy)
             return GetLevel9CargoMovementProgram(Height, releaseKind);
         if (configuration.UsesLevel17RomWavePolicy)
             return TankerCargoMovementProgram.Level17Straight07;

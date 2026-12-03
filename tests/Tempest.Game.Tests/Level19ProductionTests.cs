@@ -5,6 +5,7 @@ using Xunit;
 
 using Raylib_cs;
 using System.Numerics;
+using System.Reflection;
 
 namespace Tempest.Game.Tests;
 
@@ -197,6 +198,12 @@ public sealed class Level19ProductionTests
         AssertRepeatedShapesProduceEquivalentProductionPresentation(11, 27);
     }
 
+    [Fact]
+    public void LevelThirteenAndTwentyNineProduceEquivalentProductionPresentation()
+    {
+        AssertRepeatedShapesProduceEquivalentProductionPresentation(13, 29);
+    }
+
     private static void AssertRepeatedShapesProduceEquivalentProductionPresentation(
         int ownerLevel, int repeatedLevel)
     {
@@ -219,6 +226,13 @@ public sealed class Level19ProductionTests
         Assert.Equal(
             CaptureProductionTube(ownerLevel),
             CaptureProductionTube(repeatedLevel));
+
+        var ownerActorAndLaneOutput = CaptureProductionActorAndLaneOutput(ownerLevel);
+        var repeatedActorAndLaneOutput = CaptureProductionActorAndLaneOutput(repeatedLevel);
+        Assert.Equal(ownerActorAndLaneOutput.PlayerLines, repeatedActorAndLaneOutput.PlayerLines);
+        Assert.Equal(ownerActorAndLaneOutput.FlipperLines, repeatedActorAndLaneOutput.FlipperLines);
+        Assert.Equal(ownerActorAndLaneOutput.SpikeLines, repeatedActorAndLaneOutput.SpikeLines);
+        Assert.Equal(ownerActorAndLaneOutput.SpikeTips, repeatedActorAndLaneOutput.SpikeTips);
     }
 
     private static List<(Vector2 Start, Vector2 End)> CaptureProductionTube(
@@ -234,5 +248,50 @@ public sealed class Level19ProductionTests
         renderer.DrawTube((start, end, _) =>
             lines.Add((ToHost(start), ToHost(end))));
         return lines;
+    }
+
+    private static (
+        (Vector2 Start, Vector2 End)[] PlayerLines,
+        (Vector2 Start, Vector2 End)[] FlipperLines,
+        (Vector2 Start, Vector2 End)[] SpikeLines,
+        Vector2[] SpikeTips) CaptureProductionActorAndLaneOutput(int displayedLevel)
+    {
+        TempestGame game = new(
+            startingProductionLevel: displayedLevel,
+            random: new Random(1981));
+        VectorRenderer renderer = new(game, atariPresentationEnabled: true);
+        Camera2D camera = DisplayConfiguration.ExperimentalPortraitPlayfieldCamera;
+        Vector2 ToHost(Vector2 point) =>
+            camera.Offset + (point - camera.Target) * camera.Zoom;
+        List<(Vector2 Start, Vector2 End)> playerLines = [];
+        List<(Vector2 Start, Vector2 End)> flipperLines = [];
+        List<(Vector2 Start, Vector2 End)> spikeLines = [];
+        List<Vector2> spikeTips = [];
+
+        int entityLane = Math.Min(3, game.CurrentLevel.Definition.Points.Count - 1);
+        game.Player.ResetPosition(entityLane, edgePosition: 0.5f);
+        renderer.DrawPlayer(game.CurrentLevel.Definition.Points,
+            (start, end, _) => playerLines.Add((ToHost(start), ToHost(end))));
+        GetGameList<Flipper>(game, "flippers")
+            .Add(new Flipper(edge: entityLane, height: 64));
+        renderer.DrawFlippers((start, end) =>
+            flipperLines.Add((ToHost(start), ToHost(end))));
+        foreach (Spike spike in game.CurrentLevel.Spikes)
+            spike.Height = 64;
+        renderer.DrawSpikes(
+            (start, end) => spikeLines.Add((ToHost(start), ToHost(end))),
+            point => spikeTips.Add(ToHost(point)));
+
+        return (playerLines.ToArray(), flipperLines.ToArray(),
+            spikeLines.ToArray(), spikeTips.ToArray());
+    }
+
+    private static List<T> GetGameList<T>(TempestGame game, string fieldName)
+    {
+        FieldInfo field = typeof(TempestGame).GetField(
+            fieldName, BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException(
+                $"The TempestGame field '{fieldName}' was not found.");
+        return Assert.IsType<List<T>>(field.GetValue(game));
     }
 }

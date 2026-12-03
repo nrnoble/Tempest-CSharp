@@ -4352,3 +4352,54 @@ unsupported.
 **DEFERRED:** broader Pulsar gameplay behavior remains deferred until after
 Level 32 unless explicitly reopened. The shared Level 11/27 rim-entity
 rendering discrepancy remains deferred and is not a Level 28 blocker.
+
+## Level 29 final closeout
+
+**MANUAL ACCEPTANCE — PASS:** Neal manually accepted Level 29 gameplay.
+Accepted production is Levels 1-29; Level 29 is terminal and Level 30+ is
+unsupported.
+
+**PROJECT DECISION / ROM-BACKED CONFIGURATION:** Level 29 is displayed and
+effective level 29, progression index 28, Board 12, canonical presentation
+owner Level 13, and second-cycle palette 1. Ordinary original supply is 27
+within seven physical enemy-record slots. Ordinary Flipper selection is
+disabled with bounds 0-5. Tanker, Spiker, Pulsar, and Fuseball bounds are
+1-1, 1-2, 2-2, and 1-1. Tanker cargo raw types are `$01`, `$01`.
+
+Flipper/Tanker host speed is 3.375; Spiker host speed is 1.5. Starting Spike
+raw is `$A0`, translated to approximately 142.857 host units. Pulsar threshold
+is `$A0`, pulse beat `$04`, flip rate `$14`, and firing is disabled. Fuseball
+movement inputs are `$00` / `$C0`. Enemy-shot holdoff is 20 ticks, active
+enemy-shot capacity is 3, and the shared enemy-projectile translation is 5
+host units/update for effective Levels 21-32.
+
+**PULSAR BOUNDS / EVIDENCE CONFLICT:** accepted Level 29 bounds are 2-2 from
+the explicit Level 29 table bytes. An older prose summary says Levels 17-32
+maximum 3, while the frozen accepted Level 28 translation is 1-3. Preserve
+Level 28 and do not reopen this conflict during closeout. The broader Pulsar
+behavior question remains deferred until after Level 32.
+
+**PROJECT DECISION — FLIPPER AND PRESENTATION REUSE:** Level 29 reuses
+accepted Level 13 `BelowRimFlipperProgram.Level9SpikeSensitive` semantics and
+canonical Level 13 presentation. No Level-29-specific geometry, projection,
+calibration, placement, or ExitZoom correction was added.
+
+**PROJECT TRANSLATION — PROJECTILES:** Level 29 inherits the shared 5 host
+units/update enemy-projectile translation for effective Levels 21-32. This is
+the accepted practical C# translation, not a claim of exact fractional ROM
+equivalence.
+
+**WORKING ASSUMPTION — LEVELS 27-32:** fundamental enemy behavior remains
+stable unless Neal's manual gameplay identifies a concrete discrepancy.
+Corresponding Levels 11-16 Flipper patterns are reused. Manual gameplay is
+the acceptance authority; investigate only concrete discrepancies.
+
+**PROGRESSION AND TERMINATION:** natural progression is
+`Level 28 -> ExitZoom -> Level 29 Approach -> Level 29 Playing`. Level 29 is
+terminal; direct startup for Level 30 and later production levels remains
+unsupported. Global `--invincible` remains DEVELOPMENT-ONLY and uses shared
+supported-level handling.
+
+**DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
+The shared Level 11/27 rim-entity rendering discrepancy remains
+deferred/non-blocking.
