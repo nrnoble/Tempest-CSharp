@@ -158,8 +158,11 @@ Pulsar deep-side speed 5.0, Level 15 Flipper/presentation reuse, Level 30→31
 progression, Level 31 terminal behavior, Level 32 unsupported, and no
 Level 32 production.
 
-Commit, report synchronization, push, independent GitHub verification, and
-final local-state results are recorded immediately after each action.
+**Primary production commit — PASS:** `a876f054a437abbf85e202921b976afd9b8ab5d1`,
+`Complete accepted Level 31 production`. The closeout report was updated
+immediately after the commit. The report-only synchronization commit and
+push are the next authorized actions; remote verification and final local
+state are not yet captured.
 
 ## Final local repository state
 
