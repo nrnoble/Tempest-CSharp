@@ -185,7 +185,7 @@ public sealed class StartLevelTests
             ["--start-level"], ["--start-level", "--lives", "5"],
             ["--start-level", "abc"], ["--start-level", "0"],
             ["--start-level", "-1"],
-            ["--start-level", "32"],
+            ["--start-level", "33"],
             ["--start-level", "999999999999999"], ["--start-level=11"],
             ["--start-level", "11", "--start-level", "12"],
             ["--start-level", "11", "--level", "11"],
@@ -202,6 +202,7 @@ public sealed class StartLevelTests
         Assert.True(DebugController.TryParseStartingLevel(["--start-level", "13"], out _, out _));
         Assert.True(DebugController.TryParseStartingLevel(["--start-level", "14"], out _, out _));
         Assert.True(DebugController.TryParseStartingLevel(["--start-level", "20"], out _, out _));
+        Assert.True(DebugController.TryParseStartingLevel(["--start-level", "32"], out _, out _));
         Assert.True(DebugController.TryParseStartingLevel(["--start-level", "19"], out _, out _));
         Assert.True(DebugController.TryParseStartingLevel(["--start-level", "15"], out _, out _));
         Assert.True(DebugController.TryParseStartingLevel(["--level", "15"], out _, out _));

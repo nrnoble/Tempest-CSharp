@@ -87,10 +87,13 @@ public sealed class Level16AtariPresentationTests
         }
     }
 
-    [Fact]
-    public void LevelSixteenPresentationDrawCallbacksCoverTubePlayerFlipperAndEntities()
+    [Theory]
+    [InlineData(16)]
+    [InlineData(32)]
+    public void RepeatedShapePresentationDrawCallbacksCoverTubePlayerFlipperAndEntities(
+        int displayedLevel)
     {
-        TempestGame game = new(startingProductionLevel: 16, random: new Random(1981));
+        TempestGame game = new(startingProductionLevel: displayedLevel, random: new Random(1981));
         game.CurrentLevel.State = LevelState.Playing;
         VectorRenderer renderer = new(game, atariPresentationEnabled: true);
         Level level = game.CurrentLevel;

@@ -8,13 +8,14 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-31.
+- Accepted production: Levels 1-32.
 - Current candidate: none.
-- Terminal supported level: Level 31.
+- Terminal supported level: Level 32.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
 - Level 31: manually accepted for production.
-- Level 32+: unsupported.
+- Level 32: manually accepted for production.
+- Level 33+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5562,3 +5563,58 @@ supported-level handling.
 **DEFERRED:** broader Pulsar gameplay investigation remains deferred until
 after Level 32. The shared Level 11/27 rim-entity rendering discrepancy
 remains deferred/non-blocking.
+
+## Accepted production Level 32 (2026-12-03)
+
+**MANUAL ACCEPTANCE — PASS:** Neal manually retested the corrected Level 32
+candidate and reported `LEVEL 32 MANUAL ACCEPTANCE — PASS`. Accepted
+production is Levels 1-32; Level 32 is terminal and Level 33+ is unsupported.
+
+**PROJECT DECISION / ROM-BACKED CONFIGURATION:** displayed/effective Level 32
+uses progression index 31, Board 15, canonical presentation owner Level 16,
+and second-cycle palette 1. Ordinary original supply is 27 in seven physical
+enemy slots. Ordinary Flipper selection is disabled with bounds 0-5. Tanker,
+Spiker, Pulsar, and Fuseball bounds are 1-1, 1-2, 2-2, and 1-1. Tanker cargo
+contains two Flipper identities from raw `$01`/`$01`.
+
+Raw Flipper/Tanker speed remains `$8B`; the accepted practical C# host
+translation is 3.09375. This is a project translation, not literal raw-byte
+equality. Spiker host speed is 1.5, starting Spike raw is `$A8`, Pulsar
+threshold/pulse beat/flip rate are `$A0`/`$04`/`$28`, fixed Pulsar movement
+is 1.375, and deep-side Pulsar speed remains independently 5.0. Fuseball
+movement inputs are `$40`/`$C0`. Shot holdoff is 20 ticks, active enemy-shot
+capacity is 3, and enemy projectile movement is 5 host units/update with
+positive Tanker projectile lead.
+
+**SELECTOR AND MIXED ADMISSION:** Level 32 uses a distinct
+`Level32WaveSelection` in real production `CreateLevel3MixedEnemy` dispatch,
+ahead of shared baseline behavior. Its production tests protect required
+Pulsar/Tanker/Spiker/Fuseball minima, species maxima, the seven-record
+physical envelope, variable remaining selection, and natural production
+mixed admission. The composition is variable and no exact whole-wave species
+sequence is claimed.
+
+**SHARED-CENTER RUNTIME REGRESSION:** the initial Level 32 candidate reused
+Level 16 geometry, pivot mode, and below-rim/cargo policy but omitted
+`RomFlipperLaneAngles`. It could enter generic polygon-boundary endpoint
+clamping and throw on shared-center projection. Accepted production restores
+`RomFlipperLaneAngles = Level16Production.RomFlipperLaneAngles`; the generic
+exception and polygon-clamping fallback remain invalid and unchanged.
+Dynamic Level 16 shared-center contracts now cover every supported canonical
+repetition, including Level 32, Tanker-cargo projection, and production draw
+callbacks.
+
+**FLIPPER AND PRESENTATION REUSE:** Level 32 reuses accepted Level 16
+Flipper/cargo movement and canonical Level 16 presentation. No
+Level-32-specific tube geometry, presentation calibration, or movement
+strategy was added.
+
+**PROGRESSION AND TERMINATION:** natural progression is
+`Level 31 -> ExitZoom -> Level 32 Approach -> Level 32 Playing`. Level 32 is
+terminal; direct startup and progression to Level 33+ are unsupported.
+
+**ARCHITECTURAL FOLLOW-UP AND DEFERMENTS:** closeout records a future
+architecture concern: separately assignable geometry, lane-angle metadata,
+movement, and policy fields can form incomplete configuration reuse. This
+task does not refactor it. Broader Pulsar gameplay and the shared Level 11/27
+rim-entity rendering discrepancy remain deferred.

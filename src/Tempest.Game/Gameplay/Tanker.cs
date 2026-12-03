@@ -213,7 +213,7 @@ public sealed class Tanker : Enemy
             return GetLevel9CargoMovementProgram(Height, releaseKind);
         if (configuration.UsesLevel17RomWavePolicy)
             return TankerCargoMovementProgram.Level17Straight07;
-        if (configuration.UsesLevel16RomWavePolicy)
+        if (configuration.UsesLevel16FlipperCargoReuse)
             return TankerCargoMovementProgram.Repeating24;
         if (configuration.UsesLevel20RomWavePolicy)
             return TankerCargoMovementProgram.Straight07;

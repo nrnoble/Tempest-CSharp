@@ -4512,3 +4512,55 @@ terminal; Level 32+ remains unsupported.
 **DEFERRED:** broader Pulsar gameplay investigation remains deferred until
 after Level 32. The shared Level 11/27 rim-entity rendering discrepancy
 remains deferred/non-blocking.
+
+## Level 32 final closeout
+
+**MANUAL ACCEPTANCE — PASS:** Neal manually retested the corrected Level 32
+candidate and reported `LEVEL 32 MANUAL ACCEPTANCE — PASS`. Accepted
+production is Levels 1-32; Level 32 is terminal and Level 33+ is unsupported.
+
+**PROJECT DECISION / ROM-BACKED CONFIGURATION:** displayed/effective Level 32
+uses progression index 31, Board 15, canonical presentation owner Level 16,
+and second-cycle palette 1. Ordinary original supply is 27 in seven physical
+enemy-record slots. Ordinary Flipper selection is disabled with bounds 0-5;
+Tanker, Spiker, Pulsar, and Fuseball bounds are 1-1, 1-2, 2-2, and 1-1.
+Tanker cargo uses raw `$01`/`$01` and two Flipper identities.
+
+Raw Flipper/Tanker speed remains `$8B`; accepted practical C# host speed is
+3.09375. This is a PROJECT TRANSLATION, not literal raw-byte equality.
+Spiker host speed is 1.5, starting Spike raw is `$A8`, Pulsar threshold/pulse
+beat/flip rate are `$A0`/`$04`/`$28`, fixed Pulsar movement is 1.375, and
+deep-side Pulsar speed is independently 5.0. Fuseball movement inputs are
+`$40`/`$C0`. Shot holdoff is 20 ticks, active enemy-shot capacity is 3, and
+enemy projectile movement is 5 host units/update with positive Tanker
+projectile lead.
+
+**SELECTOR AND MIXED ADMISSION:** real production dispatch gives a distinct
+Level 32 ROM-configuration selector ownership ahead of the shared Level 11
+baseline. Permanent coverage protects required species, maxima, the
+seven-record envelope, variable remaining selection, Tanker cargo, and
+production mixed admission. No exact whole-wave species sequence is claimed.
+
+**SHARED-CENTER RUNTIME CORRECTION:** the initial candidate reused Level 16
+geometry, pivot mode, and below-rim/cargo policy but omitted
+`RomFlipperLaneAngles`. The missing metadata entered generic spatial
+endpoint calculation and could throw on polygon intersection. Accepted
+production restores `Level16Production.RomFlipperLaneAngles`; the exception
+and generic fallback remain invalid and unchanged. Dynamic shared-center
+contracts cover canonical Level 16 repetitions including Level 32, real
+Tanker-cargo projection, and production draw callbacks.
+
+**FLIPPER AND PRESENTATION REUSE:** Level 32 reuses accepted Level 16
+Flipper/cargo behavior and canonical Level 16 presentation. No
+Level-32-specific geometry, calibration, projection, or movement strategy was
+added.
+
+**PROGRESSION AND TERMINATION:** natural progression is
+`Level 31 -> ExitZoom -> Level 32 Approach -> Level 32 Playing`. Level 32 is
+terminal; Level 33+ is unsupported.
+
+**DEFERRED AND FOLLOW-UP:** broader Pulsar gameplay and the Level 11/27
+rim-entity rendering discrepancy remain deferred. The post-Level-32
+architecture concern is that separately assignable semantic configuration
+fields can permit incomplete reuse; this closeout records it only and
+authorizes no architecture refactoring.

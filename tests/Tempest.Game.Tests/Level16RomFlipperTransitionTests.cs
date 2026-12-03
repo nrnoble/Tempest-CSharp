@@ -6,10 +6,23 @@ using Xunit;
 
 namespace Tempest.Game.Tests;
 
+[Collection("Level 2 tests")]
 public sealed class Level16RomFlipperTransitionTests
 {
     private static readonly float[] RepresentativeProgress =
         [0, 0.125f, 0.25f, 0.5f, 0.75f, 0.875f, 1];
+
+    public static IEnumerable<object[]> SharedCenterProductionLevels()
+    {
+        for (int displayedLevel = 1;
+            displayedLevel <= LevelProgression.GetLastProductionLevel().DisplayedLevel;
+            displayedLevel++)
+        {
+            if (LevelProgression.GetProductionLevel(displayedLevel) is { } configuration &&
+                ReferenceEquals(configuration.Definition, LevelConfiguration.Level16Production.Definition))
+                yield return [displayedLevel];
+        }
+    }
 
     [Theory]
     [InlineData(0, 15, 1, 0x0B, 0x03, 1, 8, -180)]
@@ -55,11 +68,13 @@ public sealed class Level16RomFlipperTransitionTests
         Assert.True(halfTurn.LengthSquared() > 0);
     }
 
-    [Fact]
-    public void EveryDirectedLevelSixteenTransitionProjectsFiniteEndpointsAtBoundedProgress()
+    [Theory]
+    [MemberData(nameof(SharedCenterProductionLevels))]
+    public void EveryDirectedRepeatedShapeTransitionProjectsFiniteEndpointsAtBoundedProgress(
+        int displayedLevel)
     {
         Tempest.Game.TempestGame game = new(
-            LevelConfiguration.Level16Production, random: new Random(1981));
+            startingProductionLevel: displayedLevel, random: new Random(1981));
         Level level = game.CurrentLevel;
         VectorRenderer renderer = new(game);
         HashSet<(int Source, int Destination)> romAlignedTransitions = [];
@@ -124,11 +139,14 @@ public sealed class Level16RomFlipperTransitionTests
         Assert.Contains((8, 7), romAlignedTransitions);
     }
 
-    [Fact]
-    public void TankerCargoRepeating24LaneZeroToFifteenProjectsWithoutBoundaryIntersection()
+    [Theory]
+    [MemberData(nameof(SharedCenterProductionLevels))]
+    public void TankerCargoRepeating24LaneZeroToFifteenProjectsWithoutBoundaryIntersection(
+        int displayedLevel)
     {
         Tempest.Game.TempestGame game = new(
-            LevelConfiguration.Level16Production, random: new Random(1981));
+            startingProductionLevel: displayedLevel, invincible: true,
+            random: new Random(1981));
         Level level = game.CurrentLevel;
         Tanker tanker = new(edgeIndex: 1, originalSlotId: 41);
         TankerReleaseResult release = tanker.ReleaseFlipperCargo(
@@ -141,7 +159,7 @@ public sealed class Level16RomFlipperTransitionTests
 
         TankerCargoMovementProgram movementProgram =
             tanker.GetCargoMovementProgram(
-                LevelConfiguration.Level16Production, TankerReleaseKind.Natural);
+                level.Configuration, TankerReleaseKind.Natural);
         Assert.Equal(TankerCargoMovementProgram.Repeating24, movementProgram);
         Flipper flipper = Flipper.CreateTankerCargo(
             level, cargo, cargoUnitId: 82,
@@ -155,6 +173,13 @@ public sealed class Level16RomFlipperTransitionTests
         Assert.Equal(15, flipper.DestinationEdge);
         Assert.Equal(144, flipper.TurnAngle);
         Assert.Equal(180, flipper.TotalTurnAngle);
+
+        VectorRenderer renderer = new(game);
+        (Vector2 projectedStart, Vector2 projectedEnd) =
+            renderer.ProjectFlipperEndpoints(flipper);
+        AssertFinite(projectedStart);
+        AssertFinite(projectedEnd);
+        Assert.True(Vector2.DistanceSquared(projectedStart, projectedEnd) > 0);
 
         DirectedLaneTransition transition = Assert.IsType<DirectedLaneTransition>(
             flipper.ActiveTransition);
@@ -170,12 +195,6 @@ public sealed class Level16RomFlipperTransitionTests
         AssertFinite(modelEnd);
         Assert.True(Vector2.DistanceSquared(modelStart, modelEnd) > 0);
 
-        VectorRenderer renderer = new(game);
-        (Vector2 projectedStart, Vector2 projectedEnd) =
-            renderer.ProjectFlipperEndpoints(flipper);
-        AssertFinite(projectedStart);
-        AssertFinite(projectedEnd);
-        Assert.True(Vector2.DistanceSquared(projectedStart, projectedEnd) > 0);
     }
 
     private static bool IsRepeatedVertex(IReadOnlyList<Vector2> points, int vertex)

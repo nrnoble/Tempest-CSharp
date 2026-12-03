@@ -132,6 +132,7 @@ public sealed record LevelConfiguration(
         29 => Level29WaveSelection.ShotHoldoffRaw,
         30 => Level30WaveSelection.ShotHoldoffRaw,
         31 => Level31WaveSelection.ShotHoldoffRaw,
+        32 => Level32WaveSelection.ShotHoldoffRaw,
         _ => throw new InvalidOperationException(
             $"No arcade Flipper shot holdoff is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -172,6 +173,7 @@ public sealed record LevelConfiguration(
         29 => Level29WaveSelection.DefaultMaximumActiveEnemyShots,
         30 => Level30WaveSelection.DefaultMaximumActiveEnemyShots,
         31 => Level31WaveSelection.DefaultMaximumActiveEnemyShots,
+        32 => Level32WaveSelection.DefaultMaximumActiveEnemyShots,
         _ => throw new InvalidOperationException(
             $"No arcade enemy-shot capacity is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -211,6 +213,8 @@ public sealed record LevelConfiguration(
     public bool UsesLevel29RomWavePolicy { get; init; }
     public bool UsesLevel30RomWavePolicy { get; init; }
     public bool UsesLevel31RomWavePolicy { get; init; }
+    public bool UsesLevel32RomWavePolicy { get; init; }
+    public bool UsesLevel16FlipperCargoReuse { get; init; }
     public bool UsesLevel27Or28RomWavePolicy =>
         UsesLevel27RomWavePolicy || UsesLevel28RomWavePolicy;
     public bool UsesLevel18Or19RomWavePolicy =>
@@ -265,6 +269,7 @@ public sealed record LevelConfiguration(
         UsesLevel29RomWavePolicy ||
         UsesLevel30RomWavePolicy ||
         UsesLevel31RomWavePolicy ||
+        UsesLevel32RomWavePolicy ||
         UsesLevel11ParameterDevelopmentBaseline ||
         ReferenceEquals(this, Level5Production) ||
         ReferenceEquals(this, Level6Production);
@@ -788,6 +793,7 @@ public sealed record LevelConfiguration(
         FlipperPivotMode = FlipperPivotGeometry.EndpointHinge,
         BelowRimFlipperProgram = BelowRimFlipperProgram.Level16Repeating24,
         UsesLevel16RomWavePolicy = true,
+        UsesLevel16FlipperCargoReuse = true,
         AllowsOrdinaryFlipperSelection = false,
         StartingSpikeHeight = Level16StartingSpikeHeight,
         RomFlipperLaneAngles = LevelLoader.Level16RomEvidence.Angles
@@ -1351,6 +1357,50 @@ public sealed record LevelConfiguration(
                 Level31WaveSelection.PulsarThresholdRaw, Level.Depth),
             Level31WaveSelection.FixedPulsarMovementSpeed,
             Level31WaveSelection.DeepSidePulsarMovementSpeed)
+    };
+
+    // Level 32 repeats Level 16's accepted tube and Flipper/cargo semantics with its own ROM selector.
+    public static LevelConfiguration Level32Production { get; } = new(
+        ProgressionIndex: 31,
+        DisplayedLevel: 32,
+        BoardIndex: 15,
+        PaletteIndex: 1,
+        Definition: Level16Production.Definition,
+        Depth: Level.Depth,
+        Position: Level.Position,
+        InitialPlayerLane: 7,
+        InitialPlayerLanePosition: 0.5f,
+        EnemySupply: Level32WaveSelection.OrdinaryEnemySupply,
+        InitialActiveEggCount: 4,
+        ReserveReleaseIntervalTicks: 50,
+        MaximumActiveEggs: 4,
+        MaximumApproachingEggs: 2,
+        HatchSelectionIntervalTicks: 50,
+        SpawnLaneSequence: Array.AsReadOnly(Enumerable.Range(0, 16).ToArray()),
+        EggDirectionSequence: Array.AsReadOnly(new[] { 1, -1 }),
+        ExitPolicy: LevelExitPolicy.Standard,
+        NormalEnemyComposition: LevelEnemyComposition.FlippersTankersAndSpikers)
+    {
+        EffectiveGameplayParameterLevelOverride = 32,
+        Flipper = Level16Production.Flipper with
+        {
+            ClimbSpeed = Level32WaveSelection.MediumFlipperTankerSpeed
+        },
+        FlipperPivotMode = Level16Production.FlipperPivotMode,
+        // Shared-center pivots require the canonical angle path, not polygon-boundary clamping.
+        RomFlipperLaneAngles = Level16Production.RomFlipperLaneAngles,
+        BelowRimFlipperProgram = Level16Production.BelowRimFlipperProgram,
+        UsesLevel11ParameterDevelopmentBaseline = true,
+        UsesLevel32RomWavePolicy = true,
+        UsesLevel16FlipperCargoReuse = true,
+        AllowsOrdinaryFlipperSelection = false,
+        ProgrammedFlipperInitialDirection = 1,
+        StartingSpikeHeight = StartingSpikeHeightForDisplayedLevel(32),
+        PulsarMovement = new(
+            Level32WaveSelection.MapPulsarThresholdToHostHeight(
+                Level32WaveSelection.PulsarThresholdRaw, Level.Depth),
+            Level32WaveSelection.FixedPulsarMovementSpeed,
+            Level32WaveSelection.DeepSidePulsarMovementSpeed)
     };
 
 }
