@@ -129,6 +129,13 @@ and presentation reuse, preserved Levels 21-32 projectile translation, the
 Level 30 terminal boundary, absence of Level 31 production, and no unrelated
 files. Staged `git diff --check`: PASS.
 
-At this point no commit or push has been performed. Commit identity, push,
-independent GitHub verification, report synchronization, and final local
-state will be recorded as those actions complete.
+## Commit and remaining closeout actions
+
+- Primary production commit: **PASS** —
+  `0af4371bb1e6d416ab93454abbf6a5f93d809358`,
+  `Complete accepted Level 30 production`.
+- This report was updated immediately after the commit to record its actual
+  SHA. This post-commit report synchronization is not part of the primary
+  production commit.
+- Push, independent GitHub verification, and final local-state capture have
+  not yet been performed.
