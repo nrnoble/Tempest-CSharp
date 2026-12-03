@@ -8,12 +8,13 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-30.
+- Accepted production: Levels 1-31.
 - Current candidate: none.
-- Terminal supported level: Level 30.
+- Terminal supported level: Level 31.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
-- Level 31+: unsupported.
+- Level 31: manually accepted for production.
+- Level 32+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5495,3 +5496,69 @@ supported-level path.
 **DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
 The shared Level 11/27 rim-entity rendering discrepancy remains
 deferred/non-blocking.
+
+## Accepted production Level 31 (2026-12-03)
+
+**MANUAL ACCEPTANCE — PASS:** Neal reported `LEVEL 31 MANUAL ACCEPTANCE —
+PASS` after retesting the selector-dispatch and Flipper/Tanker speed
+corrections. Accepted production is Levels 1-31; Level 31 is terminal and
+Level 32+ is unsupported. No further Level 31 gameplay investigation or
+retuning is requested.
+
+**PROJECT DECISION / CONFIGURATION:** displayed/effective Level 31 uses
+progression index 30, Board 14, canonical presentation owner Level 15, and
+second-cycle palette 1. Ordinary original supply is 31 within seven physical
+enemy slots. Flippers are 0-5 with ordinary selection disabled; Tankers are
+1-3, Spikers 1-1, Pulsars 1-4, and Fuseballs 1-1. Tanker cargo consists of
+two Flipper identities. `MaximumPulsars = 4`, `MaximumFuseballs = 1`, and
+`MaximumSpikers = 1` are `NEAL MANUAL MAME VERIFICATION / PROJECT ACCEPTANCE
+INPUT`. Starting Spike raw is `$A0` (host translation approximately 142.857).
+Spiker host speed is 1.5625. Pulsar threshold is `$A0`, pulse beat `$06`, flip
+rate `$14`, fixed movement speed 1.375, deep-side movement speed 5.0, and
+firing is disabled. Fuseball movement inputs are `$C0` / `$C0`. Shot holdoff
+is 20 ticks and active enemy-shot capacity is 3.
+
+**PROJECT TRANSLATION — FLIPPER/TANKER SPEED:** raw Flipper speed remains
+`$60`; the accepted practical C# host-speed translation is 3.09375. This is
+not a claim that raw `$60` literally equals 3.09375. The Level 31 Pulsar
+deep-side speed remains explicitly 5.0 and is not aliased to the corrected
+Flipper/Tanker constant.
+
+**PROJECT TRANSLATION — PROJECTILES:** effective Levels 21-32 retain the
+accepted 5 host units/update enemy-projectile translation. At Level 31 the
+Tanker/Flipper host speed is 3.09375, leaving positive configured relative
+projectile movement of 1.90625 host units/update. Production regression
+coverage protects sustained projectile lead; this is not literal ROM-speed
+equivalence.
+
+**SELECTOR CORRECTION:** the candidate enabled both
+`UsesLevel11ParameterDevelopmentBaseline` and
+`UsesLevel31RomWavePolicy`, but the production mixed-enemy factory checked the
+Level 11 baseline first. This dispatched Level 31 through
+`Level11WaveSelection`, causing serial one-Spiker admission instead of
+allowing a Spiker to coexist with a required non-Spiker. Accepted production
+dispatch gives `Level31WaveSelection` precedence while retaining the Level 11
+parameter baseline for its other shared consumers. Permanent production-path
+coverage protects Level 31 coexistence and selector ownership for Levels 11,
+15, and 30.
+
+**FLIPPER AND PRESENTATION REUSE — PROJECT DECISION:** Level 31 reuses
+accepted Level 15 Flipper behavior and canonical Level 15 presentation, as
+manually verified within the Levels 27-32 repeated-tube pattern. No
+Level-31-specific movement strategy, geometry, projection, calibration, or
+placement was introduced.
+
+**LEVELS 27-32 WORKING ASSUMPTION:** fundamental enemy behavior is assumed
+stable unless Neal observes a concrete discrepancy during manual gameplay.
+For Level 32, the intended Flipper relationship is accepted Level 16 behavior;
+Level 32 itself remains unsupported and is not implemented here.
+
+**PROGRESSION AND TERMINATION:** natural progression is
+`Level 30 -> ExitZoom -> Level 31 Approach -> Level 31 Playing`. Level 31 is
+terminal; direct startup and progression to Level 32+ remain unsupported.
+Global `--invincible` remains DEVELOPMENT-ONLY and uses shared
+supported-level handling.
+
+**DEFERRED:** broader Pulsar gameplay investigation remains deferred until
+after Level 32. The shared Level 11/27 rim-entity rendering discrepancy
+remains deferred/non-blocking.

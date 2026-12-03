@@ -135,7 +135,7 @@ public sealed class Level12ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level20Production));
         Assert.Same(LevelConfiguration.Level22Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level21Production));
-        Assert.Same(LevelConfiguration.Level30Production,
+        Assert.Same(LevelConfiguration.Level31Production,
             LevelProgression.GetLastProductionLevel());
 
         TempestGame game = new(startingProductionLevel: 12, startingLives: 4);

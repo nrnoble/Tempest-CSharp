@@ -15,6 +15,7 @@ public sealed class TankerProjectileLeadTests
     [InlineData(24)]
     [InlineData(25)]
     [InlineData(26)]
+    [InlineData(31)]
     public void ProductionTankerShotKeepsLeadAcrossSupportedLevels(int displayedLevel)
     {
         (TempestGame game, Tanker tanker, EnemyBullet bullet,

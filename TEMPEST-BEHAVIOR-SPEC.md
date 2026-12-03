@@ -4450,3 +4450,65 @@ supported-level handling.
 **DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
 The shared Level 11/27 rim-entity rendering discrepancy remains
 deferred/non-blocking.
+
+## Level 31 final closeout
+
+**MANUAL ACCEPTANCE — PASS:** Neal reported `LEVEL 31 MANUAL ACCEPTANCE —
+PASS` after retesting the selector-dispatch and Flipper/Tanker speed
+corrections. Accepted production is Levels 1-31; Level 31 is terminal and
+Level 32+ is unsupported. Manual acceptance covers mixed-species admission,
+non-serialized Spiker admission, practical Tanker/Flipper climbing, clear
+Tanker projectile lead, accepted Level 15 Flipper behavior, Pulsar maximum
+four, Fuseball maximum one, Spiker maximum one, normal Tanker/two-Flipper
+cargo, wave completion, and terminal behavior.
+
+**PROJECT DECISION / CONFIGURATION:** displayed/effective Level 31 uses
+progression index 30, Board 14, canonical presentation owner Level 15, and
+second-cycle palette 1. Ordinary supply is 31 in seven physical enemy slots.
+Flippers are 0-5 with ordinary selection disabled; Tankers are 1-3, Spikers
+1-1, Pulsars 1-4, and Fuseballs 1-1. Tanker cargo contains two Flipper
+identities. `MaximumPulsars = 4` and `MaximumFuseballs = 1` were manually
+verified against MAME before implementation and are accepted configuration;
+`MaximumSpikers = 1` is retained. These caps are not reopened as research
+questions.
+
+**SELECTOR DISPATCH CORRECTION:** Level 31 enabled both
+`UsesLevel11ParameterDevelopmentBaseline` and
+`UsesLevel31RomWavePolicy`, while production `CreateLevel3MixedEnemy`
+checked the Level 11 baseline first. The resulting `Level11WaveSelection`
+dispatch serialized Spiker admission, producing a repeated one-Spiker-at-a-
+time wave. Accepted production checks `UsesLevel31RomWavePolicy` first and
+dispatches to `Level31WaveSelection`; the Level 11 parameter baseline remains
+enabled for its other shared consumers. The production-path regression
+requires a real Level 31 Egg to admit one Spiker alongside a valid non-Spiker.
+Separate ownership regressions preserve the accepted Level 11, Level 15, and
+Level 30 selectors.
+
+**PROJECT TRANSLATION — SPEED AND PROJECTILE LEAD:** raw Level 31 Flipper
+speed remains `$60`; accepted practical Flipper/Tanker host speed is
+3.09375. This translation is not literal raw-speed equality. Enemy projectile
+speed remains 5 host units/update, yielding positive relative movement of
+1.90625 against the Level 31 Tanker/Flipper speed. The production regression
+protects sustained projectile lead. The Level 31 Pulsar deep-side speed is
+explicitly preserved at 5.0 and is independent of the corrected
+Flipper/Tanker constant. Do not reinterpret Pulsar behavior. The accepted
+effective Levels 21-32 projectile translation is a project translation, not
+literal ROM-speed equality.
+
+**PROJECT DECISION — FLIPPER AND PRESENTATION REUSE:** Level 31 uses accepted
+Level 15 Flipper behavior and canonical Level 15 presentation, as verified
+within the Levels 27-32 repeated-tube pattern. No Level-31-specific movement
+strategy, geometry, projection, calibration, or placement is introduced.
+
+**PROJECT WORKING ASSUMPTION — LEVELS 27-32:** fundamental enemy behavior is
+assumed stable unless Neal observes a concrete discrepancy during manual
+gameplay. Level 32's intended Flipper relationship is accepted Level 16
+behavior, but Level 32 remains unsupported and is not implemented.
+
+**PROGRESSION AND TERMINATION:** natural progression is
+`Level 30 -> ExitZoom -> Level 31 Approach -> Level 31 Playing`. Level 31 is
+terminal; Level 32+ remains unsupported.
+
+**DEFERRED:** broader Pulsar gameplay investigation remains deferred until
+after Level 32. The shared Level 11/27 rim-entity rendering discrepancy
+remains deferred/non-blocking.
