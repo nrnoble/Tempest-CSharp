@@ -8,11 +8,11 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-27.
+- Accepted production: Levels 1-28.
 - Current candidate: none.
-- Terminal supported level: Level 27.
-- Level 27: manually accepted for production.
-- Level 28+: unsupported.
+- Terminal supported level: Level 28.
+- Level 28: manually accepted for production.
+- Level 29+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5364,3 +5364,42 @@ Level 27 behavior.
 after Level 32 unless Neal opens it earlier. Level 27 Pulsar mechanics are
 accepted for this milestone, and visual distortion is not conflated with
 Pulsar gameplay behavior.
+
+## Accepted production Level 28
+
+**MANUAL ACCEPTANCE - PASS:** Neal manually accepted overall Level 28
+gameplay. Record `LEVEL 28 MANUAL ACCEPTANCE — PASS`. Accepted production
+advances to Levels 1-28, Level 28 is terminal, and Level 29+ remains
+unsupported.
+
+**FUSEBALL MAXIMUM CORRECTION:** the earlier candidate
+`MinimumFuseballs = 1`, `MaximumFuseballs = 3` was superseded by Neal's manual
+MAME verification and play-testing. The corrected accepted configuration is
+`MinimumFuseballs = 1`, `MaximumFuseballs = 1`. Evidence:
+`NEAL MANUAL MAME VERIFICATION / PROJECT ACCEPTANCE CORRECTION`. Record
+`LEVEL 28 FUSEBALL MAXIMUM CORRECTION: MANUAL ACCEPTANCE — PASS`. No additional
+Fuseball test is pending.
+
+**CONFIGURATION:** displayed/effective Level 28 uses progression index 27,
+Board 11, canonical presentation owner Level 12, and no Level-28-specific
+presentation calibration or entity compensation. Ordinary original supply is
+29 in seven physical enemy-record slots. Flipper bounds are 0-5 with ordinary
+selection disabled, and Tanker, Spiker, Pulsar, and Fuseball bounds are 1-2,
+1-1, 1-3, and 1-1. Tanker cargo types are raw $03 and $01.
+
+Flipper/Tanker host speed is 3.5, Spiker host speed is 1.5625, starting Spike
+raw is $A8, Pulsar threshold is $A0 and flip rate is $14, enemy-shot holdoff is
+20 ticks, active enemy-shot capacity is 3, and the shared high-level enemy-
+projectile translation is 5 host units/update.
+
+**FLIPPER AND PRESENTATION REUSE:** Level 28 reuses
+`BelowRimFlipperProgram.Level12ConstantFlip` and canonical Level 12
+presentation. No Level-28-specific Flipper strategy, geometry, projection,
+calibration, placement, or ExitZoom correction was added.
+
+**WORKING ASSUMPTION:** the project continues to treat fundamental enemy
+behavior as stable for Levels 27-32 until Neal identifies a concrete gameplay
+discrepancy. Levels 27-32 reuse corresponding Levels 11-16 Flipper patterns.
+
+**DEFERRED:** broader Pulsar gameplay and the shared Level 11/27 rim-entity
+rendering discrepancy remain outside the Level 28 acceptance scope.

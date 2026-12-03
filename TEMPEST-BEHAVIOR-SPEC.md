@@ -4304,3 +4304,51 @@ vector drawing or MAME vector-renderer research.
 remains deferred until after Level 32 unless Neal reopens it earlier. Level
 27 Pulsars are accepted for this milestone. The visual aspect issue is separate
 from Pulsar gameplay behavior.
+
+## Level 28 final closeout
+
+**ARCADE VERIFIED — MANUAL ACCEPTANCE:** overall Level 28 gameplay passes
+manual testing. Record `LEVEL 28 MANUAL ACCEPTANCE — PASS`. Neal's manual MAME
+verification and play-testing also pass the corrected Fuseball maximum 1.
+Record `LEVEL 28 FUSEBALL MAXIMUM CORRECTION: MANUAL ACCEPTANCE — PASS`.
+Evidence classification:
+`NEAL MANUAL MAME VERIFICATION / PROJECT ACCEPTANCE CORRECTION`. Levels 1-28
+are accepted production; Level 28 is terminal and Level 29+ is unsupported.
+
+**PROJECT DECISION / ROM-BACKED CONFIGURATION:** Level 28 is effective
+progression index 27 and displayed/effective level 28. It reuses canonical
+presentation owner Level 12, with no Level-28-specific tube geometry,
+projection, calibration, placement, or ExitZoom correction. Ordinary original
+supply is 29 in a seven-record physical envelope. Ordinary Flipper selection
+is disabled; Flipper bounds are 0-5. Tanker, Spiker, Pulsar, and Fuseball
+minima/maxima are 1-2, 1-1, 1-3, and 1-1. The accepted Fuseball bounds are
+1-1 after the manually verified maximum correction.
+
+Tanker cargo types are raw $03 and $01. Flipper/Tanker host speed is 3.5,
+Spiker host speed is 1.5625, starting Spike raw is $A8, Pulsar threshold is
+$A0, Pulsar flip rate is $14, Fuseball movement is $40/$C0, shot holdoff is
+20 ticks, and enemy-shot capacity is 3.
+
+**PROJECT DECISION — FLIPPER AND PRESENTATION REUSE:** Level 28 reuses the
+accepted Level 12 `BelowRimFlipperProgram.Level12ConstantFlip` semantics and
+canonical Level 12 presentation. It does not add a Level-28-specific Flipper
+strategy or presentation/calibration correction.
+
+**PROJECT WORKING ASSUMPTION — LEVELS 27-32:** fundamental enemy behavior
+remains stable until Neal's manual gameplay identifies a concrete discrepancy.
+Levels 27-32 reuse corresponding Levels 11-16 Flipper patterns. No additional
+Level 28 behavior change was established.
+
+**PROJECT TRANSLATION — PROJECTILES:** effective Levels 21-32 retain the
+shared 5 host units/update enemy-projectile translation. Level 28 inherits the
+stable translation through the shared firing path; no Level-28-specific
+projectile tuning was added.
+
+**PROGRESSION AND TERMINATION:** natural progression is
+`Level 27 -> ExitZoom -> Level 28 Approach -> Level 28 Playing`. Level 28 is
+terminal; direct startup for Level 29 and later production levels remains
+unsupported.
+
+**DEFERRED:** broader Pulsar gameplay behavior remains deferred until after
+Level 32 unless explicitly reopened. The shared Level 11/27 rim-entity
+rendering discrepancy remains deferred and is not a Level 28 blocker.

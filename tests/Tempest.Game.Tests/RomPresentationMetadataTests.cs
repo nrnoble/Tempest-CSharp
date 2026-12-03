@@ -70,7 +70,7 @@ public sealed class RomPresentationMetadataTests
             RomPresentationMetadataCatalog.ForDisplayedLevel(23).TubeTableIndex);
         Assert.Same(LevelConfiguration.Level25Production,
             LevelProgression.GetDirectStartLevel(25));
-        Assert.Same(LevelConfiguration.Level27Production,
+        Assert.Same(LevelConfiguration.Level28Production,
             LevelProgression.GetLastProductionLevel());
     }
 

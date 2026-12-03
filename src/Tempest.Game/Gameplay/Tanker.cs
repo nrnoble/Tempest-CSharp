@@ -226,6 +226,7 @@ public sealed class Tanker : Enemy
             if (configuration.UsesLevel11RomWavePolicy ||
                 configuration.UsesLevel12RomWavePolicy ||
                 configuration.UsesLevel27RomWavePolicy ||
+                configuration.UsesLevel28RomWavePolicy ||
                 configuration.UsesLevel11ParameterDevelopmentBaseline)
                 return RomAlongPositionForHeight(Height) >= 0x20
                     ? TankerCargoMovementProgram.Repeating24

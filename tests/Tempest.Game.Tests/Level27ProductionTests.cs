@@ -17,8 +17,9 @@ public sealed class Level27ProductionTests
         Assert.Same(level27, LevelProgression.GetDirectStartLevel(27));
         Assert.Same(level27,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level26Production));
-        Assert.Null(LevelProgression.GetNextProductionLevel(level27));
-        Assert.Same(level27, LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level28Production,
+            LevelProgression.GetNextProductionLevel(level27));
+        Assert.Same(LevelConfiguration.Level28Production, LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level11Production.Definition, level27.Definition);
         Assert.Equal((26, 27, 27, 10, 1, 8, 1),
             (level27.ProgressionIndex, level27.DisplayedLevel,
@@ -45,9 +46,8 @@ public sealed class Level27ProductionTests
         Assert.True(DebugController.TryParseStartingLevel(
             ["--level", "27"], out int? level, out _));
         Assert.Equal(27, level);
-        Assert.Null(LevelProgression.GetProductionLevel(28));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new TempestGame(startingProductionLevel: 28));
+        Assert.Same(LevelConfiguration.Level28Production,
+            LevelProgression.GetProductionLevel(28));
 
         TempestGame game = new(startingProductionLevel: 26, startingLives: 5);
         game.Spikes.Single(spike => spike.EdgeIndex == game.Player.EdgeIndex).Height = 0;

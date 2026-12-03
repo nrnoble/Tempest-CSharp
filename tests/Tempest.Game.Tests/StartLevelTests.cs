@@ -149,15 +149,15 @@ public sealed class StartLevelTests
     }
 
     [Fact]
-    public void TerminalLevelTwentySevenCompletionRestartsAtLevelOne()
+    public void TerminalLevelTwentyEightCompletionRestartsAtLevelOne()
     {
-        TempestGame game = new(startingProductionLevel: 27, startingLives: 5);
+        TempestGame game = new(startingProductionLevel: 28, startingLives: 5);
         game.Score.Add(1234);
 
         CompleteWaveAndExit(game);
 
         Assert.True(game.LevelComplete);
-        Assert.Same(LevelConfiguration.Level27Production, game.CurrentLevel.Configuration);
+        Assert.Same(LevelConfiguration.Level28Production, game.CurrentLevel.Configuration);
         game.RunOneStep(restartPressed: true);
         Assert.Same(LevelConfiguration.Level1, game.CurrentLevel.Configuration);
         Assert.Equal(0, game.Score.Score);
@@ -172,7 +172,7 @@ public sealed class StartLevelTests
             ["--start-level"], ["--start-level", "--lives", "5"],
             ["--start-level", "abc"], ["--start-level", "0"],
             ["--start-level", "-1"],
-            ["--start-level", "28"],
+            ["--start-level", "29"],
             ["--start-level", "999999999999999"], ["--start-level=11"],
             ["--start-level", "11", "--start-level", "12"],
             ["--start-level", "11", "--level", "11"],
