@@ -8,11 +8,12 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-29.
+- Accepted production: Levels 1-30.
 - Current candidate: none.
-- Terminal supported level: Level 29.
+- Terminal supported level: Level 30.
 - Level 29: manually accepted for production.
-- Level 30+: unsupported.
+- Level 30: manually accepted for production.
+- Level 31+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5448,6 +5449,48 @@ acceptance authority; investigate only concrete discrepancies.
 `Level 28 -> ExitZoom -> Level 29 Approach -> Level 29 Playing`. Level 29 is
 terminal; Level 30+ remains unsupported. Global `--invincible` remains
 DEVELOPMENT-ONLY and works through shared supported-level handling.
+
+**DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
+The shared Level 11/27 rim-entity rendering discrepancy remains
+deferred/non-blocking.
+
+## Accepted production Level 30
+
+**MANUAL ACCEPTANCE — PASS:** Neal reported `LEVEL 30 MANUAL ACCEPTANCE —
+PASS`. Accepted production is Levels 1-30; Level 30 is terminal and Level 31+
+is unsupported. No additional Level 30 gameplay correction was requested.
+
+**CONFIGURATION:** displayed/effective Level 30 uses progression index 29,
+canonical presentation owner Level 14, Board 13, and second-cycle palette 1.
+Ordinary original supply is 29 in seven physical enemy slots. Flipper bounds
+are 0-5 with ordinary selection disabled; Tanker, Spiker, Pulsar, and Fuseball
+bounds are 1-2, 1-1, 1-3, and 1-1. Tanker cargo types are raw `$02` and `$03`.
+Starting Spike raw is `$A0` (host translation approximately 142.857).
+Flipper/Tanker host speed is 3.09375 and Spiker speed is 1.5625. Pulsar
+threshold is `$A0`, pulse beat `$04`, flip rate `$14`, and firing is disabled.
+Fuseball movement inputs are `$40` / `$C0`. Shot holdoff is 20 ticks,
+enemy-shot capacity is 3, and enemy projectile movement uses the accepted
+5-host-units/update translation for effective Levels 21-32.
+
+**MANUAL CONFIGURATION AUTHORITY:** Level 30 `MaximumPulsars = 3` and
+`MaximumFuseballs = 1` are `NEAL MANUAL MAME VERIFICATION / PROJECT ACCEPTANCE
+INPUT`. These accepted values are not reopened as investigation questions.
+
+**FLIPPER AND PRESENTATION REUSE:** Level 30 reuses accepted Level 14 Flipper
+behavior and the canonical Level 14 presentation. No Level-30-specific
+movement or presentation adjustment was added.
+
+**LEVELS 27-32 REUSE STRATEGY:** fundamental enemy behavior is assumed stable
+unless Neal's manual gameplay identifies a concrete discrepancy. Corresponding
+Levels 11-16 Flipper behavior is reused; manual gameplay remains the
+acceptance authority, and investigation is limited to concrete observed
+discrepancies.
+
+**PROGRESSION AND TERMINATION:** natural progression is
+`Level 29 -> ExitZoom -> Level 30 Approach -> Level 30 Playing`. Level 30 is
+terminal; direct startup and progression to Level 31+ remain unsupported.
+Global `--invincible` remains DEVELOPMENT-ONLY and uses the shared
+supported-level path.
 
 **DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
 The shared Level 11/27 rim-entity rendering discrepancy remains

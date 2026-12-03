@@ -201,6 +201,8 @@ public sealed class Tanker : Enemy
 
         if (configuration.UsesLevel25RomWavePolicy)
             return TankerCargoMovementProgram.Straight07;
+        if (configuration.UsesLevel30RomWavePolicy)
+            return TankerCargoMovementProgram.Straight07;
         if (configuration.UsesLevel26RomWavePolicy)
             return TankerCargoMovementProgram.PlayerRelativeFlipAwayFourAdvance;
         if (configuration.BelowRimFlipperProgram ==

@@ -4403,3 +4403,50 @@ supported-level handling.
 **DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
 The shared Level 11/27 rim-entity rendering discrepancy remains
 deferred/non-blocking.
+
+## Level 30 final closeout
+
+**MANUAL ACCEPTANCE — PASS:** Neal reported `LEVEL 30 MANUAL ACCEPTANCE —
+PASS`. Accepted production is Levels 1-30; Level 30 is terminal and Level 31+
+is unsupported. No additional Level 30 gameplay correction was requested.
+
+**PROJECT DECISION / CONFIGURATION:** displayed/effective Level 30 uses
+progression index 29, Board 13, canonical presentation owner Level 14, and
+second-cycle palette 1. Ordinary original supply is 29 in seven physical
+enemy slots. Ordinary Flipper selection is disabled with bounds 0-5. Tanker,
+Spiker, Pulsar, and Fuseball bounds are 1-2, 1-1, 1-3, and 1-1. Tanker cargo
+raw types are `$02`, `$03`. Starting Spike raw is `$A0`, translated to about
+142.857 host units. Flipper/Tanker speed is 3.09375 and Spiker speed is
+1.5625. Pulsar threshold is `$A0`, pulse beat `$04`, flip rate `$14`, and
+firing is disabled. Fuseball movement inputs are `$40` / `$C0`. Shot holdoff
+is 20 ticks and active enemy-shot capacity is 3.
+
+**MANUAL CONFIGURATION AUTHORITY:** `MaximumPulsars = 3` and
+`MaximumFuseballs = 1` are accepted as `NEAL MANUAL MAME VERIFICATION /
+PROJECT ACCEPTANCE INPUT`. They are no longer investigation questions; older
+conflicting table/prose interpretations are not reopened here.
+
+**PROJECT DECISION — FLIPPER AND PRESENTATION REUSE:** Level 30 reuses
+accepted Level 14 Flipper behavior and canonical Level 14 presentation. No
+Level-30-specific movement or presentation adjustment was introduced.
+
+**PROJECT TRANSLATION — PROJECTILES:** effective Levels 21-32 retain the
+accepted 5 host units/update enemy-projectile translation. This is the
+accepted practical C# translation, not a claim of exact fractional ROM
+equivalence.
+
+**PROJECT WORKING ASSUMPTION — LEVELS 27-32:** fundamental enemy behavior is
+assumed stable unless Neal's manual gameplay identifies a concrete
+discrepancy. Corresponding Levels 11-16 Flipper behavior is reused. Manual
+gameplay remains the acceptance authority; investigate only concrete observed
+discrepancies.
+
+**PROGRESSION AND TERMINATION:** natural progression is
+`Level 29 -> ExitZoom -> Level 30 Approach -> Level 30 Playing`. Level 30 is
+terminal; direct startup for Level 31 and later production levels remains
+unsupported. Global `--invincible` remains DEVELOPMENT-ONLY and uses shared
+supported-level handling.
+
+**DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
+The shared Level 11/27 rim-entity rendering discrepancy remains
+deferred/non-blocking.

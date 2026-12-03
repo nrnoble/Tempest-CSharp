@@ -83,7 +83,7 @@ public sealed class InvincibleDiagnosticsTests
     public void InvincibleDoesNotChangeUnsupportedDirectLevelBoundary()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new TempestGame(startingProductionLevel: 30, invincible: true));
+            new TempestGame(startingProductionLevel: 31, invincible: true));
         TempestGame level25 = new(startingProductionLevel: 25, invincible: true);
         Assert.True(level25.Invincible);
         Assert.Same(LevelConfiguration.Level25Production, level25.CurrentLevel.Configuration);
