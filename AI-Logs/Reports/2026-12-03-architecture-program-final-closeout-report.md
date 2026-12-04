@@ -180,7 +180,11 @@ No accepted recording or profile was regenerated or modified.
 
 The architecture candidate changes validation, inventory, tests, and
 documentation only. No gameplay behavior or deterministic oracle change is
-intended. Final compatibility remains pending fresh full validation.
+intended. Fresh full validation completed successfully: focused
+architecture/regression validation, accepted deterministic campaign/profile
+validation, the full solution suite, a fresh non-incremental Release build,
+and `git diff --check` all passed. Manual gameplay acceptance was not required
+or claimed for this invariant/documentation architecture closeout.
 
 ## Manual-validation status
 

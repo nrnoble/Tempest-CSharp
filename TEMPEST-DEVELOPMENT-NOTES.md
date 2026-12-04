@@ -158,9 +158,13 @@ subsystems, and the accepted fixed-step/deterministic architecture.
 `LevelPolicyValidator` and `LevelPolicyValidatorTests` are retained validation
 and review seams, not runtime policy dispatchers or independent gameplay
 databases. `TEMPEST-LEVEL33-EXTENSION-SAFETY-GUIDE.md` records the future
-level workflow. The experiment branch remains open for a future separate
-production-adoption decision. It was not merged, and Level 33 remains
-unsupported and unimplemented.
+level workflow. The retained candidate was adopted into production `master`
+on 2026-12-03 after fresh production validation. The
+`experiment/architecture-redesign` branch remains preserved for history.
+Universal wave-policy adapters, policy bundles, catalog separation, universal
+actor/lifecycle redesign, numeric compatibility replacement, and broad
+subsystem redesign remain rejected or deferred. Level 33 remains unsupported
+and unimplemented.
 
 Important areas include:
 
