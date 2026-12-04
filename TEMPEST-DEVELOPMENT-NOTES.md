@@ -145,6 +145,23 @@ Automated validation supplements Neal's manual gameplay acceptance. It does not 
 
 The repository is organized under `src/Tempest.Game` and `tests/Tempest.Game.Tests`.
 
+### Post-Level-32 architecture closeout status
+
+The 2026-12-03 architecture experiment concluded that a narrow construction
+validator and source-derived capability inventory are useful, while broader
+wave-policy facades, policy bundles, universal actor/lifecycle abstractions,
+numeric compatibility replacement, catalog separation, and broad subsystem
+redesign are not justified. Retain `LevelConfiguration`, explicit per-level
+`LevelNWaveSelection` classes, `LevelProgression`, existing actors and
+subsystems, and the accepted fixed-step/deterministic architecture.
+
+`LevelPolicyValidator` and `LevelPolicyValidatorTests` are retained validation
+and review seams, not runtime policy dispatchers or independent gameplay
+databases. `TEMPEST-LEVEL33-EXTENSION-SAFETY-GUIDE.md` records the future
+level workflow. The experiment branch remains open for a future separate
+production-adoption decision. It was not merged, and Level 33 remains
+unsupported and unimplemented.
+
 Important areas include:
 
 - `Program.cs` - startup/composition and main frame loop only.

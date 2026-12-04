@@ -1,0 +1,367 @@
+using System.Reflection;
+
+namespace Tempest.Game.Levels;
+
+public readonly record struct LevelPolicyCapability(
+    int DisplayedLevel,
+    int EffectiveGameplayParameterLevel,
+    string? PrimaryRomWavePolicy,
+    IReadOnlyList<string> PrimaryRomWavePolicies,
+    int? EffectiveWaveSelectionLevel,
+    int OrdinaryEnemySupply,
+    int? MaximumActiveEnemies,
+    int? MaximumPhysicalEnemySlots,
+    int? MinimumFlippers,
+    int? MaximumFlippers,
+    int? MinimumTankers,
+    int? MaximumTankers,
+    int? MinimumSpikers,
+    int? MaximumSpikers,
+    int? MinimumPulsars,
+    int? MaximumPulsars,
+    int? MinimumFuseballs,
+    int? MaximumFuseballs,
+    IReadOnlyList<byte> TankerCargoTypes,
+    FlipperPivotGeometry FlipperPivotMode,
+    BelowRimFlipperProgram BelowRimFlipperProgram,
+    bool HasRomFlipperLaneAngles,
+    int? RomFlipperLaneAngleCount,
+    bool UsesLevel11ParameterBaseline,
+    bool UsesLevel16FlipperCargoReuse,
+    bool UsesGenericRomDeathReconstruction,
+    int CanonicalPresentationOwner,
+    int ShapeRow,
+    int PaletteCycleIndex,
+    int FlipperShotHoldoffTicks,
+    int MaximumActiveEnemyShots,
+    float EnemyBulletMovementSpeed,
+    bool IsTerminal);
+
+public readonly record struct LevelPolicyIssue(
+    int DisplayedLevel,
+    string Invariant,
+    string Detail);
+
+public static class LevelPolicyValidator
+{
+    public static IReadOnlyList<LevelPolicyCapability> InventoryProductionCapabilities()
+    {
+        List<LevelPolicyCapability> capabilities = new(32);
+        LevelConfiguration? current = LevelConfiguration.Level1;
+
+        while (current is not null)
+        {
+            capabilities.Add(CreateCapability(current));
+            current = LevelProgression.GetNextProductionLevel(current);
+        }
+
+        return capabilities;
+    }
+
+    public static IReadOnlyList<LevelPolicyIssue> ValidateProduction()
+    {
+        List<LevelPolicyIssue> issues = new();
+        List<LevelConfiguration> configurations = new(32);
+        LevelConfiguration? current = LevelConfiguration.Level1;
+
+        while (current is not null)
+        {
+            configurations.Add(current);
+            current = LevelProgression.GetNextProductionLevel(current);
+        }
+
+        ValidateConfigurations(configurations, issues);
+
+        LevelConfiguration last = configurations[^1];
+        if (last.DisplayedLevel != 32)
+        {
+            issues.Add(new LevelPolicyIssue(
+                last.DisplayedLevel,
+                "Production terminal boundary",
+                $"Expected the accepted terminal displayed level 32, but found {last.DisplayedLevel}."));
+        }
+
+        if (LevelProgression.GetProductionLevel(33) is not null)
+        {
+            issues.Add(new LevelPolicyIssue(
+                33,
+                "Unsupported next level",
+                "Level 33 is resolved as a production level; the experiment must retain the Level 32 boundary."));
+        }
+
+        return issues;
+    }
+
+    public static IReadOnlyList<LevelPolicyIssue> ValidateLevel(LevelConfiguration configuration)
+    {
+        List<LevelPolicyIssue> issues = new();
+        ValidateLevel(configuration, issues);
+        return issues;
+    }
+
+    public static LevelPolicyCapability Inventory(LevelConfiguration configuration) =>
+        CreateCapability(configuration);
+
+    private static void ValidateConfigurations(
+        IReadOnlyList<LevelConfiguration> configurations,
+        List<LevelPolicyIssue> issues)
+    {
+        HashSet<int> displayedLevels = new();
+        for (int index = 0; index < configurations.Count; index++)
+        {
+            LevelConfiguration configuration = configurations[index];
+            if (!displayedLevels.Add(configuration.DisplayedLevel))
+            {
+                issues.Add(new LevelPolicyIssue(
+                    configuration.DisplayedLevel,
+                    "Unique production identity",
+                    "The production chain contains a duplicate displayed level."));
+            }
+
+            if (configuration.DisplayedLevel != index + 1)
+            {
+                issues.Add(new LevelPolicyIssue(
+                    configuration.DisplayedLevel,
+                    "Contiguous production identity",
+                    $"Expected production position {index + 1}, but found displayed level {configuration.DisplayedLevel}."));
+            }
+
+            ValidateLevel(configuration, issues);
+        }
+    }
+
+    private static void ValidateLevel(
+        LevelConfiguration configuration,
+        List<LevelPolicyIssue> issues)
+    {
+        int level = configuration.DisplayedLevel;
+
+        if (!float.IsFinite(configuration.Depth) || configuration.Depth <= 0)
+        {
+            issues.Add(new LevelPolicyIssue(level, "Actor tuning depth", "Depth must be positive and finite."));
+        }
+
+        if (!float.IsFinite(configuration.Flipper.ClimbSpeed) ||
+            configuration.Flipper.ClimbSpeed <= 0)
+        {
+            issues.Add(new LevelPolicyIssue(level, "Flipper tuning", "ClimbSpeed must be positive and finite."));
+        }
+
+        try
+        {
+            _ = configuration.FlipperShotHoldoffTicks;
+            _ = configuration.MaximumActiveEnemyShots;
+        }
+        catch (Exception exception) when (
+            exception is InvalidOperationException or ArgumentOutOfRangeException)
+        {
+            issues.Add(new LevelPolicyIssue(
+                level,
+                "Effective gameplay tuning resolution",
+                exception.Message));
+        }
+
+        string[] primaryPolicies = GetPrimaryRomWavePolicies(configuration);
+        if (level is >= 7 and <= 32 && level != 15)
+        {
+            if (level == 28)
+            {
+                if (primaryPolicies.Length == 0 ||
+                    primaryPolicies.Any(policy =>
+                        policy is not "UsesLevel27RomWavePolicy"
+                            and not "UsesLevel28RomWavePolicy"))
+                {
+                    issues.Add(new LevelPolicyIssue(
+                        level,
+                        "Primary ROM wave policy",
+                        $"Level 28 requires the accepted Level 27/28 compatibility policy pair or a single policy in that pair; found: {string.Join(", ", primaryPolicies)}."));
+                }
+            }
+            else if (primaryPolicies.Length != 1)
+            {
+                issues.Add(new LevelPolicyIssue(
+                    level,
+                    "Primary ROM wave policy",
+                    primaryPolicies.Length == 0
+                        ? "No primary UsesLevelNRomWavePolicy is selected."
+                        : $"Multiple primary ROM wave policies are selected: {string.Join(", ", primaryPolicies)}."));
+            }
+        }
+        else if (primaryPolicies.Length != 0 && level is < 7)
+        {
+            issues.Add(new LevelPolicyIssue(
+                level,
+                "Primary ROM wave policy",
+                $"Unexpected ROM wave policy selection: {string.Join(", ", primaryPolicies)}."));
+        }
+
+        if (configuration.Definition.Continuous &&
+            configuration.FlipperPivotMode == FlipperPivotGeometry.EndpointHinge &&
+            HasRepeatedVertex(configuration.Definition) &&
+            configuration.RomFlipperLaneAngles is null)
+        {
+            issues.Add(new LevelPolicyIssue(
+                level,
+                "Shared-center lane-angle metadata",
+                "Endpoint-hinge Flipper pivot geometry requires RomFlipperLaneAngles."));
+        }
+
+        if (configuration.RomFlipperLaneAngles is not null &&
+            configuration.RomFlipperLaneAngles.Count != configuration.PlayableLaneCount)
+        {
+            issues.Add(new LevelPolicyIssue(
+                level,
+                "Shared-center lane-angle metadata",
+                $"RomFlipperLaneAngles count is {configuration.RomFlipperLaneAngles.Count}, but the playable lane count is {configuration.PlayableLaneCount}."));
+        }
+    }
+
+    private static LevelPolicyCapability CreateCapability(LevelConfiguration configuration)
+    {
+        string[] policies = GetPrimaryRomWavePolicies(configuration);
+        IReadOnlyList<byte>? laneAngles = configuration.RomFlipperLaneAngles;
+        LevelConfiguration? next = LevelProgression.GetNextProductionLevel(configuration);
+        int? effectiveWaveSelectionLevel = GetEffectiveWaveSelectionLevel(configuration, policies);
+        Type? waveSelectionType = effectiveWaveSelectionLevel is int waveLevel
+            ? Type.GetType($"{typeof(LevelPolicyValidator).Namespace}.Level{waveLevel}WaveSelection")
+            : null;
+        IReadOnlyList<byte> cargoTypes = GetTankerCargoTypes(waveSelectionType);
+
+        return new LevelPolicyCapability(
+            configuration.DisplayedLevel,
+            configuration.EffectiveGameplayParameterLevel,
+            policies.Length == 1 ? policies[0] : null,
+            Array.AsReadOnly(policies),
+            effectiveWaveSelectionLevel,
+            configuration.EnemySupply,
+            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumActiveEnemies"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumPhysicalEnemySlots"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MinimumFlippers"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumFlippers"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MinimumTankers"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumTankers"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MinimumSpikers"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumSpikers"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MinimumPulsars"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumPulsars"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MinimumFuseballs"),
+            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumFuseballs"),
+            cargoTypes,
+            configuration.FlipperPivotMode,
+            configuration.BelowRimFlipperProgram,
+            laneAngles is not null,
+            laneAngles?.Count,
+            configuration.UsesLevel11ParameterDevelopmentBaseline,
+            configuration.UsesLevel16FlipperCargoReuse,
+            configuration.UsesGenericRomDeathReconstruction,
+            RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(configuration.DisplayedLevel),
+            RomTubeMappingCatalog.ResolveShapeRow(configuration.DisplayedLevel),
+            RomPaletteCatalog.PaletteIndexForDisplayedLevel(configuration.DisplayedLevel),
+            configuration.FlipperShotHoldoffTicks,
+            configuration.MaximumActiveEnemyShots,
+            configuration.EnemyBulletMovementSpeed,
+            next is null);
+    }
+
+    private static int? GetEffectiveWaveSelectionLevel(
+        LevelConfiguration configuration,
+        IReadOnlyList<string> primaryPolicies)
+    {
+        if (primaryPolicies.Count == 0)
+            return null;
+
+        if (primaryPolicies.Any(policy => policy == "UsesLevel28RomWavePolicy"))
+            return 28;
+
+        string? policy = primaryPolicies[0];
+        const string prefix = "UsesLevel";
+        const string suffix = "RomWavePolicy";
+        if (!policy.StartsWith(prefix, StringComparison.Ordinal) ||
+            !policy.EndsWith(suffix, StringComparison.Ordinal))
+            return null;
+
+        ReadOnlySpan<char> digits =
+            policy.AsSpan(prefix.Length, policy.Length - prefix.Length - suffix.Length);
+        return int.TryParse(digits, out int level) ? level : null;
+    }
+
+    private static IReadOnlyList<byte> GetTankerCargoTypes(Type? waveSelectionType)
+    {
+        if (waveSelectionType is null)
+            return Array.Empty<byte>();
+
+        FieldInfo[] fields = waveSelectionType
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(field =>
+                field.Name.StartsWith("TankerCargoType", StringComparison.Ordinal) &&
+                field.FieldType == typeof(byte))
+            .ToArray();
+
+        return Array.AsReadOnly(fields
+            .Select(field => (byte)field.GetRawConstantValue()!)
+            .Distinct()
+            .ToArray());
+    }
+
+    private static int? GetNullableWaveSelectionConstant(Type? waveSelectionType, string name)
+    {
+        FieldInfo? field = waveSelectionType?.GetField(
+            name,
+            BindingFlags.Public | BindingFlags.Static);
+        if (field is null || !field.IsLiteral)
+            return null;
+
+        object? value = field.GetRawConstantValue();
+        return value is int intValue ? intValue : null;
+    }
+
+    private static string[] GetPrimaryRomWavePolicies(LevelConfiguration configuration)
+    {
+        return typeof(LevelConfiguration)
+            .GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Where(property =>
+                property.PropertyType == typeof(bool) &&
+                IsPrimaryRomWavePolicyName(property.Name) &&
+                property.GetValue(configuration) is true)
+            .Select(property => property.Name)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    private static bool HasRepeatedVertex(LevelDefinition definition)
+    {
+        IReadOnlyList<System.Numerics.Vector2> points = definition.Points;
+        for (int first = 0; first < points.Count; first++)
+        {
+            for (int second = first + 1; second < points.Count; second++)
+            {
+                if (points[first] == points[second])
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsPrimaryRomWavePolicyName(string name)
+    {
+        const string prefix = "UsesLevel";
+        const string suffix = "RomWavePolicy";
+        if (!name.StartsWith(prefix, StringComparison.Ordinal) ||
+            !name.EndsWith(suffix, StringComparison.Ordinal))
+            return false;
+
+        ReadOnlySpan<char> digits =
+            name.AsSpan(prefix.Length, name.Length - prefix.Length - suffix.Length);
+        if (digits.IsEmpty)
+            return false;
+
+        foreach (char character in digits)
+        {
+            if (character is < '0' or > '9')
+                return false;
+        }
+
+        return true;
+    }
+}

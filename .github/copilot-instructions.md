@@ -310,7 +310,7 @@ frozen level range and next unsupported boundary, manual-acceptance status,
 commit/push authorization, AI prompt/report names, fresh authority status,
 conflicting appended context, and the private-scratchpad exclusion. The
 required authority and freshness rules are in sections 9-14. Current
-checkpoint: Levels 1-23 are accepted, Level 23 is terminal, and Level 24+
+checkpoint: Levels 1-32 are accepted, Level 32 is terminal, and Level 33+
 is unsupported.
 
 Recurring classes are:
@@ -462,7 +462,7 @@ validation exception, or report addition.
   active.
 - Every future new production-level ROM/configuration investigation must
   independently establish enemy composition from active ROM evidence before
-  implementation. Future Level 24 and later prompts normally inherit
+  implementation. Future Level 33 and later prompts normally inherit
   this requirement automatically.
 - Do not derive a new level's composition by copying or extrapolating an
   accepted neighboring level. Neighboring levels may serve only as
