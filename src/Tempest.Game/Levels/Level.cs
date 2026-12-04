@@ -149,7 +149,8 @@ public sealed class Level
         if (UsesProductionLedger)
         {
             Level3Ledger!.RebuildAfterDeath(
-                clearUnresolvedSpeciesSelections,
+                clearUnresolvedSpeciesSelections &&
+                    !Configuration.PreservesCargoIdentityOnDeath,
                 clearUnresolvedFlipperSelections: !Configuration.AllowsOrdinaryFlipperSelection);
             ReturnSurvivorsToReserve();
 

@@ -700,9 +700,7 @@ public sealed class VectorRenderer
 			DrawPlayerShots(game.CurrentLevel.Definition.Points);
 			DrawFlippers(game.CurrentLevel.Definition.Points);
 			DrawSpikers((start, end) => Raylib.DrawLineV(start, end, SpikerColor));
-			DrawTankers((start, end) => Raylib.DrawLineV(start, end,
-				CyclePaletteResolver.ResolveTankerColor(
-					game.CurrentLevel.Configuration.DisplayedLevel)));
+			DrawTankers((start, end, color) => Raylib.DrawLineV(start, end, color));
 			DrawFuseballs((start, end, color) => Raylib.DrawLineV(start, end, color));
 			DrawPulsars((start, end, color) => Raylib.DrawLineV(start, end, color));
 			DrawEnemyBullets(
@@ -1206,6 +1204,36 @@ public sealed class VectorRenderer
 		}
 	}
 
+	public void DrawTankers(Action<Vector2, Vector2, Color> drawLine)
+	{
+		ArgumentNullException.ThrowIfNull(drawLine);
+		Color tankerColor = CyclePaletteResolver.ResolveTankerColor(
+			game.CurrentLevel.Configuration.DisplayedLevel);
+		DrawTankers((start, end) => drawLine(start, end, tankerColor));
+
+		foreach (Tanker tanker in game.Tankers)
+		{
+			if (tanker.CargoSpecies != TankerCargoSpecies.Fuseball)
+				continue;
+
+			Vector2 center = ProjectTankerCenter(tanker);
+			float depth = ProjectEnemyDepth(tanker.Height);
+			Vector2 scale = UsesAtariPresentationForCurrentLevel
+				? 26 * GetAtariLocalScaleAxes(
+					depth, ApproachDepthOffset, ApproachVerticalOffset) +
+					Vector2.One * TubeLocalPresentationScale
+				: new Vector2(26 / ((depth + Projection.ZOffset) / Projection.K) + 1);
+			Vector2 markerExtent = new(
+				MathF.Max(1, scale.X / 6),
+				MathF.Max(1, scale.Y / 6));
+
+			drawLine(center - new Vector2(markerExtent.X, 0), center, Color.Red);
+			drawLine(center, center + new Vector2(markerExtent.X, 0), Color.Green);
+			drawLine(center - new Vector2(0, markerExtent.Y), center, Color.Blue);
+			drawLine(center, center + new Vector2(0, markerExtent.Y), Color.Yellow);
+		}
+	}
+
 	public Vector2 ProjectEnemyBullet(EnemyBullet bullet)
 	{
 		LevelConfiguration configuration = game.CurrentLevel.Configuration;
@@ -1367,6 +1395,8 @@ public sealed class VectorRenderer
 			0 => PaletteZeroBlasterLaneColor,
 			1 => CyclePaletteResolver.ResolveBlasterLaneColor(
 				game.CurrentLevel.Configuration.DisplayedLevel),
+			2 => CyclePaletteResolver.ResolveBlasterLaneColor(
+				game.CurrentLevel.Configuration.DisplayedLevel),
 			_ => throw new InvalidOperationException(
 				$"No Blaster-lane color is configured for palette {game.CurrentLevel.Configuration.PaletteIndex}.")
 		};
@@ -1443,6 +1473,8 @@ public sealed class VectorRenderer
 		IReadOnlyList<Vector2> points,
 		Action<Vector2, Color> drawPoint)
 	{
+		PlayerShotPalette palette = CyclePaletteResolver.ResolvePlayerShotPalette(
+			game.CurrentLevel.Configuration.DisplayedLevel);
 		foreach (Shot shot in game.Shots)
 		{
 			Vector2 center = ProjectShot(shot, points);
@@ -1461,7 +1493,7 @@ public sealed class VectorRenderer
 					// ROM vector Y is up; screen-space Y is down. Keep the point picture screen-oriented.
 					Vector2 screenOffset = new Vector2(point.X, -point.Y) * coordinateScale;
 					Vector2 submittedPoint = center + screenOffset;
-					drawPoint(submittedPoint, group.ProjectColor);
+					drawPoint(submittedPoint, palette.ResolveColor(group.RomColorIndex));
 				}
 			}
 		}

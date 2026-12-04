@@ -11,7 +11,7 @@ public sealed class LevelPolicyValidatorTests
         IReadOnlyList<LevelPolicyIssue> issues = LevelPolicyValidator.ValidateProduction();
 
         Assert.Empty(issues);
-        Assert.Equal(32, LevelPolicyValidator.InventoryProductionCapabilities().Count);
+        Assert.Equal(33, LevelPolicyValidator.InventoryProductionCapabilities().Count);
     }
 
     [Fact]
@@ -52,9 +52,11 @@ public sealed class LevelPolicyValidatorTests
     {
         LevelConfiguration level31 = LevelConfiguration.Level31Production;
         LevelConfiguration level32 = LevelConfiguration.Level32Production;
+        LevelConfiguration level33 = LevelConfiguration.Level33Production;
 
         Assert.Empty(LevelPolicyValidator.ValidateLevel(level31));
         Assert.Empty(LevelPolicyValidator.ValidateLevel(level32));
+        Assert.Empty(LevelPolicyValidator.ValidateLevel(level33));
 
         LevelConfiguration level31WithoutSelector = level31 with
         {
@@ -71,6 +73,14 @@ public sealed class LevelPolicyValidatorTests
         Assert.Contains(
             LevelPolicyValidator.ValidateLevel(level32WithoutAngles),
             issue => issue.Invariant == "Shared-center lane-angle metadata");
+
+        LevelConfiguration level33WithoutSelector = level33 with
+        {
+            UsesLevel33RomWavePolicy = false
+        };
+        Assert.Contains(
+            LevelPolicyValidator.ValidateLevel(level33WithoutSelector),
+            issue => issue.Invariant == "Primary ROM wave policy");
     }
 
     [Fact]
@@ -83,15 +93,19 @@ public sealed class LevelPolicyValidatorTests
             inventory, capability => capability.DisplayedLevel == 31);
         LevelPolicyCapability level32 = Assert.Single(
             inventory, capability => capability.DisplayedLevel == 32);
+        LevelPolicyCapability level33 = Assert.Single(
+            inventory, capability => capability.DisplayedLevel == 33);
 
         Assert.Equal("UsesLevel31RomWavePolicy", level31.PrimaryRomWavePolicy);
         Assert.True(level31.UsesLevel11ParameterBaseline);
         Assert.Equal("UsesLevel32RomWavePolicy", level32.PrimaryRomWavePolicy);
         Assert.True(level32.UsesLevel11ParameterBaseline);
         Assert.True(level32.HasRomFlipperLaneAngles);
-        Assert.True(level32.IsTerminal);
+        Assert.False(level32.IsTerminal);
+        Assert.Equal("UsesLevel33RomWavePolicy", level33.PrimaryRomWavePolicy);
+        Assert.True(level33.IsTerminal);
         Assert.DoesNotContain(inventory,
-            capability => capability.DisplayedLevel >= 33);
+            capability => capability.DisplayedLevel >= 34);
     }
 
     [Fact]
@@ -136,16 +150,16 @@ public sealed class LevelPolicyValidatorTests
         IReadOnlyList<LevelPolicyCapability> inventory =
             LevelPolicyValidator.InventoryProductionCapabilities();
 
-        Assert.Equal(32, inventory.Count);
+        Assert.Equal(33, inventory.Count);
         Assert.All(inventory, capability =>
         {
-            Assert.InRange(capability.DisplayedLevel, 1, 32);
+            Assert.InRange(capability.DisplayedLevel, 1, 33);
             Assert.InRange(capability.OrdinaryEnemySupply, 1, int.MaxValue);
             Assert.True(capability.FlipperShotHoldoffTicks > 0);
             Assert.True(capability.MaximumActiveEnemyShots > 0);
             Assert.True(capability.EnemyBulletMovementSpeed > 0);
             Assert.InRange(capability.CanonicalPresentationOwner, 1, 16);
-            Assert.InRange(capability.PaletteCycleIndex, 0, 1);
+            Assert.InRange(capability.PaletteCycleIndex, 0, 2);
         });
     }
 }

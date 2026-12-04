@@ -1,18 +1,13 @@
 using System.Numerics;
-using Raylib_cs;
 
 namespace Tempest.Game.Rendering;
 
 public readonly record struct PlayerShotVectorPointGroup(
-	int RomColorIndex, Color ProjectColor, IReadOnlyList<Vector2> Points);
+	int RomColorIndex, IReadOnlyList<Vector2> Points);
 
 public static class PlayerShotVectorProgram
 {
 	public static readonly float MaximumPointRadius = MathF.Sqrt(242);
-
-	// PROJECT TRANSLATION / MANUALLY ACCEPTED PRESENTATION: the ROM specifies indices, not these RGB values.
-	public static Color RomColor8ProjectTranslation { get; } = new(255, 176, 0, 255);
-	public static Color RomColor1ProjectTranslation { get; } = new(255, 64, 0, 255);
 
 	private static readonly Vector2[] RomColor8RelativeMoves =
 	[
@@ -35,15 +30,14 @@ public static class PlayerShotVectorProgram
 		Vector2 beamPosition = Vector2.Zero;
 		PlayerShotVectorPointGroup[] groups =
 		[
-			CreateGroup(8, RomColor8ProjectTranslation, RomColor8RelativeMoves, ref beamPosition),
-			CreateGroup(1, RomColor1ProjectTranslation, RomColor1RelativeMoves, ref beamPosition)
+			CreateGroup(8, RomColor8RelativeMoves, ref beamPosition),
+			CreateGroup(1, RomColor1RelativeMoves, ref beamPosition)
 		];
 		return Array.AsReadOnly(groups);
 	}
 
 	private static PlayerShotVectorPointGroup CreateGroup(
 		int romColorIndex,
-		Color projectColor,
 		IReadOnlyList<Vector2> relativeMoves,
 		ref Vector2 beamPosition)
 	{
@@ -54,7 +48,6 @@ public static class PlayerShotVectorProgram
 			points[index] = beamPosition;
 		}
 
-		return new PlayerShotVectorPointGroup(
-			romColorIndex, projectColor, Array.AsReadOnly(points));
+		return new PlayerShotVectorPointGroup(romColorIndex, Array.AsReadOnly(points));
 	}
 }

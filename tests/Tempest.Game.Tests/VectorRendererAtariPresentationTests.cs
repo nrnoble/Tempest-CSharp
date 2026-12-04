@@ -1083,6 +1083,8 @@ public sealed class VectorRendererAtariPresentationTests
 				depth).LocalScale;
 			float coordinateScale = VectorRenderer.PlayerShotBaseSize * localScale /
 				PlayerShotVectorProgram.MaximumPointRadius;
+			PlayerShotPalette shotPalette =
+				CyclePaletteResolver.ResolvePlayerShotPalette(configuration.DisplayedLevel);
 			int pointIndex = 0;
 			foreach (PlayerShotVectorPointGroup group in PlayerShotVectorProgram.Groups)
 			{
@@ -1091,7 +1093,9 @@ public sealed class VectorRendererAtariPresentationTests
 					Vector2 expected = center +
 						new Vector2(point.X, -point.Y) * coordinateScale;
 					AssertCandidatePosition(expected, renderedPoints[pointIndex].Position);
-					Assert.Equal(group.ProjectColor, renderedPoints[pointIndex].Color);
+					Assert.Equal(
+						shotPalette.ResolveColor(group.RomColorIndex),
+						renderedPoints[pointIndex].Color);
 					pointIndex++;
 				}
 			}

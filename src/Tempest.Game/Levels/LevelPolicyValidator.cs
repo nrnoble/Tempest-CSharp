@@ -1,4 +1,5 @@
 using System.Reflection;
+using Tempest.Game.Gameplay;
 
 namespace Tempest.Game.Levels;
 
@@ -22,6 +23,7 @@ public readonly record struct LevelPolicyCapability(
     int? MinimumFuseballs,
     int? MaximumFuseballs,
     IReadOnlyList<byte> TankerCargoTypes,
+    IReadOnlyList<TankerCargoSpecies> TankerCargoSpecies,
     FlipperPivotGeometry FlipperPivotMode,
     BelowRimFlipperProgram BelowRimFlipperProgram,
     bool HasRomFlipperLaneAngles,
@@ -29,6 +31,7 @@ public readonly record struct LevelPolicyCapability(
     bool UsesLevel11ParameterBaseline,
     bool UsesLevel16FlipperCargoReuse,
     bool UsesGenericRomDeathReconstruction,
+    bool PreservesCargoIdentityOnDeath,
     int CanonicalPresentationOwner,
     int ShapeRow,
     int PaletteCycleIndex,
@@ -46,7 +49,7 @@ public static class LevelPolicyValidator
 {
     public static IReadOnlyList<LevelPolicyCapability> InventoryProductionCapabilities()
     {
-        List<LevelPolicyCapability> capabilities = new(32);
+        List<LevelPolicyCapability> capabilities = new(33);
         LevelConfiguration? current = LevelConfiguration.Level1;
 
         while (current is not null)
@@ -61,7 +64,7 @@ public static class LevelPolicyValidator
     public static IReadOnlyList<LevelPolicyIssue> ValidateProduction()
     {
         List<LevelPolicyIssue> issues = new();
-        List<LevelConfiguration> configurations = new(32);
+        List<LevelConfiguration> configurations = new(33);
         LevelConfiguration? current = LevelConfiguration.Level1;
 
         while (current is not null)
@@ -73,20 +76,20 @@ public static class LevelPolicyValidator
         ValidateConfigurations(configurations, issues);
 
         LevelConfiguration last = configurations[^1];
-        if (last.DisplayedLevel != 32)
+        if (last.DisplayedLevel != 33)
         {
             issues.Add(new LevelPolicyIssue(
                 last.DisplayedLevel,
                 "Production terminal boundary",
-                $"Expected the accepted terminal displayed level 32, but found {last.DisplayedLevel}."));
+                $"Expected the candidate terminal displayed level 33, but found {last.DisplayedLevel}."));
         }
 
-        if (LevelProgression.GetProductionLevel(33) is not null)
+        if (LevelProgression.GetProductionLevel(34) is not null)
         {
             issues.Add(new LevelPolicyIssue(
-                33,
+                34,
                 "Unsupported next level",
-                "Level 33 is resolved as a production level; the experiment must retain the Level 32 boundary."));
+                "Level 34 is resolved as a production level; the Level 33 boundary must remain terminal."));
         }
 
         return issues;
@@ -162,7 +165,7 @@ public static class LevelPolicyValidator
         }
 
         string[] primaryPolicies = GetPrimaryRomWavePolicies(configuration);
-        if (level is >= 7 and <= 32 && level != 15)
+        if (level is >= 7 and <= 33 && level != 15)
         {
             if (level == 28)
             {
@@ -226,6 +229,8 @@ public static class LevelPolicyValidator
             ? Type.GetType($"{typeof(LevelPolicyValidator).Namespace}.Level{waveLevel}WaveSelection")
             : null;
         IReadOnlyList<byte> cargoTypes = GetTankerCargoTypes(waveSelectionType);
+        IReadOnlyList<TankerCargoSpecies> cargoSpecies =
+            GetTankerCargoSpecies(waveSelectionType);
 
         return new LevelPolicyCapability(
             configuration.DisplayedLevel,
@@ -247,6 +252,7 @@ public static class LevelPolicyValidator
             GetNullableWaveSelectionConstant(waveSelectionType, "MinimumFuseballs"),
             GetNullableWaveSelectionConstant(waveSelectionType, "MaximumFuseballs"),
             cargoTypes,
+            cargoSpecies,
             configuration.FlipperPivotMode,
             configuration.BelowRimFlipperProgram,
             laneAngles is not null,
@@ -254,6 +260,7 @@ public static class LevelPolicyValidator
             configuration.UsesLevel11ParameterDevelopmentBaseline,
             configuration.UsesLevel16FlipperCargoReuse,
             configuration.UsesGenericRomDeathReconstruction,
+            configuration.PreservesCargoIdentityOnDeath,
             RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(configuration.DisplayedLevel),
             RomTubeMappingCatalog.ResolveShapeRow(configuration.DisplayedLevel),
             RomPaletteCatalog.PaletteIndexForDisplayedLevel(configuration.DisplayedLevel),
@@ -301,6 +308,17 @@ public static class LevelPolicyValidator
             .Select(field => (byte)field.GetRawConstantValue()!)
             .Distinct()
             .ToArray());
+    }
+
+    private static IReadOnlyList<TankerCargoSpecies> GetTankerCargoSpecies(
+        Type? waveSelectionType)
+    {
+        PropertyInfo? property = waveSelectionType?.GetProperty(
+            "SupportedTankerCargoSpecies",
+            BindingFlags.Public | BindingFlags.Static);
+        return property?.GetValue(null) is IReadOnlyList<TankerCargoSpecies> species
+            ? species
+            : Array.Empty<TankerCargoSpecies>();
     }
 
     private static int? GetNullableWaveSelectionConstant(Type? waveSelectionType, string name)

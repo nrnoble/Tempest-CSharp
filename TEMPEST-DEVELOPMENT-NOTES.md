@@ -8,14 +8,15 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-32.
+- Accepted production: Levels 1-33.
 - Current candidate: none.
-- Terminal supported level: Level 32.
+- Terminal supported level: Level 33.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
 - Level 31: manually accepted for production.
 - Level 32: manually accepted for production.
-- Level 33+: unsupported.
+- Level 33: manually accepted for production.
+- Level 34+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -316,6 +317,12 @@ Firing currently accepts keyboard Ctrl and left mouse/arcade-button input. The e
   then reduced by the existing reciprocal depth projection. Project RGB
   translations are index 8 `#FFB000` and index 1 `#FF4000`; the ROM listing
   establishes the indices, not these RGB values.
+- **PROJECT DECISION (2026-12-04)** — Player-shot geometry remains shared and
+  the two colors resolve through 16-level presentation-cycle ownership.
+  Cycles 0 (Levels 1-16), 1 (17-32), and 2 (33-48) initially use the same
+  existing project-translated colors. Their equality is temporary, not
+  arcade-verified; per-cycle arcade color research is deferred. Future
+  corrections belong in the shared cycle seam, not displayed-level overrides.
 - **UNKNOWN / UNRESOLVED** — The listing does not specify literal RGB values,
   C# pixel size, or exact hardware sparkle/flicker appearance.
 - **PREVIOUSLY ACCEPTED PROJECT BEHAVIOR PRESERVED** — Firing input/cadence,
@@ -5639,3 +5646,52 @@ architecture concern: separately assignable geometry, lane-angle metadata,
 movement, and policy fields can form incomplete configuration reuse. This
 task does not refactor it. Broader Pulsar gameplay and the shared Level 11/27
 rim-entity rendering discrepancy remain deferred.
+
+## Accepted production Level 33 (2026-12-04)
+
+**LEVEL 33 MANUAL GAMEPLAY ACCEPTANCE — PASS:** Neal accepted normal Level 33 play,
+composition and caps, homogeneous Flipper/Fuseball Tanker cargo, the Fuseball
+Tanker marker, both cargo release paths and placement, Straight07 death/re-entry,
+practical enemy speed, positive Tanker projectile lead, presentation, wave
+completion, and terminal behavior. This acceptance follows the reported
+Straight07 re-entry, Fuseball release, release-placement, and Fuseball-cap
+corrections. No further manual run is required solely for closeout.
+
+**PRODUCTION IDENTITY AND BOUNDARY:** Level 33 uses progression index 32,
+effective gameplay parameter 33 (`$21`), ordinary supply 33, canonical Level 1
+tube/presentation, and palette cycle 2. Level 32 progresses through ExitZoom
+to Level 33 Approach and Playing. Level 33 is terminal; Level 34+ remains
+unsupported.
+
+**COMPOSITION AND CARGO:** Level 33 has no Spikers or starting Spikes. Ordinary
+Flipper bounds are 0-5 with direct admission disabled; Tankers are 1-2,
+Pulsars 1-3, and Fuseballs 1-5. Tankers own two typed cargo identities, each
+retaining its owner, child ordinal, species, and lifecycle. The only cargo
+pairs are Flipper+Flipper or Fuseball+Fuseball; Pulsar and mixed cargo are
+excluded. Latent Fuseball cargo counts toward `MaximumFuseballs = 5`; release
+changes representation of existing identities.
+
+**CARGO RELEASE AND RE-ENTRY:** `Tanker.ReleaseCargo` supplies adjacent
+`SourceLane` values and the Tanker's current release `Height` to either cargo
+factory. Fuseball cargo therefore uses the same accepted release placement as
+Flipper cargo for Blaster destruction and natural rim/top release. Fresh
+Straight07 and Level17Straight07 Flipper cargo re-entry begins on the straight
+climb leg without requiring a Tanker-release transition; newly released
+children retain their real release transition.
+
+**TUNING AND PRESENTATION:** Flipper/Tanker practical host speed is 3.09375
+and enemy projectile speed is 5, both accepted project translations; positive
+Tanker projectile lead is preserved. The cycle-2 host palette and its
+Fuseball-carrying Tanker center marker are project translations based on
+Neal's MAME visual evidence, not recovered palette bytes. The shared player
+shot geometry resolves colors through the 16-level cycle owner. Cycles 0, 1,
+and 2 intentionally retain equal existing shot colors for now; per-cycle
+arcade Blaster-shot color fidelity remains deferred.
+
+**ARCHITECTURE EFFECTIVENESS:** Extension-safety guidance helped separate
+presentation, gameplay, cargo, and tuning responsibilities; capability
+inventory reduced some rediscovery. Typed cargo required coordinated shared
+lifecycle changes. Automated validation did not prevent every manual defect:
+gameplay testing exposed Straight07 re-entry and Fuseball release-placement
+defects, after which capability-oriented regressions were added. This
+milestone does not establish that the architecture eliminated regressions.

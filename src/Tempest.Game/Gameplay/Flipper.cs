@@ -355,16 +355,14 @@ public sealed class Flipper : Enemy
         }
         else if (tankerCargoMovementProgram == TankerCargoMovementProgram.EightAdvanceTurn)
             flipper.InitializeEightAdvanceTurnRoute(initialDirection ?? 1);
-        else if (tankerCargoMovementProgram == TankerCargoMovementProgram.Straight07)
-        {
-            flipper.useLevel8StraightCargoProgram = true;
-            flipper.InitializeLevel8CargoRoute(initialDirection ?? 1, constantFlipProgram: false);
-        }
         else if (tankerCargoMovementProgram ==
             TankerCargoMovementProgram.PlayerRelativeFlipAwayFourAdvance)
             flipper.InitializePlayerRelative87CargoRoute();
-        else if (tankerCargoMovementProgram == TankerCargoMovementProgram.Level17Straight07)
+        else if (tankerCargoMovementProgram is
+            TankerCargoMovementProgram.Straight07 or
+            TankerCargoMovementProgram.Level17Straight07)
         {
+            // Fresh re-entry has no carrier-release transition for a Level 8 pivot to consume.
             flipper.useStraight07Program = true;
             flipper.State = FlipperState.Climbing;
             flipper.Direction = initialDirection ?? 1;

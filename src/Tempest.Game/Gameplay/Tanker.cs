@@ -15,6 +15,12 @@ public enum TankerReleaseKind
     SuperZapperDestruction
 }
 
+public enum TankerCargoSpecies
+{
+    Flipper,
+    Fuseball
+}
+
 public enum TankerCargoMovementProgram
 {
     Existing,
@@ -44,8 +50,8 @@ public readonly record struct TankerCargoSpawn(
 
 /// <summary>
 /// A Tanker used by the isolated <c>--tanker-test</c> scenario and the headless Level 3 mixed
-/// model. Climbs at 1.75 (reference-derived, not arcade-measured) and carries two latent Flipper
-/// cargo units. Release happens once: naturally when height passes
+/// model. Climbs at 1.75 (reference-derived, not arcade-measured) and carries two latent cargo
+/// units of the level-selected species. Release happens once: naturally when height passes
 /// <see cref="CargoReleaseThreshold"/> (no score), when shot (200 points), or when a zap expires
 /// (200 points plus stillborn cargo), with scoring and accounting owned by TempestGame.
 /// The Tanker never collides with the player directly, but when armed by production composition
@@ -59,7 +65,8 @@ public sealed class Tanker : Enemy
 
     // Incitti's 1.75 + lv/20 uses integer division: displayed Level 3 (lv=2) climbs at 1.75.
     public const float DevelopmentClimbSpeed = 1.75f;
-    public const int CarriedFlipperCount = 2;
+    public const int CarriedCargoUnitCount = 2;
+    public const int CarriedFlipperCount = CarriedCargoUnitCount;
     public const float CargoReleaseThreshold = Level.Depth - 15;
     public const int BulletTimerResetTicks = 16;
     // Incitti stops Tanker fire at height 380, safely below the 385 release threshold, so a
@@ -68,12 +75,16 @@ public sealed class Tanker : Enemy
 
     public Tanker(int edgeIndex, int originalSlotId, float climbSpeed = DevelopmentClimbSpeed,
         int bulletAmmunition = 0, int bulletTimer = BulletTimerResetTicks,
-        bool unlimitedBulletAmmunition = false)
+        bool unlimitedBulletAmmunition = false,
+        TankerCargoSpecies cargoSpecies = TankerCargoSpecies.Flipper)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(climbSpeed);
+        if (cargoSpecies is not (TankerCargoSpecies.Flipper or TankerCargoSpecies.Fuseball))
+            throw new ArgumentOutOfRangeException(nameof(cargoSpecies));
         EdgeIndex = edgeIndex;
         OriginalSlotId = originalSlotId;
         ClimbSpeed = climbSpeed;
+        CargoSpecies = cargoSpecies;
         Height = 10;
         State = TankerState.Climbing;
         BulletAmmunition = Math.Max(0, bulletAmmunition);
@@ -83,7 +94,8 @@ public sealed class Tanker : Enemy
 
     public int OriginalSlotId { get; }
     public float ClimbSpeed { get; }
-    public int LatentCargoCount { get; private set; } = CarriedFlipperCount;
+    public TankerCargoSpecies CargoSpecies { get; }
+    public int LatentCargoCount { get; private set; } = CarriedCargoUnitCount;
     public bool CargoReleased { get; private set; }
     public TankerState State { get; private set; }
     public int BulletAmmunition { get; private set; }
@@ -201,6 +213,8 @@ public sealed class Tanker : Enemy
 
         if (configuration.UsesLevel25RomWavePolicy)
             return TankerCargoMovementProgram.Straight07;
+        if (configuration.UsesLevel33RomWavePolicy)
+            return TankerCargoMovementProgram.Straight07;
         if (configuration.UsesLevel30RomWavePolicy)
             return TankerCargoMovementProgram.Straight07;
         if (configuration.UsesLevel26RomWavePolicy)
@@ -289,11 +303,11 @@ public sealed class Tanker : Enemy
     // Cargo follows the project-selected outward lane route; its shared Flipper geometry still
     // pivots inward into the web. Same-tick policy: children first move on the next tick.
     // Fails closed if already released.
-    public TankerReleaseResult ReleaseFlipperCargo(
+    public TankerReleaseResult ReleaseCargo(
         Level level, int firstSideDirection, TankerReleaseKind kind)
     {
         ArgumentNullException.ThrowIfNull(level);
-        if (LatentCargoCount != CarriedFlipperCount || CargoReleased)
+        if (LatentCargoCount != CarriedCargoUnitCount || CargoReleased)
             return new TankerReleaseResult(kind, []);
 
         int side = firstSideDirection < 0 ? -1 : 1;
@@ -324,6 +338,10 @@ public sealed class Tanker : Enemy
         State = TankerState.CargoReleased;
         return new TankerReleaseResult(kind, cargo);
     }
+
+    public TankerReleaseResult ReleaseFlipperCargo(
+        Level level, int firstSideDirection, TankerReleaseKind kind) =>
+        ReleaseCargo(level, firstSideDirection, kind);
 
     private TankerCargoSpawn[] CreateOpenTubeCargoPair(Level level, int side)
     {

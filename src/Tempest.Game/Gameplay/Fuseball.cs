@@ -12,8 +12,8 @@ public enum FuseballState
 }
 
 /// <summary>
-/// Direct-hatched Incitti Fuseball. Moves across lane boundaries, alternating lateral travel
-/// with vertical excursions. No Tanker cargo or Zapper behavior is implemented.
+/// Fuseball actor with either an original wave identity or typed Tanker cargo identity.
+/// Moves across lane boundaries, alternating lateral travel with vertical excursions.
 /// </summary>
 public sealed class Fuseball : Enemy
 {
@@ -21,15 +21,29 @@ public sealed class Fuseball : Enemy
     public const float DevelopmentClimbSpeed = 3.3f;
 
     public Fuseball(int edgeIndex = 0, float climbSpeed = DevelopmentClimbSpeed,
-        int originalSlotId = -1)
+        int originalSlotId = -1, int cargoUnitId = -1)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(climbSpeed);
+        if (cargoUnitId < -1)
+            throw new ArgumentOutOfRangeException(nameof(cargoUnitId));
         EdgeIndex = edgeIndex;
         ClimbSpeed = climbSpeed;
         OriginalSlotId = originalSlotId;
+        CargoUnitId = cargoUnitId;
+    }
+
+    public static Fuseball CreateTankerCargo(TankerCargoSpawn cargo, int cargoUnitId)
+    {
+        Fuseball fuseball = new(cargo.SourceLane, cargoUnitId: cargoUnitId)
+        {
+            Height = cargo.Height
+        };
+        return fuseball;
     }
 
     public int OriginalSlotId { get; }
+    public int CargoUnitId { get; }
+    public bool IsTankerCargo => CargoUnitId >= 0;
     public FuseballState State { get; private set; }
     // w/8 interpolates from the lane's first tube point to its next point, not its midpoint.
     // At 0/8 the cycling Fuseball hugs a radial boundary and cannot be shot or kill the player.

@@ -17,6 +17,7 @@ public sealed class TankerProjectileLeadTests
     [InlineData(26)]
     [InlineData(31)]
     [InlineData(32)]
+    [InlineData(33)]
     public void ProductionTankerShotKeepsLeadAcrossSupportedLevels(int displayedLevel)
     {
         (TempestGame game, Tanker tanker, EnemyBullet bullet,
@@ -113,7 +114,14 @@ public sealed class TankerProjectileLeadTests
 
         for (int tick = 0; tick < 500 && game.Tankers.Count == 0; tick++)
             game.RunOneStep();
-        Tanker tanker = Assert.Single(game.Tankers);
+        Tanker tanker;
+        if (displayedLevel == 33)
+        {
+            Assert.NotEmpty(game.Tankers);
+            tanker = game.Tankers[0];
+        }
+        else
+            tanker = Assert.Single(game.Tankers);
 
         EnemyBullet? bullet = null;
         for (int tick = 0; tick < 100 && bullet is null; tick++)

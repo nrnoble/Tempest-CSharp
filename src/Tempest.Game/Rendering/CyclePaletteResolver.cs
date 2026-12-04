@@ -2,48 +2,88 @@ using Raylib_cs;
 
 namespace Tempest.Game.Rendering;
 
+public readonly record struct PlayerShotPalette(Color RomColor8, Color RomColor1)
+{
+	public Color ResolveColor(int romColorIndex) => romColorIndex switch
+	{
+		8 => RomColor8,
+		1 => RomColor1,
+		_ => throw new ArgumentOutOfRangeException(nameof(romColorIndex))
+	};
+}
+
 public static class CyclePaletteResolver
 {
 	public static readonly Color Cyan = new(0, 255, 255, 255);
+	// PROJECT DECISION: retain the existing translations in each cycle pending per-cycle arcade research.
+	private static readonly PlayerShotPalette Cycle0PlayerShotPalette = new(
+		new(255, 176, 0, 255), new(255, 64, 0, 255));
+	private static readonly PlayerShotPalette Cycle1PlayerShotPalette = new(
+		new(255, 176, 0, 255), new(255, 64, 0, 255));
+	private static readonly PlayerShotPalette Cycle2PlayerShotPalette = new(
+		new(255, 176, 0, 255), new(255, 64, 0, 255));
 
+	// PROJECT TRANSLATION from ARCADE-OBSERVED Level 33 MAME presentation; earlier cycles remain unchanged.
 	public static int ResolvePaletteIndex(int displayedLevel)
 	{
 		if (displayedLevel < 1)
 			throw new ArgumentOutOfRangeException(nameof(displayedLevel),
 				"Tempest displayed levels start at 1.");
-		if (displayedLevel > 32)
+		if (displayedLevel > 33)
 			throw new ArgumentOutOfRangeException(nameof(displayedLevel),
-				"Only bounded Levels 1-32 cycle palettes are supported.");
+				"Only bounded Levels 1-33 cycle palettes are supported.");
 		return (displayedLevel - 1) / 16;
 	}
+
+	public static PlayerShotPalette ResolvePlayerShotPalette(int displayedLevel) =>
+		ResolvePaletteIndex(displayedLevel) switch
+		{
+			0 => Cycle0PlayerShotPalette,
+			1 => Cycle1PlayerShotPalette,
+			2 => Cycle2PlayerShotPalette,
+			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
+		};
 
 	public static Color ResolveTubeColor(int displayedLevel) =>
 		ResolvePaletteIndex(displayedLevel) switch
 		{
 			0 => Color.Blue,
 			1 => Color.Red,
+			2 => Color.Yellow,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
 	public static Color ResolveBlasterLaneColor(int displayedLevel) =>
-		new(255, 255, 0, 255);
+		ResolvePaletteIndex(displayedLevel) switch
+		{
+			0 or 1 => new Color(255, 255, 0, 255),
+			2 => Color.Blue,
+			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
+		};
 
 	public static Color ResolveFlipperColor(int displayedLevel) =>
 		ResolvePaletteIndex(displayedLevel) switch
 		{
 			0 => Color.Red,
 			1 => Color.Magenta,
+			2 => Color.Green,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
 	public static Color ResolvePulsarColor(int displayedLevel) =>
-		new(0, 255, 255, 255);
+		ResolvePaletteIndex(displayedLevel) switch
+		{
+			0 or 1 => Cyan,
+			2 => Color.Magenta,
+			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
+		};
 
 	public static Color ResolveTankerColor(int displayedLevel) =>
 		ResolvePaletteIndex(displayedLevel) switch
 		{
 			0 => Color.Magenta,
 			1 => Color.Blue,
+			2 => Cyan,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
@@ -52,6 +92,7 @@ public static class CyclePaletteResolver
 		{
 			0 => Color.Red,
 			1 => Color.Yellow,
+			2 => Color.Yellow,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 }

@@ -76,10 +76,12 @@ public sealed class Level3WaveLedger
         }
     }
 
-    private sealed class CargoEntry(int ownerOriginalId, int ordinal)
+    private sealed class CargoEntry(
+        int ownerOriginalId, int ordinal, TankerCargoSpecies species)
     {
         public int OwnerOriginalId { get; } = ownerOriginalId;
         public int Ordinal { get; } = ordinal;
+        public TankerCargoSpecies Species { get; } = species;
         public Level3CargoState State { get; set; } = Level3CargoState.Latent;
     }
 
@@ -126,9 +128,36 @@ public sealed class Level3WaveLedger
     public Level3CargoState GetCargoState(int id) =>
         GetCargo(id).State;
 
+    public TankerCargoSpecies GetCargoSpecies(int id) =>
+        GetCargo(id).Species;
+
     public int GetCargoOwner(int id) => GetCargo(id).OwnerOriginalId;
 
     public int GetCargoOrdinal(int id) => GetCargo(id).Ordinal;
+
+    public TankerCargoSpecies GetTankerCargoSpecies(int ownerOriginalId)
+    {
+        int[] cargoIds = GetCargoIdsForOriginal(ownerOriginalId).ToArray();
+        if (cargoIds.Length != Tanker.CarriedCargoUnitCount)
+            throw new InvalidOperationException(
+                $"Tanker original {ownerOriginalId} must own two homogeneous cargo identities.");
+        TankerCargoSpecies[] species = cargoIds
+            .Select(GetCargoSpecies)
+            .Distinct()
+            .ToArray();
+        if (species.Length != 1)
+            throw new InvalidOperationException(
+                $"Tanker original {ownerOriginalId} must own two homogeneous cargo identities.");
+        return species[0];
+    }
+
+    public int CountUnresolvedOriginalsOfType(Level3OriginalType type) =>
+        originals.Values.Count(entry =>
+            entry.Type == type && !IsTerminal(entry.State));
+
+    public int CountUnresolvedCargoSpecies(TankerCargoSpecies species) =>
+        cargo.Values.Count(entry =>
+            entry.Species == species && !IsTerminal(entry.State));
 
     public void ValidateCargoOwner(int cargoId, int ownerOriginalId)
     {
@@ -185,8 +214,11 @@ public sealed class Level3WaveLedger
         entry.State = Level3OriginalState.ActiveFlipper;
     }
 
-    public void CommitOriginalAsTanker(int id)
+    public void CommitOriginalAsTanker(
+        int id, TankerCargoSpecies cargoSpecies = TankerCargoSpecies.Flipper)
     {
+        if (cargoSpecies is not (TankerCargoSpecies.Flipper or TankerCargoSpecies.Fuseball))
+            throw new ArgumentOutOfRangeException(nameof(cargoSpecies));
         OriginalEntry entry = GetOriginal(id);
         if (entry.State != Level3OriginalState.Egg)
             throw InvalidTransition("original", id, entry.State, Level3OriginalState.ActiveTanker);
@@ -199,12 +231,17 @@ public sealed class Level3WaveLedger
                 throw new InvalidOperationException($"Unselected original {id} already owns cargo.");
 
             entry.Type = Level3OriginalType.Tanker;
-            cargo.Add(CargoUnitId(id, 0), new CargoEntry(id, 0));
-            cargo.Add(CargoUnitId(id, 1), new CargoEntry(id, 1));
+            cargo.Add(CargoUnitId(id, 0), new CargoEntry(id, 0, cargoSpecies));
+            cargo.Add(CargoUnitId(id, 1), new CargoEntry(id, 1, cargoSpecies));
         }
         else if (GetCargoIdsForOriginal(id).Count != 2)
         {
             throw new InvalidOperationException($"Selected Tanker {id} must retain its original cargo pair.");
+        }
+        else if (GetTankerCargoSpecies(id) != cargoSpecies)
+        {
+            throw new InvalidOperationException(
+                $"Selected Tanker {id} must retain its original {GetTankerCargoSpecies(id)} cargo species.");
         }
 
         entry.State = Level3OriginalState.ActiveTanker;
@@ -294,7 +331,7 @@ public sealed class Level3WaveLedger
             throw new InvalidOperationException($"Original {ownerOriginalId} is not a selected Tanker.");
 
         List<int> ids = GetCargoIdsForOriginal(ownerOriginalId).ToList();
-        if (ids.Count != Tanker.CarriedFlipperCount)
+        if (ids.Count != Tanker.CarriedCargoUnitCount)
             throw new InvalidOperationException(
                 $"Tanker original {ownerOriginalId} must own exactly two cargo identities.");
 
@@ -435,8 +472,10 @@ public sealed class Level3WaveLedger
         entry.Type = Level3OriginalType.Tanker;
         entry.State = Level3OriginalState.ActiveTanker;
         entry.IsConvertedTanker = true;
-        cargo.Add(CargoUnitId(id, 0), new CargoEntry(id, 0));
-        cargo.Add(CargoUnitId(id, 1), new CargoEntry(id, 1));
+        cargo.Add(CargoUnitId(id, 0),
+            new CargoEntry(id, 0, TankerCargoSpecies.Flipper));
+        cargo.Add(CargoUnitId(id, 1),
+            new CargoEntry(id, 1, TankerCargoSpecies.Flipper));
         ValidateState();
     }
 
@@ -571,6 +610,10 @@ public sealed class Level3WaveLedger
                 Level3OriginalState.Escaped or Level3OriginalState.RimCleared &&
                 ownedCargo.Any(cargoId => GetCargoState(cargoId) == Level3CargoState.Latent))
                 throw new InvalidOperationException($"Terminal carrier {id} cannot retain latent cargo.");
+            if (entry.Type == Level3OriginalType.Tanker &&
+                ownedCargo.Select(GetCargoSpecies).Distinct().Count() != 1)
+                throw new InvalidOperationException(
+                    $"Tanker original {id} must retain a homogeneous cargo pair.");
             if (entry.State is Level3OriginalState.ActiveFlipper &&
                 entry.Type != Level3OriginalType.Flipper)
                 throw new InvalidOperationException($"Active Flipper original {id} has inconsistent selected type.");
@@ -597,6 +640,9 @@ public sealed class Level3WaveLedger
                 entry.Ordinal is < 0 or > 1 ||
                 GetOriginalType(entry.OwnerOriginalId) != Level3OriginalType.Tanker)
                 throw new InvalidOperationException($"Cargo identity {id} has invalid ownership.");
+            if (entry.Species is not
+                (TankerCargoSpecies.Flipper or TankerCargoSpecies.Fuseball))
+                throw new InvalidOperationException($"Cargo identity {id} has an unsupported species.");
 
             if (entry.State == Level3CargoState.Latent &&
                 IsTerminal(GetOriginalState(entry.OwnerOriginalId)))
@@ -628,7 +674,7 @@ public sealed class Level3WaveLedger
             throw new InvalidOperationException($"Original {ownerOriginalId} is not a selected Tanker.");
 
         List<int> ids = GetCargoIdsForOriginal(ownerOriginalId).ToList();
-        if (ids.Count != 2)
+        if (ids.Count != Tanker.CarriedCargoUnitCount)
             throw new InvalidOperationException($"Tanker original {ownerOriginalId} must own exactly two cargo identities.");
 
         foreach (int id in ids)

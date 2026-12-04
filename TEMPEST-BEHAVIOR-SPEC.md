@@ -412,6 +412,14 @@ or UNRESOLVED.
   `sqrt(11^2+11^2)` under the existing depth projection. The project color
   translations are amber `#FFB000` for index 8 and red-orange `#FF4000` for
   index 1; these are not verified Atari RGB values.
+- **PROJECT DECISION (2026-12-04)** — Player-shot point geometry stays shared,
+  while its two project-translated colors are owned by the 16-level
+  presentation cycle. Cycles 0 (Levels 1-16), 1 (17-32), and 2 (33-48)
+  currently resolve to the existing index-8 amber and index-1 red-orange
+  values. This equality is temporary and does not establish identical arcade
+  colors across cycles. Per-cycle arcade color research is deferred; later
+  corrections must use the shared cycle resolver rather than displayed-level
+  overrides.
 - **ROM-LISTING-BACKED / COORDINATE QUALIFICATION** — The last four relative
   moves decode from raw words at `$3600`, `$3608`, `$3610`, and `$3618` as
   `(0,-11)`, `(0,-11)`, `(+11,0)`, `(+11,0)`, yielding final points
@@ -4564,3 +4572,47 @@ rim-entity rendering discrepancy remain deferred. The post-Level-32
 architecture concern is that separately assignable semantic configuration
 fields can permit incomplete reuse; this closeout records it only and
 authorizes no architecture refactoring.
+
+## Accepted production Level 33
+
+**LEVEL 33 MANUAL GAMEPLAY ACCEPTANCE — PASS:** Neal accepted normal Level 33 play,
+including its enemy composition and caps, Tanker cargo and marker, Fuseball
+cargo release and placement, Straight07 death/re-entry, practical speed,
+positive Tanker projectile lead, presentation, wave completion, and terminal
+behavior. This records the accepted gameplay outcome, not a claim that every
+implementation detail was arcade-observed.
+
+**ROM-LISTING-BACKED CONFIGURATION:** displayed Level 33 uses progression index 32,
+effective gameplay parameter 33 (`$21`), and ordinary supply 33. Its species
+bounds are ordinary Flippers 0-5, Tankers 1-2, Spikers 0-0, Pulsars 1-3, and
+Fuseballs 1-5. Ordinary Flipper admission is disabled and there are no
+starting Spikes. The Tanker cargo vector is `$01, $01, $03, $01`.
+
+**PROJECT TRANSLATION / PROJECT DECISION:** Level 33 uses canonical Level 1
+tube presentation and palette cycle 2. Tanker cargo is represented by two
+typed identities that retain original owner, child ordinal, species, and
+lifecycle. Allowed pairs are two Flippers or two Fuseballs; Pulsar and mixed
+cargo are excluded. Latent Fuseball cargo participates in the five-Fuseball
+species cap, and releasing it materializes those existing identities.
+
+**ARCADE VERIFIED / MANUAL ACCEPTANCE:** Flipper- and Fuseball-carrying
+Tankers release two children in adjacent lanes at the Tanker's release depth
+on Blaster destruction and natural rim/top arrival. Fuseball children retain
+existing Fuseball behavior. A Fuseball-carrying Tanker has the accepted
+small multicolor center marker; it is presentation only.
+
+**PROJECT TRANSLATION:** Fresh Straight07 and Level17Straight07 cargo
+re-entry begins on the straight-climb leg without a carrier-release
+transition. A newly released child continues to use its actual Tanker
+release transition. Practical Flipper/Tanker host speed 3.09375 and enemy
+projectile speed 5 are host mappings, not literal ROM byte conversions.
+The cycle-2 host palette follows MAME visual evidence; its RGB values are not
+recovered Atari palette bytes.
+
+**PROJECT DECISION / DEFERRED:** player-shot geometry is shared and its two
+colors are selected by 16-level presentation cycle. Cycles 0 (Levels 1-16),
+1 (17-32), and 2 (33-48) currently use equal existing project-translated
+colors. Per-cycle arcade Blaster-shot color fidelity remains deferred; future
+cycle corrections belong in the shared cycle palette seam. Level 32
+progresses through ExitZoom to Level 33 Approach and Playing. Level 33 is
+terminal; Level 34+ is unsupported.

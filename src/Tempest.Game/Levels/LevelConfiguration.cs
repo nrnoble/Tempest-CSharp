@@ -133,6 +133,7 @@ public sealed record LevelConfiguration(
         30 => Level30WaveSelection.ShotHoldoffRaw,
         31 => Level31WaveSelection.ShotHoldoffRaw,
         32 => Level32WaveSelection.ShotHoldoffRaw,
+        33 => Level33WaveSelection.ShotHoldoffRaw,
         _ => throw new InvalidOperationException(
             $"No arcade Flipper shot holdoff is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -174,11 +175,12 @@ public sealed record LevelConfiguration(
         30 => Level30WaveSelection.DefaultMaximumActiveEnemyShots,
         31 => Level31WaveSelection.DefaultMaximumActiveEnemyShots,
         32 => Level32WaveSelection.DefaultMaximumActiveEnemyShots,
+        33 => Level33WaveSelection.DefaultMaximumActiveEnemyShots,
         _ => throw new InvalidOperationException(
             $"No arcade enemy-shot capacity is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
     public float EnemyBulletMovementSpeed =>
-        EffectiveGameplayParameterLevel is >= 21 and <= 32
+        EffectiveGameplayParameterLevel is >= 21 and <= 33
             ? StableHighLevelEnemyBulletMovementSpeed
             : EnemyBullet.DefaultMovementSpeed;
     public FlipperConfiguration Flipper { get; init; } = new(false, 2, 8, 21, 24);
@@ -214,6 +216,8 @@ public sealed record LevelConfiguration(
     public bool UsesLevel30RomWavePolicy { get; init; }
     public bool UsesLevel31RomWavePolicy { get; init; }
     public bool UsesLevel32RomWavePolicy { get; init; }
+    public bool UsesLevel33RomWavePolicy { get; init; }
+    public bool PreservesCargoIdentityOnDeath { get; init; }
     public bool UsesLevel16FlipperCargoReuse { get; init; }
     public bool UsesLevel27Or28RomWavePolicy =>
         UsesLevel27RomWavePolicy || UsesLevel28RomWavePolicy;
@@ -270,6 +274,7 @@ public sealed record LevelConfiguration(
         UsesLevel30RomWavePolicy ||
         UsesLevel31RomWavePolicy ||
         UsesLevel32RomWavePolicy ||
+        UsesLevel33RomWavePolicy ||
         UsesLevel11ParameterDevelopmentBaseline ||
         ReferenceEquals(this, Level5Production) ||
         ReferenceEquals(this, Level6Production);
@@ -1401,6 +1406,43 @@ public sealed record LevelConfiguration(
                 Level32WaveSelection.PulsarThresholdRaw, Level.Depth),
             Level32WaveSelection.FixedPulsarMovementSpeed,
             Level32WaveSelection.DeepSidePulsarMovementSpeed)
+    };
+
+    // Level 33 reuses Level 1 presentation while keeping its third-cycle policy independent.
+    public static LevelConfiguration Level33Production { get; } = new(
+        ProgressionIndex: 32,
+        DisplayedLevel: 33,
+        BoardIndex: 0,
+        PaletteIndex: 2,
+        Definition: Level1.Definition,
+        Depth: Level.Depth,
+        Position: Level.Position,
+        InitialPlayerLane: 7,
+        InitialPlayerLanePosition: 0.5f,
+        EnemySupply: Level33WaveSelection.OrdinaryEnemySupply,
+        InitialActiveEggCount: 4,
+        ReserveReleaseIntervalTicks: 50,
+        MaximumActiveEggs: 4,
+        MaximumApproachingEggs: 2,
+        HatchSelectionIntervalTicks: 50,
+        SpawnLaneSequence: Array.AsReadOnly(Enumerable.Range(0, 16).ToArray()),
+        EggDirectionSequence: Array.AsReadOnly(new[] { 1, -1 }),
+        ExitPolicy: LevelExitPolicy.Standard,
+        NormalEnemyComposition: LevelEnemyComposition.FlippersTankersAndSpikers)
+    {
+        EffectiveGameplayParameterLevelOverride = 33,
+        Flipper = new(true, Level33WaveSelection.MediumFlipperTankerSpeed, 8, 21, 24),
+        FlipperPivotMode = FlipperPivotGeometry.EndpointHinge,
+        BelowRimFlipperProgram = BelowRimFlipperProgram.Straight07,
+        UsesLevel33RomWavePolicy = true,
+        AllowsOrdinaryFlipperSelection = false,
+        ProgrammedFlipperInitialDirection = 1,
+        PreservesCargoIdentityOnDeath = true,
+        PulsarMovement = new(
+            Level33WaveSelection.MapPulsarThresholdToHostHeight(
+                Level33WaveSelection.PulsarThresholdRaw, Level.Depth),
+            Level33WaveSelection.FixedPulsarMovementSpeed,
+            Level33WaveSelection.DeepSidePulsarMovementSpeed)
     };
 
 }

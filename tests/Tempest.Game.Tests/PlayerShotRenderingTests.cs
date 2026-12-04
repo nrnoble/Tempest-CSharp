@@ -13,7 +13,7 @@ namespace Tempest.Game.Tests;
 public sealed class PlayerShotRenderingTests
 {
 	[Fact]
-	public void RomPointGroupsAndProjectColorTranslationsAreExplicit()
+	public void RomPointGroupsAndGeometryAreExplicit()
 	{
 		IReadOnlyList<PlayerShotVectorPointGroup> groups = PlayerShotVectorProgram.Groups;
 
@@ -22,10 +22,6 @@ public sealed class PlayerShotRenderingTests
 		Assert.Equal(1, groups[1].RomColorIndex);
 		Assert.Equal(9, groups[0].Points.Count);
 		Assert.Equal(8, groups[1].Points.Count);
-		Assert.Equal(new Color(255, 176, 0, 255), groups[0].ProjectColor);
-		Assert.Equal(new Color(255, 64, 0, 255), groups[1].ProjectColor);
-		Assert.Equal(PlayerShotVectorProgram.RomColor8ProjectTranslation, groups[0].ProjectColor);
-		Assert.Equal(PlayerShotVectorProgram.RomColor1ProjectTranslation, groups[1].ProjectColor);
 
 		Assert.Equal(
 		[
@@ -37,6 +33,21 @@ public sealed class PlayerShotRenderingTests
 			new Vector2(15, 0), new(11, 11), new(0, 15), new(-11, 11),
 			new(-11, 0), new(-11, -11), new(0, -11), new(11, -11)
 		], groups[1].Points);
+	}
+
+	[Theory]
+	[InlineData(1)]
+	[InlineData(16)]
+	[InlineData(17)]
+	[InlineData(32)]
+	[InlineData(33)]
+	public void CycleOwnedShotColorsPreserveBothExistingProjectTranslations(int displayedLevel)
+	{
+		PlayerShotPalette palette =
+			CyclePaletteResolver.ResolvePlayerShotPalette(displayedLevel);
+
+		Assert.Equal(new Color(255, 176, 0, 255), palette.ResolveColor(8));
+		Assert.Equal(new Color(255, 64, 0, 255), palette.ResolveColor(1));
 	}
 
 	[Fact]
@@ -62,13 +73,14 @@ public sealed class PlayerShotRenderingTests
 
 		Assert.Equal(17, points.Count);
 		Assert.Equal(9, points.Count(point =>
-			point.Color == PlayerShotVectorProgram.RomColor8ProjectTranslation));
+			point.Color == CyclePaletteResolver.ResolvePlayerShotPalette(1).ResolveColor(8)));
 		Assert.Equal(8, points.Count(point =>
-			point.Color == PlayerShotVectorProgram.RomColor1ProjectTranslation));
+			point.Color == CyclePaletteResolver.ResolvePlayerShotPalette(1).ResolveColor(1)));
 		Assert.DoesNotContain(points, point => point.Color == Color.White);
 
 		Vector2 center = renderer.ProjectShot(shot);
 		float scale = ExpectedScale(game, shot);
+		PlayerShotPalette palette = CyclePaletteResolver.ResolvePlayerShotPalette(1);
 		int pointIndex = 0;
 		foreach (PlayerShotVectorPointGroup group in PlayerShotVectorProgram.Groups)
 		{
@@ -78,10 +90,30 @@ public sealed class PlayerShotRenderingTests
 					new Vector2(romPoint.X, -romPoint.Y) *
 					(scale / PlayerShotVectorProgram.MaximumPointRadius);
 				Assert.Equal(expected, points[pointIndex].Position);
-				Assert.Equal(group.ProjectColor, points[pointIndex].Color);
+				Assert.Equal(palette.ResolveColor(group.RomColorIndex), points[pointIndex].Color);
 				pointIndex++;
 			}
 		}
+	}
+
+	[Theory]
+	[InlineData(1)]
+	[InlineData(16)]
+	[InlineData(17)]
+	[InlineData(32)]
+	[InlineData(33)]
+	public void RendererSubmitsCycleResolvedColorsForBothPointGroups(int displayedLevel)
+	{
+		TempestGame game = CreateGameWithShot(displayedLevel);
+		List<(Vector2 Position, Color Color)> points = Capture(new VectorRenderer(game));
+		PlayerShotPalette palette =
+			CyclePaletteResolver.ResolvePlayerShotPalette(displayedLevel);
+
+		Assert.Equal(17, points.Count);
+		Assert.Equal(9, points.Count(point => point.Color == palette.ResolveColor(8)));
+		Assert.Equal(8, points.Count(point => point.Color == palette.ResolveColor(1)));
+		Assert.All(points.Take(9), point => Assert.Equal(palette.ResolveColor(8), point.Color));
+		Assert.All(points.Skip(9), point => Assert.Equal(palette.ResolveColor(1), point.Color));
 	}
 
 	[Fact]
@@ -205,9 +237,9 @@ public sealed class PlayerShotRenderingTests
 		Assert.Equal(boundaryTwo, Capture(renderer));
 	}
 
-	private static TempestGame CreateGameWithShot()
+	private static TempestGame CreateGameWithShot(int startingProductionLevel = 1)
 	{
-		TempestGame game = new();
+		TempestGame game = new(startingProductionLevel: startingProductionLevel);
 		game.RunOneStep(new PlayerInput(true, 0, false, false));
 		return game;
 	}
