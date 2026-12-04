@@ -189,13 +189,9 @@ claimed for this invariant/documentation closeout.
 
 ## Intended commit and push status
 
-Commit SHA: PENDING.
-
-Commit message: PENDING.
-
-Push result: PENDING.
-
-Final branch/upstream status: PENDING final verification.
+Primary architecture closeout commit:
+`c171a832408048a439fd021c839a80125e9cff93` —
+`Close out post-Level-32 architecture experiment`.
 
 ## Excluded unrelated work
 
