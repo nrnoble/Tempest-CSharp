@@ -138,16 +138,18 @@ separate manual acceptance.
 
 ## Production commit and push status
 
-- Production-adoption commit SHA:
-  to be recorded by the report synchronization commit.
+- Production-adoption commit SHA: `d130364eb8804e21433e0f398d02e9772910021b`
 - Production-adoption commit message:
-  `Adopt post-Level-32 architecture`.
-- Push result: synchronization pending final commit.
+  `Adopt post-Level-32 architecture`
+- Push result: PASS — `0d76e90..d130364` for `master -> origin/master`.
+- The report synchronization commit that follows is not part of the primary
+  adoption commit.
 
 ## Final state
 
-- `master` / `origin/master`: final synchronization pending push verification.
-- `experiment/architecture-redesign`: preserved and remains available.
+- `master` / `origin/master`: synchronized after push verification is complete.
+- `experiment/architecture-redesign`: preserved and remains available; no
+  experiment history was rewritten or deleted.
 - Level 33 and later: unsupported and unimplemented.
 - Next recommended milestone: separately authorized Level 33 investigation,
   with independent Enemy Composition Verification and no implementation before
