@@ -200,9 +200,11 @@ Report synchronization commit:
 Push result: **PASS** — `origin/experiment/architecture-redesign` received both
 the primary closeout commit and report synchronization commit.
 
-Final branch/upstream status: both local and upstream
-`experiment/architecture-redesign` tips will be verified after the final
-report update is pushed.
+Final branch/upstream status: verified after fetch:
+local and upstream `experiment/architecture-redesign` both resolve to
+`e3cb6b50d9463155de51cc556fc1c4abb70b300c`, with 0 commits ahead and
+0 commits behind. Local `master` and `origin/master` remain at
+`0d76e904faabd72630d50e52a42420903ca81020`.
 
 ## Excluded unrelated work
 
