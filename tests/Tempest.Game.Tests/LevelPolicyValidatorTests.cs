@@ -11,7 +11,7 @@ public sealed class LevelPolicyValidatorTests
         IReadOnlyList<LevelPolicyIssue> issues = LevelPolicyValidator.ValidateProduction();
 
         Assert.Empty(issues);
-        Assert.Equal(34, LevelPolicyValidator.InventoryProductionCapabilities().Count);
+        Assert.Equal(35, LevelPolicyValidator.InventoryProductionCapabilities().Count);
     }
 
     [Fact]
@@ -97,6 +97,8 @@ public sealed class LevelPolicyValidatorTests
             inventory, capability => capability.DisplayedLevel == 33);
         LevelPolicyCapability level34 = Assert.Single(
             inventory, capability => capability.DisplayedLevel == 34);
+        LevelPolicyCapability level35 = Assert.Single(
+            inventory, capability => capability.DisplayedLevel == 35);
 
         Assert.Equal("UsesLevel31RomWavePolicy", level31.PrimaryRomWavePolicy);
         Assert.True(level31.UsesLevel11ParameterBaseline);
@@ -107,9 +109,11 @@ public sealed class LevelPolicyValidatorTests
         Assert.Equal("UsesLevel33RomWavePolicy", level33.PrimaryRomWavePolicy);
         Assert.False(level33.IsTerminal);
         Assert.Equal("UsesLevel34RomWavePolicy", level34.PrimaryRomWavePolicy);
-        Assert.True(level34.IsTerminal);
+        Assert.False(level34.IsTerminal);
+        Assert.Equal("UsesLevel35RomWavePolicy", level35.PrimaryRomWavePolicy);
+        Assert.True(level35.IsTerminal);
         Assert.DoesNotContain(inventory,
-            capability => capability.DisplayedLevel >= 35);
+            capability => capability.DisplayedLevel >= 36);
     }
 
     [Fact]
@@ -154,10 +158,10 @@ public sealed class LevelPolicyValidatorTests
         IReadOnlyList<LevelPolicyCapability> inventory =
             LevelPolicyValidator.InventoryProductionCapabilities();
 
-        Assert.Equal(34, inventory.Count);
+        Assert.Equal(35, inventory.Count);
         Assert.All(inventory, capability =>
         {
-            Assert.InRange(capability.DisplayedLevel, 1, 34);
+            Assert.InRange(capability.DisplayedLevel, 1, 35);
             Assert.InRange(capability.OrdinaryEnemySupply, 1, int.MaxValue);
             Assert.True(capability.FlipperShotHoldoffTicks > 0);
             Assert.True(capability.MaximumActiveEnemyShots > 0);

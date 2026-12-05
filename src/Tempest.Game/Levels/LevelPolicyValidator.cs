@@ -76,20 +76,20 @@ public static class LevelPolicyValidator
         ValidateConfigurations(configurations, issues);
 
         LevelConfiguration last = configurations[^1];
-        if (last.DisplayedLevel != 34)
+        if (last.DisplayedLevel != 35)
         {
             issues.Add(new LevelPolicyIssue(
                 last.DisplayedLevel,
                 "Production terminal boundary",
-                $"Expected the candidate terminal displayed level 34, but found {last.DisplayedLevel}."));
+                $"Expected the candidate terminal displayed level 35, but found {last.DisplayedLevel}."));
         }
 
-        if (LevelProgression.GetProductionLevel(35) is not null)
+        if (LevelProgression.GetProductionLevel(36) is not null)
         {
             issues.Add(new LevelPolicyIssue(
-                35,
+                36,
                 "Unsupported next level",
-                "Level 35 is resolved as a production level; the Level 34 boundary must remain terminal."));
+                "Level 36 is resolved as a production level; the Level 35 boundary must remain terminal."));
         }
 
         return issues;
@@ -165,7 +165,7 @@ public static class LevelPolicyValidator
         }
 
         string[] primaryPolicies = GetPrimaryRomWavePolicies(configuration);
-        if (level is >= 7 and <= 34 && level != 15)
+        if (level is >= 7 and <= 35 && level != 15)
         {
             if (level == 28)
             {

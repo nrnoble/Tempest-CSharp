@@ -8,16 +8,17 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-34.
+- Accepted production: Levels 1-35.
 - Current candidate: none.
-- Terminal supported level: Level 34.
+- Terminal supported level: Level 35.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
 - Level 31: manually accepted for production.
 - Level 32: manually accepted for production.
 - Level 33: manually accepted for production.
 - Level 34: manually accepted for production.
-- Level 35+: unsupported.
+- Level 35: manually accepted for production.
+- Level 36+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5728,3 +5729,33 @@ preserved. The enemy-shot holdoff is 20 ticks from raw `$14`, with three active
 enemy-shot slots. Cycle-2 palette ownership is reused through the existing
 shared presentation/cycle resolver. These tuning and presentation mappings
 remain project translations where no stronger arcade/ROM host mapping exists.
+
+## Accepted production Level 35 (2026-12-05)
+
+**LEVEL 35 MANUAL GAMEPLAY ACCEPTANCE — PASS:** Neal accepted normal Level 35
+play and reports no new bugs or regressions. No additional manual gameplay run
+is required solely for this closeout.
+
+**PRODUCTION IDENTITY AND BOUNDARY:** Level 35 uses progression index 34,
+effective gameplay parameter 35 (`$23`), Board 2, canonical Level 3 tube
+presentation, shape row 2, and palette cycle 2. Level 34 progresses through
+ExitZoom to Level 35 Approach and Playing. Direct startup supports
+`--start-level 35` and `--level 35`; Level 35 is terminal and Level 36+
+remains unsupported.
+
+**SUPPLY AND COMPOSITION:** Ordinary original medium/default supply is 27.
+The physical/project envelope is seven. There are no starting Spikes or
+Spikers. Flippers are 0-5, Tankers 1-2, Pulsars 1-3, and Fuseballs 1-5.
+Ordinary Flipper admission remains disabled. Variable availability-based
+admission is retained rather than a fixed whole-wave species sequence.
+
+**CARGO AND MOVEMENT:** Tankers own exactly two homogeneous typed cargo
+identities: Flipper+Flipper or Fuseball+Fuseball. Pulsar cargo and mixed cargo
+are excluded. The existing cargo ledger and lifecycle are reused. Level 35
+Flippers use the shared `EightAdvanceTurn` / `$0B` program and rim handoff.
+
+**TUNING AND PRESENTATION:** Practical Flipper/Tanker host speed is 3.09375,
+enemy projectile host speed is 5, and positive Tanker projectile lead is
+preserved. The enemy-shot holdoff is 20 ticks from raw `$14`, with three active
+enemy-shot slots. Cycle-2 palette ownership and canonical repeated Shape 3
+presentation are reused independently of tube shape.

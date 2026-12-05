@@ -4653,3 +4653,38 @@ mixed cargo are excluded.
 
 Level 33 naturally progresses through ExitZoom to Level 34 Approach and Playing.
 Level 34 is direct-startable and terminal. Level 35+ remains unsupported.
+
+## Accepted production Level 35
+
+**LEVEL 35 MANUAL GAMEPLAY ACCEPTANCE — PASS:** Neal reports
+`LEVEL 35 MANUAL GAMEPLAY ACCEPTANCE — PASS` for the complete Level 35
+candidate. He observed no new bugs or regressions. No additional manual
+gameplay run is required solely for closeout.
+
+**ARCADE-OBSERVED / SUPPLIED BY NEAL:** Level 35 has no starting Spikes and no
+Spikers. Maximum Tankers is 2, maximum Pulsars is 3, maximum Fuseballs is 5,
+practical enemy speed is equivalent to accepted Level 34, and no manually
+detectable fundamental gameplay difference was reported.
+
+**ROM-BACKED DATA:** displayed Level 35 uses progression index 34 and effective
+gameplay parameter 35 (`$23`). Medium/default ordinary original supply is 27.
+The applicable parameter and cargo rows establish the settled Level 35 bounds
+and homogeneous Flipper/Fuseball Tanker cargo.
+
+**ACCEPTED REPEATED BEHAVIOR:** canonical Shape 3 is reused through the Level 3
+presentation owner, shape row 2, and Board 2. Persistent colors use cycle 2,
+independently of tube shape. Level 35 reuses the shared
+`EightAdvanceTurn` / `$0B` Flipper program and rim handoff.
+
+**PROJECT TRANSLATION:** the seven-unit physical/project envelope, 3.09375
+practical Flipper/Tanker host speed, projectile speed 5, positive Tanker
+projectile lead, typed cargo lifecycle, and cycle-2 palette reuse are host
+mappings rather than byte-for-byte ROM representations.
+
+**PROJECT DECISION:** variable admission is represented with availability and
+minima rather than a brittle fixed whole-wave species sequence. Tanker cargo
+is exactly two homogeneous Flipper identities or exactly two homogeneous
+Fuseball identities; Pulsar and mixed cargo are excluded.
+
+Level 34 naturally progresses through ExitZoom to Level 35 Approach and Playing.
+Level 35 is direct-startable and terminal. Level 36+ remains unsupported.
