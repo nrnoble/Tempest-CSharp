@@ -141,3 +141,22 @@ The final closeout report is added in pre-commit factual state. Git staging
 and commit details, immutable production commit SHA, push result, independent
 remote verification, and remaining local exclusions are to be added only after
 the staging and push steps complete.
+
+## Production commit and push
+
+- Production commit SHA:
+  `bdc69e37ec6d43dc3d3532ca81803981f69da176`
+- Production commit message:
+  `Complete accepted Level 35 production`
+- Push result: PASS;
+  `master` was pushed successfully to `origin/master`.
+
+## Independent remote verification
+
+PASS through both fetched `origin/master` and read-only GitHub commit/file
+verification. Remote `master` contains the production commit and Level 35
+configuration/selector source. The remote selector preserves supply 27,
+seven-unit envelope, no Spikers, Tanker/Pulsar/Fuseball maxima 2/3/5,
+homogeneous Flipper/Fuseball cargo, canonical Level 3 presentation, cycle-2
+palette, shared `EightAdvanceTurn` movement, 3.09375 speed, and no Pulsar or
+mixed cargo.
