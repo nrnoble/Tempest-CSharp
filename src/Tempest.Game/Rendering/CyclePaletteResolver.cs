@@ -29,9 +29,9 @@ public static class CyclePaletteResolver
 		if (displayedLevel < 1)
 			throw new ArgumentOutOfRangeException(nameof(displayedLevel),
 				"Tempest displayed levels start at 1.");
-		if (displayedLevel > 33)
+		if (displayedLevel > 48)
 			throw new ArgumentOutOfRangeException(nameof(displayedLevel),
-				"Only bounded Levels 1-33 cycle palettes are supported.");
+				"Only bounded Levels 1-48 cycle palettes are supported.");
 		return (displayedLevel - 1) / 16;
 	}
 

@@ -21,7 +21,7 @@ public sealed class Level24ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level23Production));
         Assert.Same(LevelConfiguration.Level25Production,
             LevelProgression.GetNextProductionLevel(level24));
-        Assert.Same(LevelConfiguration.Level33Production, LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level34Production, LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level8Production.Definition, level24.Definition);
         Assert.Equal((23, 24, 24, 7, 1, 7, 1),
             (level24.ProgressionIndex, level24.DisplayedLevel,

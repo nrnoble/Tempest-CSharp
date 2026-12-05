@@ -1,9 +1,8 @@
-# Level 34+ Extension-Safety Guide
+# Level 35+ Extension-Safety Guide
 
 This guide establishes the decisions required before implementing a future
-production level. It does not define Level 34+ behavior and must not preconfigure
-Level 34. Level 34+ remains unsupported until a separately authorized milestone
-with independent evidence.
+production level. Level 34 is now accepted production. Level 35+ remains
+unsupported until a separately authorized milestone with independent evidence.
 
 ## 1. Establish identity and authority
 

@@ -96,5 +96,7 @@ public static class LevelProgression
                                                                                                                                         ? LevelConfiguration.Level32Production
                                                                                                                                         : ReferenceEquals(current, LevelConfiguration.Level32Production)
                                                                                                                                             ? LevelConfiguration.Level33Production
-                                                                                                                                            : null;
+                                                                                                                                            : ReferenceEquals(current, LevelConfiguration.Level33Production)
+                                                                                                                                                ? LevelConfiguration.Level34Production
+                                                                                                                                                : null;
 }

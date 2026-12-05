@@ -4616,3 +4616,40 @@ colors. Per-cycle arcade Blaster-shot color fidelity remains deferred; future
 cycle corrections belong in the shared cycle palette seam. Level 32
 progresses through ExitZoom to Level 33 Approach and Playing. Level 33 is
 terminal; Level 34+ is unsupported.
+
+## Accepted production Level 34
+
+**LEVEL 34 MANUAL GAMEPLAY ACCEPTANCE — PASS:** Neal reports
+`LEVEL 34 MANUAL GAMEPLAY ACCEPTANCE — PASS` for the complete Level 34
+candidate. No additional manual gameplay run is required solely for closeout.
+
+**ARCADE-OBSERVED / SUPPLIED BY NEAL:** Level 34 has no starting Spikes and no
+Spikers. Maximum Tankers is 2, maximum Pulsars is 3, and maximum Fuseballs is
+5.
+
+**ROM-BACKED DATA:** displayed Level 34 uses progression index 33 and effective
+gameplay parameter 34 (`$22`). Medium/default ordinary original supply is 27
+from the ROM hexadecimal `$1B-$27` constant range. The applicable parameter
+and cargo rows establish the settled Level 34 bounds and homogeneous
+Flipper/Fuseball Tanker cargo.
+
+**ACCEPTED REPEATED BEHAVIOR:** canonical Shape 2 is reused through the Level 2
+presentation owner, shape row 1, and Board 1. Persistent colors use cycle 2,
+independently of tube shape. Level 34 reuse of the shared
+`EightAdvanceTurn` / `$0B` Flipper program and rim handoff preserves the
+established actor lifecycle.
+
+**PROJECT TRANSLATION:** the seven-unit physical/project envelope, 3.09375
+practical Flipper/Tanker host speed, projectile speed 5, positive Tanker
+projectile lead, typed cargo lifecycle, and cycle-2 palette reuse are host
+mappings rather than byte-for-byte ROM representations.
+
+**PROJECT DECISION:** accepted Level 33 supply remains frozen at 33 despite
+the supply-provenance correction establishing 27 for Level 34. Variable
+admission is represented with availability and minima rather than a brittle
+fixed whole-wave species sequence. Tanker cargo is exactly two homogeneous
+Flipper identities or exactly two homogeneous Fuseball identities; Pulsar and
+mixed cargo are excluded.
+
+Level 33 naturally progresses through ExitZoom to Level 34 Approach and Playing.
+Level 34 is direct-startable and terminal. Level 35+ remains unsupported.

@@ -8,15 +8,16 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-33.
+- Accepted production: Levels 1-34.
 - Current candidate: none.
-- Terminal supported level: Level 33.
+- Terminal supported level: Level 34.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
 - Level 31: manually accepted for production.
 - Level 32: manually accepted for production.
 - Level 33: manually accepted for production.
-- Level 34+: unsupported.
+- Level 34: manually accepted for production.
+- Level 35+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5695,3 +5696,35 @@ lifecycle changes. Automated validation did not prevent every manual defect:
 gameplay testing exposed Straight07 re-entry and Fuseball release-placement
 defects, after which capability-oriented regressions were added. This
 milestone does not establish that the architecture eliminated regressions.
+
+## Accepted production Level 34 (2026-12-05)
+
+**LEVEL 34 MANUAL GAMEPLAY ACCEPTANCE — PASS:** Neal accepted the complete
+Level 34 candidate. No additional manual gameplay run is required solely for
+this closeout.
+
+**PRODUCTION IDENTITY AND BOUNDARY:** Level 34 uses progression index 33,
+effective gameplay parameter 34 (`$22`), Board 1, canonical Level 2 tube
+presentation, shape row 1, palette cycle 2, and terminal displayed level 34.
+Level 33 progresses through ExitZoom to Level 34 Approach and Playing. Direct
+startup supports `--start-level 34` and `--level 34`; Level 35+ is unsupported.
+
+**SUPPLY AND COMPOSITION:** Ordinary original medium/default supply is 27.
+The effective `$22` parameter falls in the ROM hexadecimal `$1B-$27` constant
+range returning `$1B` (27). The previous Level 33 range interpretation was
+incorrect; accepted production Level 33 supply 33 remains frozen and is not
+changed. The physical/project envelope is seven. There are no starting Spikes
+or Spikers. Flippers are 0-5, Tankers 1-2, Pulsars 1-3, and Fuseballs 1-5.
+Ordinary Flipper admission remains disabled.
+
+**CARGO AND MOVEMENT:** Tankers own exactly two homogeneous typed cargo
+identities: Flipper+Flipper or Fuseball+Fuseball. Pulsar cargo and mixed cargo
+are excluded. The existing cargo ledger and lifecycle are reused. Level 34
+Flippers use the shared `EightAdvanceTurn` / `$0B` program and rim handoff.
+
+**TUNING AND PRESENTATION:** Practical Flipper/Tanker host speed is 3.09375,
+enemy projectile host speed is 5, and positive Tanker projectile lead is
+preserved. The enemy-shot holdoff is 20 ticks from raw `$14`, with three active
+enemy-shot slots. Cycle-2 palette ownership is reused through the existing
+shared presentation/cycle resolver. These tuning and presentation mappings
+remain project translations where no stronger arcade/ROM host mapping exists.

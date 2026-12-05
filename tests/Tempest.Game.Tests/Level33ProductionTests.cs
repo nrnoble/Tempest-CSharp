@@ -21,9 +21,11 @@ public sealed class Level33ProductionTests
         Assert.Same(level33, LevelProgression.GetDirectStartLevel(33));
         Assert.Same(level33,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level32Production));
-        Assert.Null(LevelProgression.GetNextProductionLevel(level33));
-        Assert.Null(LevelProgression.GetProductionLevel(34));
-        Assert.Same(level33, LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level34Production,
+            LevelProgression.GetNextProductionLevel(level33));
+        Assert.Null(LevelProgression.GetProductionLevel(35));
+        Assert.Same(LevelConfiguration.Level34Production,
+            LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level1.Definition, level33.Definition);
         Assert.Equal((32, 33, 33, 0, 2, 0, 1, 2),
             (level33.ProgressionIndex, level33.DisplayedLevel,
@@ -64,9 +66,9 @@ public sealed class Level33ProductionTests
             ["--level", "33"], out int? legacyLevel, out _));
         Assert.Equal(33, legacyLevel);
         Assert.False(DebugController.TryParseStartingLevel(
-            ["--start-level", "34"], out _, out _));
+            ["--start-level", "35"], out _, out _));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new TempestGame(startingProductionLevel: 34));
+            () => new TempestGame(startingProductionLevel: 35));
 
         TempestGame game = new(startingProductionLevel: 32, startingLives: 5);
         game.Spikes.Single(spike => spike.EdgeIndex == game.Player.EdgeIndex).Height = 0;
@@ -262,7 +264,7 @@ public sealed class Level33ProductionTests
 
         IReadOnlyList<LevelPolicyCapability> capabilities =
             LevelPolicyValidator.InventoryProductionCapabilities();
-        Assert.Equal(33, capabilities.Count);
+        Assert.Equal(34, capabilities.Count);
 
         LevelPolicyCapability level32 = Assert.Single(
             capabilities, capability => capability.DisplayedLevel == 32);
@@ -284,8 +286,9 @@ public sealed class Level33ProductionTests
         Assert.Equal(20, level33.FlipperShotHoldoffTicks);
         Assert.Equal(3, level33.MaximumActiveEnemyShots);
         Assert.Equal(5f, level33.EnemyBulletMovementSpeed);
-        Assert.True(level33.IsTerminal);
-        Assert.Null(LevelProgression.GetProductionLevel(34));
+        Assert.False(level33.IsTerminal);
+        Assert.Same(LevelConfiguration.Level34Production,
+            LevelProgression.GetProductionLevel(34));
     }
 
     private static List<(Vector2 Start, Vector2 End)> CaptureTubeGeometry(
