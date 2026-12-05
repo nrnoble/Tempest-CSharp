@@ -4,7 +4,7 @@ Date: 2026-12-05
 
 ## Executive summary
 
-**Disposition: IN PROGRESS — LEVEL 34 FINAL CLOSEOUT.**
+**Disposition: LEVEL 34 CLOSED — ACCEPTED PRODUCTION LEVELS 1–34.**
 
 Neal reports `LEVEL 34 MANUAL GAMEPLAY ACCEPTANCE — PASS`. This closeout records
 that acceptance and preserves unrelated workspace work outside the production
@@ -152,6 +152,31 @@ Staged inventory review: PASS; no unrelated path was staged.
 
 - Production commit: `c803d02`
 - Production commit message: `Complete accepted Level 34 production`
-- Push: pending in this closeout report update
-- Independent GitHub verification: pending
-- Follow-up documentary commit: to be used only for terminal report synchronization
+- Report follow-up commit: `4171475`
+- Push: PASS — `master` pushed to `origin/master`
+- Independent GitHub verification: PASS through fetched `origin/master`;
+  the remote contains both the production commit and final closeout report
+
+## Independent GitHub verification
+
+- Remote `master` SHA matches local `HEAD`: `4171475f5276d8a09aadcf92fa0c7872849a7964`
+- Production commit SHA/message: `c803d02` /
+  `Complete accepted Level 34 production`
+- Remote source contains Level 34 supply 27, caps 2/3/5, no Spikes/Spikers,
+  homogeneous Flipper/Fuseball cargo, canonical Level 2 presentation, cycle-2
+  palette, shared `EightAdvanceTurn` movement, 3.09375 speed, projectile speed
+  5, positive lead, 20-tick holdoff, three shot slots, and terminal Level 34.
+- Remote durable authorities record accepted Levels 1-34 and Level 35+ unsupported.
+- Remote closeout report is present.
+
+## Final local state
+
+- Branch: `master`
+- HEAD: `4171475f5276d8a09aadcf92fa0c7872849a7964`
+- `origin/master`: `4171475f5276d8a09aadcf92fa0c7872849a7964`
+- Ahead/behind: 0/0
+- `.gitignore`: preserved modified and unstaged
+- `.cursor/`: preserved untracked
+- Workspace-normalization prompt/report records: preserved untracked
+- No protected recording/profile, ROM, MAME, TEMP, UserData, screenshot,
+  video, private-scratchpad, or backup file is included in Git.
