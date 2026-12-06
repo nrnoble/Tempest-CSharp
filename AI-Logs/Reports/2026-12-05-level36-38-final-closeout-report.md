@@ -163,10 +163,17 @@ Excluded:
 - build outputs/caches
 - unrelated editor files
 
-Production commit/push and independent remote verification are pending in this
-pre-commit state. The report will be updated once in the documentary follow-up
-with the immutable production SHA and push/remote result, without creating a
-self-referential SHA loop.
+## Production commit and push
+
+- Production commit SHA: `adf0d83`
+- Production commit message: `Complete accepted Levels 36-38 production`
+- Production commit was created locally after final validation.
+- A one-commit documentary follow-up removes the unintended pre-existing
+  `.gitignore` line from the production commit content and adds this
+  production SHA, while restoring the excluded local `.gitignore` modification
+  in the worktree afterward.
+- Push and independent remote verification are pending at the report's
+  pre-follow-up state.
 
 ## Remaining state
 
