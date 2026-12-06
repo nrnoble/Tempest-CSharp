@@ -8,9 +8,9 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-35.
+- Accepted production: Levels 1-38.
 - Current candidate: none.
-- Terminal supported level: Level 35.
+- Terminal supported level: Level 38.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
 - Level 31: manually accepted for production.
@@ -18,7 +18,10 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 - Level 33: manually accepted for production.
 - Level 34: manually accepted for production.
 - Level 35: manually accepted for production.
-- Level 36+: unsupported.
+- Level 36: manually accepted for production.
+- Level 37: manually accepted for production.
+- Level 38: manually accepted for production.
+- Level 39+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5740,8 +5743,7 @@ is required solely for this closeout.
 effective gameplay parameter 35 (`$23`), Board 2, canonical Level 3 tube
 presentation, shape row 2, and palette cycle 2. Level 34 progresses through
 ExitZoom to Level 35 Approach and Playing. Direct startup supports
-`--start-level 35` and `--level 35`; Level 35 is terminal and Level 36+
-remains unsupported.
+`--start-level 35` and `--level 35`; Level 35 progresses naturally to Level 36.
 
 **SUPPLY AND COMPOSITION:** Ordinary original medium/default supply is 27.
 The physical/project envelope is seven. There are no starting Spikes or
@@ -5759,3 +5761,43 @@ enemy projectile host speed is 5, and positive Tanker projectile lead is
 preserved. The enemy-shot holdoff is 20 ticks from raw `$14`, with three active
 enemy-shot slots. Cycle-2 palette ownership and canonical repeated Shape 3
 presentation are reused independently of tube shape.
+
+## Accepted production Levels 36-38 (2026-12-05)
+
+**MANUAL ACCEPTANCE — PASS:** Neal reports normal gameplay acceptance for
+Levels 36, 37, and 38. Levels 1-38 are accepted production. Level 35 progresses
+through ExitZoom to Level 36, Level 36 progresses to Level 37, and Level 37
+progresses to Level 38. Level 38 is terminal and Level 39+ remains unsupported.
+
+**PRODUCTION IDENTITY:** Levels 36, 37, and 38 use progression/effective
+identities 35/36, 36/37, and 37/38 (`$24`, `$25`, `$26`). Canonical
+presentation owners are Levels 4, 5, and 6 with shape rows 3, 4, and 5 and
+Boards 3, 4, and 5. All three remain in cycle-2 palette ownership.
+
+**SUPPLY AND COMPOSITION:** Ordinary original supply is 31 for each level, with
+a physical/project envelope of seven. Maximum Flippers, Tankers, Spikers,
+Pulsars, and Fuseballs are 3, 2, 0, 3, and 5. Spikers are ineligible. Each
+applicable lane begins with a short Spike of host height 20, representing 5%
+of the 400-unit maximum depth/Spike height. The existing no-Spiker lifecycle
+means normal play has no Spiker-driven Spike growth.
+
+**TYPED TANKER CARGO:** The shared typed cargo model supports homogeneous
+Flipper, Pulsar, and Fuseball pairs. Each Tanker owns exactly two cargo
+identities of one species. Owner, child ordinal, species, release, pending
+activation, active representation, destruction, death/re-entry,
+Super-Zapper/stillborn handling, all-rim completion, and terminal resolution
+remain identity-preserving. Pulsar cargo uses existing Tanker release geometry
+and existing Pulsar actors, counts unresolved cargo toward the Pulsar maximum,
+and does not allocate a new ordinary Pulsar identity.
+
+**EVIDENCE AND UNRESOLVED QUESTIONS:** Starting Spikes and no-Spiker behavior
+are ARCADE-OBSERVED / SUPPLIED BY NEAL. ROM-backed data establishes effective
+levels, supply and parameter rows, and the `[0x01, 0x01, 0x02, 0x03]` cargo
+vector including Pulsar cargo. Repeated tube owners and Flipper movement
+families are ACCEPTED REPEATED BEHAVIOR; seven-slot envelope, 3.09375 practical
+Flipper/Tanker speed, enemy-projectile speed 5, positive Tanker lead, cycle-2
+palette reuse, typed lifecycle, and host-height translation are PROJECT
+TRANSLATIONS. Pulsar-cargo rarity remains UNKNOWN; no rarity, occupancy
+hypothesis, or weighting rule is implemented. Exact final ROM species totals
+and exact ROM minimum/maximum consumption remain non-blocking unresolved
+fidelity questions.

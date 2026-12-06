@@ -4687,4 +4687,43 @@ is exactly two homogeneous Flipper identities or exactly two homogeneous
 Fuseball identities; Pulsar and mixed cargo are excluded.
 
 Level 34 naturally progresses through ExitZoom to Level 35 Approach and Playing.
-Level 35 is direct-startable and terminal. Level 36+ remains unsupported.
+Level 35 is direct-startable and progresses naturally to Level 36.
+
+## Accepted production Levels 36-38
+
+**MANUAL ACCEPTANCE — PASS:** Neal reports
+`LEVEL 36 MANUAL GAMEPLAY ACCEPTANCE — PASS`,
+`LEVEL 37 MANUAL GAMEPLAY ACCEPTANCE — PASS`, and
+`LEVEL 38 MANUAL GAMEPLAY ACCEPTANCE — PASS` for the complete manually
+accepted candidates.
+
+**ARCADE-OBSERVED / SUPPLIED BY NEAL:** Levels 36-38 begin with short starting
+Spikes at 5% of maximum Spike height (20 host units at depth 400). They contain
+no Spikers, so normal play has no Spiker-driven Spike growth. The maximum
+Flippers, Tankers, Pulsars, and Fuseballs are 3, 2, 3, and 5.
+
+**ROM-BACKED DATA:** displayed/progression/effective identities are 36/35/36
+(`$24`), 37/36/37 (`$25`), and 38/37/38 (`$26`). Each level has ordinary supply
+31 and the cargo vector `[0x01, 0x01, 0x02, 0x03]`, whose identities are
+Flipper, Pulsar, and Fuseball in homogeneous two-cargo pairs.
+
+**ACCEPTED REPEATED BEHAVIOR:** canonical Levels 4, 5, and 6 presentation
+owners are reused for Levels 36, 37, and 38. The repeated Flipper movement
+families are Levels 4/20, 5/21, and 6/22. Persistent gameplay colors use cycle
+2 independently of tube shape.
+
+**PROJECT TRANSLATION:** seven-unit physical/project envelope, 20-unit
+starting-Spike mapping, practical 3.09375 Flipper/Tanker speed, projectile
+speed 5, positive Tanker projectile lead, typed cargo identity/lifecycle,
+canonical presentation reuse, and cycle-2 palette reuse are host mappings.
+Pulsar cargo remains ROM-backed where the cargo vector establishes it, but
+Pulsar-cargo rarity is UNKNOWN. The project has no occupancy, rarity,
+weighting, or forced-cargo rule.
+
+**PROJECT DECISION:** variable admission uses the existing availability/minima
+architecture rather than fixed whole-wave species totals. Cargo is homogeneous;
+mixed Tanker cargo is not permitted.
+
+Level 35 naturally progresses through ExitZoom to Level 36. Level 36 progresses
+to Level 37 and Level 37 progresses to Level 38. Level 38 is direct-startable
+and terminal; Level 39+ remains unsupported.

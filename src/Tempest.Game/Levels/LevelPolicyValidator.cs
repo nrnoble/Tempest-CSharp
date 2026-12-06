@@ -49,7 +49,7 @@ public static class LevelPolicyValidator
 {
     public static IReadOnlyList<LevelPolicyCapability> InventoryProductionCapabilities()
     {
-        List<LevelPolicyCapability> capabilities = new(33);
+        List<LevelPolicyCapability> capabilities = new(38);
         LevelConfiguration? current = LevelConfiguration.Level1;
 
         while (current is not null)
@@ -64,7 +64,7 @@ public static class LevelPolicyValidator
     public static IReadOnlyList<LevelPolicyIssue> ValidateProduction()
     {
         List<LevelPolicyIssue> issues = new();
-        List<LevelConfiguration> configurations = new(33);
+        List<LevelConfiguration> configurations = new(38);
         LevelConfiguration? current = LevelConfiguration.Level1;
 
         while (current is not null)
@@ -76,20 +76,20 @@ public static class LevelPolicyValidator
         ValidateConfigurations(configurations, issues);
 
         LevelConfiguration last = configurations[^1];
-        if (last.DisplayedLevel != 35)
+        if (last.DisplayedLevel != 38)
         {
             issues.Add(new LevelPolicyIssue(
                 last.DisplayedLevel,
                 "Production terminal boundary",
-                $"Expected the candidate terminal displayed level 35, but found {last.DisplayedLevel}."));
+                $"Expected the candidate terminal displayed level 38, but found {last.DisplayedLevel}."));
         }
 
-        if (LevelProgression.GetProductionLevel(36) is not null)
+        if (LevelProgression.GetProductionLevel(39) is not null)
         {
             issues.Add(new LevelPolicyIssue(
-                36,
+                39,
                 "Unsupported next level",
-                "Level 36 is resolved as a production level; the Level 35 boundary must remain terminal."));
+                "Level 39 is resolved as a production level; the Level 38 boundary must remain terminal."));
         }
 
         return issues;
@@ -165,7 +165,7 @@ public static class LevelPolicyValidator
         }
 
         string[] primaryPolicies = GetPrimaryRomWavePolicies(configuration);
-        if (level is >= 7 and <= 35 && level != 15)
+        if (level is >= 7 and <= 38 && level != 15)
         {
             if (level == 28)
             {
@@ -226,7 +226,7 @@ public static class LevelPolicyValidator
         LevelConfiguration? next = LevelProgression.GetNextProductionLevel(configuration);
         int? effectiveWaveSelectionLevel = GetEffectiveWaveSelectionLevel(configuration, policies);
         Type? waveSelectionType = effectiveWaveSelectionLevel is int waveLevel
-            ? Type.GetType($"{typeof(LevelPolicyValidator).Namespace}.Level{waveLevel}WaveSelection")
+            ? GetWaveSelectionType(waveLevel)
             : null;
         IReadOnlyList<byte> cargoTypes = GetTankerCargoTypes(waveSelectionType);
         IReadOnlyList<TankerCargoSpecies> cargoSpecies =
@@ -291,6 +291,12 @@ public static class LevelPolicyValidator
             policy.AsSpan(prefix.Length, policy.Length - prefix.Length - suffix.Length);
         return int.TryParse(digits, out int level) ? level : null;
     }
+
+    private static Type? GetWaveSelectionType(int effectiveWaveSelectionLevel) =>
+        effectiveWaveSelectionLevel is >= 36 and <= 38
+            ? typeof(Level36Through38WaveSelection)
+            : Type.GetType(
+                $"{typeof(LevelPolicyValidator).Namespace}.Level{effectiveWaveSelectionLevel}WaveSelection");
 
     private static IReadOnlyList<byte> GetTankerCargoTypes(Type? waveSelectionType)
     {

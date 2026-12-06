@@ -21,7 +21,7 @@ public sealed class Level21ProductionTests
             LevelProgression.GetNextProductionLevel(level21));
         Assert.Same(LevelConfiguration.Level23Production,
             LevelProgression.GetProductionLevel(23));
-        Assert.Same(LevelConfiguration.Level35Production,
+        Assert.Same(LevelConfiguration.Level38Production,
             LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level5Production.Definition, level21.Definition);
         Assert.Equal((20, 21, 21, 4, 1, 4, 1),
@@ -44,7 +44,7 @@ public sealed class Level21ProductionTests
         Assert.Equal(24, level21.CurrentLevel.EnemySupply);
         Assert.Equal(16, level21.Spikes.Count);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () =>             new TempestGame(startingProductionLevel: 36));
+            () => new TempestGame(startingProductionLevel: 39));
         Assert.Same(LevelConfiguration.Level22Production,
             LevelProgression.GetDirectStartLevel(22));
     }

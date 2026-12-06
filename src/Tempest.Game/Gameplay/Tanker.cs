@@ -18,7 +18,8 @@ public enum TankerReleaseKind
 public enum TankerCargoSpecies
 {
     Flipper,
-    Fuseball
+    Fuseball,
+    Pulsar
 }
 
 public enum TankerCargoMovementProgram
@@ -79,7 +80,8 @@ public sealed class Tanker : Enemy
         TankerCargoSpecies cargoSpecies = TankerCargoSpecies.Flipper)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(climbSpeed);
-        if (cargoSpecies is not (TankerCargoSpecies.Flipper or TankerCargoSpecies.Fuseball))
+        if (cargoSpecies is not (TankerCargoSpecies.Flipper or TankerCargoSpecies.Fuseball or
+            TankerCargoSpecies.Pulsar))
             throw new ArgumentOutOfRangeException(nameof(cargoSpecies));
         EdgeIndex = edgeIndex;
         OriginalSlotId = originalSlotId;
@@ -230,6 +232,9 @@ public sealed class Tanker : Enemy
         if (configuration.UsesLevel16FlipperCargoReuse)
             return TankerCargoMovementProgram.Repeating24;
         if (configuration.UsesLevel20RomWavePolicy)
+            return TankerCargoMovementProgram.Straight07;
+        if (configuration.UsesLevel36Through38RomWavePolicy &&
+            configuration.BelowRimFlipperProgram == BelowRimFlipperProgram.Straight07)
             return TankerCargoMovementProgram.Straight07;
         if (configuration.BelowRimFlipperProgram ==
             BelowRimFlipperProgram.Level5SpikeSensitive)

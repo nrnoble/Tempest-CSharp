@@ -38,12 +38,18 @@ public sealed class Pulsar : Enemy
         int edgeIndex = 0,
         float height = 0,
         int originalSlotId = -1,
-        PulsarMovementConfiguration? movementConfiguration = null)
+        PulsarMovementConfiguration? movementConfiguration = null,
+        int cargoUnitId = -1)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(edgeIndex);
         ArgumentOutOfRangeException.ThrowIfNegative(height);
         if (height > Level.Depth)
             throw new ArgumentOutOfRangeException(nameof(height));
+        if (cargoUnitId < -1)
+            throw new ArgumentOutOfRangeException(nameof(cargoUnitId));
+        if (originalSlotId >= 0 && cargoUnitId >= 0)
+            throw new ArgumentException(
+                "A Pulsar cannot represent both an original and a Tanker cargo identity.");
 
         PulsarMovementConfiguration movement = movementConfiguration ??
             PulsarMovementConfiguration.Level17Compatibility;
@@ -58,10 +64,13 @@ public sealed class Pulsar : Enemy
         Height = height;
         OriginalSlotId = originalSlotId;
         MovementConfiguration = movement;
+        CargoUnitId = cargoUnitId;
     }
 
     public PulsarState State { get; private set; }
     public int OriginalSlotId { get; private set; }
+    public int CargoUnitId { get; }
+    public bool IsTankerCargo => CargoUnitId >= 0;
     public PulsarMovementConfiguration MovementConfiguration { get; }
     public PulsarState ResumeState => oldState;
     public int TimeToFlip { get; private set; }
@@ -71,6 +80,21 @@ public sealed class Pulsar : Enemy
     public float TurnAngle { get; private set; }
     public float TotalTurnAngle { get; private set; }
     public DirectedLaneTransition? ActiveTransition { get; private set; }
+
+    public static Pulsar CreateTankerCargo(
+        TankerCargoSpawn cargo,
+        int cargoUnitId,
+        PulsarMovementConfiguration movementConfiguration) =>
+        new(cargo.SourceLane, cargo.Height,
+            movementConfiguration: movementConfiguration,
+            cargoUnitId: cargoUnitId);
+
+    public static Pulsar CreateFreshTankerCargo(
+        int edgeIndex,
+        int cargoUnitId,
+        PulsarMovementConfiguration movementConfiguration) =>
+        new(edgeIndex, movementConfiguration: movementConfiguration,
+            cargoUnitId: cargoUnitId);
 
     public void Update(Level level, int playerEdge, Func<int, int, int> randomInclusive,
         bool hurryUp = false, int? pendingGenericOriginalCount = null)

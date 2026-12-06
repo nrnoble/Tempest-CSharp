@@ -136,6 +136,7 @@ public sealed record LevelConfiguration(
         33 => Level33WaveSelection.ShotHoldoffRaw,
         34 => Level34WaveSelection.ShotHoldoffRaw,
         35 => Level35WaveSelection.ShotHoldoffRaw,
+        36 or 37 or 38 => Level36Through38WaveSelection.ShotHoldoffRaw,
         _ => throw new InvalidOperationException(
             $"No arcade Flipper shot holdoff is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -180,11 +181,12 @@ public sealed record LevelConfiguration(
         33 => Level33WaveSelection.DefaultMaximumActiveEnemyShots,
         34 => Level34WaveSelection.DefaultMaximumActiveEnemyShots,
         35 => Level35WaveSelection.DefaultMaximumActiveEnemyShots,
+        36 or 37 or 38 => Level36Through38WaveSelection.DefaultMaximumActiveEnemyShots,
         _ => throw new InvalidOperationException(
             $"No arcade enemy-shot capacity is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
     public float EnemyBulletMovementSpeed =>
-        EffectiveGameplayParameterLevel is >= 21 and <= 35
+        EffectiveGameplayParameterLevel is >= 21 and <= 38
             ? StableHighLevelEnemyBulletMovementSpeed
             : EnemyBullet.DefaultMovementSpeed;
     public FlipperConfiguration Flipper { get; init; } = new(false, 2, 8, 21, 24);
@@ -223,6 +225,11 @@ public sealed record LevelConfiguration(
     public bool UsesLevel33RomWavePolicy { get; init; }
     public bool UsesLevel34RomWavePolicy { get; init; }
     public bool UsesLevel35RomWavePolicy { get; init; }
+    public bool UsesLevel36RomWavePolicy { get; init; }
+    public bool UsesLevel37RomWavePolicy { get; init; }
+    public bool UsesLevel38RomWavePolicy { get; init; }
+    public bool UsesLevel36Through38RomWavePolicy =>
+        UsesLevel36RomWavePolicy || UsesLevel37RomWavePolicy || UsesLevel38RomWavePolicy;
     public bool PreservesCargoIdentityOnDeath { get; init; }
     public bool UsesTypedLevel33Or34CargoPolicy =>
         UsesLevel33RomWavePolicy || UsesLevel34RomWavePolicy;
@@ -287,6 +294,7 @@ public sealed record LevelConfiguration(
         UsesLevel33RomWavePolicy ||
         UsesLevel34RomWavePolicy ||
         UsesLevel35RomWavePolicy ||
+        UsesLevel36Through38RomWavePolicy ||
         UsesLevel11ParameterDevelopmentBaseline ||
         ReferenceEquals(this, Level5Production) ||
         ReferenceEquals(this, Level6Production);
@@ -1529,6 +1537,119 @@ public sealed record LevelConfiguration(
                 Level35WaveSelection.PulsarThresholdRaw, Level.Depth),
             Level35WaveSelection.FixedPulsarMovementSpeed,
             Level35WaveSelection.DeepSidePulsarMovementSpeed)
+    };
+
+    // Levels 36-38 repeat the accepted Levels 4-6 presentations and movement owners.
+    // Their cycle palette and selector identity remain independent of shape reuse.
+    public static LevelConfiguration Level36Production { get; } = new(
+        ProgressionIndex: 35,
+        DisplayedLevel: 36,
+        BoardIndex: 3,
+        PaletteIndex: 2,
+        Definition: Level4Candidate.Definition,
+        Depth: Level.Depth,
+        Position: Level.Position,
+        InitialPlayerLane: 7,
+        InitialPlayerLanePosition: 0.5f,
+        EnemySupply: Level36Through38WaveSelection.OrdinaryEnemySupply,
+        InitialActiveEggCount: 4,
+        ReserveReleaseIntervalTicks: 50,
+        MaximumActiveEggs: 4,
+        MaximumApproachingEggs: 2,
+        HatchSelectionIntervalTicks: 50,
+        SpawnLaneSequence: Array.AsReadOnly(Enumerable.Range(0, 16).ToArray()),
+        EggDirectionSequence: Array.AsReadOnly(new[] { 1, -1 }),
+        ExitPolicy: LevelExitPolicy.Standard,
+        NormalEnemyComposition: LevelEnemyComposition.FlippersTankersAndSpikers)
+    {
+        EffectiveGameplayParameterLevelOverride = 36,
+        Flipper = new(true, Level36Through38WaveSelection.MediumFlipperTankerSpeed, 8, 21, 24),
+        FlipperPivotMode = FlipperPivotGeometry.EndpointHinge,
+        BelowRimFlipperProgram = BelowRimFlipperProgram.Straight07,
+        UsesLevel36RomWavePolicy = true,
+        AllowsOrdinaryFlipperSelection = false,
+        ProgrammedFlipperInitialDirection = 1,
+        StartingSpikeHeight = 20,
+        PreservesCargoIdentityOnDeath = true,
+        PulsarMovement = new(
+            Level36Through38WaveSelection.MapPulsarThresholdToHostHeight(
+                Level36Through38WaveSelection.PulsarThresholdRaw, Level.Depth),
+            Level36Through38WaveSelection.FixedPulsarMovementSpeed,
+            Level36Through38WaveSelection.DeepSidePulsarMovementSpeed)
+    };
+
+    public static LevelConfiguration Level37Production { get; } = new(
+        ProgressionIndex: 36,
+        DisplayedLevel: 37,
+        BoardIndex: 4,
+        PaletteIndex: 2,
+        Definition: Level5Production.Definition,
+        Depth: Level.Depth,
+        Position: Level.Position,
+        InitialPlayerLane: 7,
+        InitialPlayerLanePosition: 0.5f,
+        EnemySupply: Level36Through38WaveSelection.OrdinaryEnemySupply,
+        InitialActiveEggCount: 4,
+        ReserveReleaseIntervalTicks: 50,
+        MaximumActiveEggs: 4,
+        MaximumApproachingEggs: 2,
+        HatchSelectionIntervalTicks: 50,
+        SpawnLaneSequence: Array.AsReadOnly(Enumerable.Range(0, 16).ToArray()),
+        EggDirectionSequence: Array.AsReadOnly(new[] { 1, -1 }),
+        ExitPolicy: LevelExitPolicy.Standard,
+        NormalEnemyComposition: LevelEnemyComposition.FlippersTankersAndSpikers)
+    {
+        EffectiveGameplayParameterLevelOverride = 37,
+        Flipper = new(true, Level36Through38WaveSelection.MediumFlipperTankerSpeed, 8, 21, 24),
+        FlipperPivotMode = FlipperPivotGeometry.EndpointHinge,
+        BelowRimFlipperProgram = BelowRimFlipperProgram.Existing,
+        UsesLevel37RomWavePolicy = true,
+        AllowsOrdinaryFlipperSelection = false,
+        ProgrammedFlipperInitialDirection = 1,
+        StartingSpikeHeight = 20,
+        PreservesCargoIdentityOnDeath = true,
+        PulsarMovement = new(
+            Level36Through38WaveSelection.MapPulsarThresholdToHostHeight(
+                Level36Through38WaveSelection.PulsarThresholdRaw, Level.Depth),
+            Level36Through38WaveSelection.FixedPulsarMovementSpeed,
+            Level36Through38WaveSelection.DeepSidePulsarMovementSpeed)
+    };
+
+    public static LevelConfiguration Level38Production { get; } = new(
+        ProgressionIndex: 37,
+        DisplayedLevel: 38,
+        BoardIndex: 5,
+        PaletteIndex: 2,
+        Definition: Level6Production.Definition,
+        Depth: Level.Depth,
+        Position: Level.Position,
+        InitialPlayerLane: 7,
+        InitialPlayerLanePosition: 0.5f,
+        EnemySupply: Level36Through38WaveSelection.OrdinaryEnemySupply,
+        InitialActiveEggCount: 4,
+        ReserveReleaseIntervalTicks: 50,
+        MaximumActiveEggs: 4,
+        MaximumApproachingEggs: 2,
+        HatchSelectionIntervalTicks: 50,
+        SpawnLaneSequence: Array.AsReadOnly(Enumerable.Range(0, 16).ToArray()),
+        EggDirectionSequence: Array.AsReadOnly(new[] { 1, -1 }),
+        ExitPolicy: LevelExitPolicy.Standard,
+        NormalEnemyComposition: LevelEnemyComposition.FlippersTankersAndSpikers)
+    {
+        EffectiveGameplayParameterLevelOverride = 38,
+        Flipper = new(true, Level36Through38WaveSelection.MediumFlipperTankerSpeed, 8, 21, 24),
+        FlipperPivotMode = FlipperPivotGeometry.EndpointHinge,
+        BelowRimFlipperProgram = BelowRimFlipperProgram.EightAdvanceTurn,
+        UsesLevel38RomWavePolicy = true,
+        AllowsOrdinaryFlipperSelection = false,
+        ProgrammedFlipperInitialDirection = 1,
+        StartingSpikeHeight = 20,
+        PreservesCargoIdentityOnDeath = true,
+        PulsarMovement = new(
+            Level36Through38WaveSelection.MapPulsarThresholdToHostHeight(
+                Level36Through38WaveSelection.PulsarThresholdRaw, Level.Depth),
+            Level36Through38WaveSelection.FixedPulsarMovementSpeed,
+            Level36Through38WaveSelection.DeepSidePulsarMovementSpeed)
     };
 
 }

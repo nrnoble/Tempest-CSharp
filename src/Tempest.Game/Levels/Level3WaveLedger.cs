@@ -217,7 +217,8 @@ public sealed class Level3WaveLedger
     public void CommitOriginalAsTanker(
         int id, TankerCargoSpecies cargoSpecies = TankerCargoSpecies.Flipper)
     {
-        if (cargoSpecies is not (TankerCargoSpecies.Flipper or TankerCargoSpecies.Fuseball))
+        if (cargoSpecies is not (TankerCargoSpecies.Flipper or TankerCargoSpecies.Fuseball or
+            TankerCargoSpecies.Pulsar))
             throw new ArgumentOutOfRangeException(nameof(cargoSpecies));
         OriginalEntry entry = GetOriginal(id);
         if (entry.State != Level3OriginalState.Egg)
@@ -641,7 +642,7 @@ public sealed class Level3WaveLedger
                 GetOriginalType(entry.OwnerOriginalId) != Level3OriginalType.Tanker)
                 throw new InvalidOperationException($"Cargo identity {id} has invalid ownership.");
             if (entry.Species is not
-                (TankerCargoSpecies.Flipper or TankerCargoSpecies.Fuseball))
+                (TankerCargoSpecies.Flipper or TankerCargoSpecies.Fuseball or TankerCargoSpecies.Pulsar))
                 throw new InvalidOperationException($"Cargo identity {id} has an unsupported species.");
 
             if (entry.State == Level3CargoState.Latent &&

@@ -11,7 +11,7 @@ public sealed class LevelPolicyValidatorTests
         IReadOnlyList<LevelPolicyIssue> issues = LevelPolicyValidator.ValidateProduction();
 
         Assert.Empty(issues);
-        Assert.Equal(35, LevelPolicyValidator.InventoryProductionCapabilities().Count);
+        Assert.Equal(38, LevelPolicyValidator.InventoryProductionCapabilities().Count);
     }
 
     [Fact]
@@ -111,9 +111,26 @@ public sealed class LevelPolicyValidatorTests
         Assert.Equal("UsesLevel34RomWavePolicy", level34.PrimaryRomWavePolicy);
         Assert.False(level34.IsTerminal);
         Assert.Equal("UsesLevel35RomWavePolicy", level35.PrimaryRomWavePolicy);
-        Assert.True(level35.IsTerminal);
+        Assert.False(level35.IsTerminal);
+        LevelPolicyCapability level36 = Assert.Single(
+            inventory, capability => capability.DisplayedLevel == 36);
+        LevelPolicyCapability level37 = Assert.Single(
+            inventory, capability => capability.DisplayedLevel == 37);
+        LevelPolicyCapability level38 = Assert.Single(
+            inventory, capability => capability.DisplayedLevel == 38);
+        Assert.Equal("UsesLevel36RomWavePolicy", level36.PrimaryRomWavePolicy);
+        Assert.Equal(36, level36.EffectiveWaveSelectionLevel);
+        Assert.Equal(4, level36.CanonicalPresentationOwner);
+        Assert.Equal(2, level36.PaletteCycleIndex);
+        Assert.False(level36.IsTerminal);
+        Assert.Equal("UsesLevel37RomWavePolicy", level37.PrimaryRomWavePolicy);
+        Assert.Equal(5, level37.CanonicalPresentationOwner);
+        Assert.False(level37.IsTerminal);
+        Assert.Equal("UsesLevel38RomWavePolicy", level38.PrimaryRomWavePolicy);
+        Assert.Equal(6, level38.CanonicalPresentationOwner);
+        Assert.True(level38.IsTerminal);
         Assert.DoesNotContain(inventory,
-            capability => capability.DisplayedLevel >= 36);
+            capability => capability.DisplayedLevel >= 39);
     }
 
     [Fact]
@@ -158,10 +175,10 @@ public sealed class LevelPolicyValidatorTests
         IReadOnlyList<LevelPolicyCapability> inventory =
             LevelPolicyValidator.InventoryProductionCapabilities();
 
-        Assert.Equal(35, inventory.Count);
+        Assert.Equal(38, inventory.Count);
         Assert.All(inventory, capability =>
         {
-            Assert.InRange(capability.DisplayedLevel, 1, 35);
+            Assert.InRange(capability.DisplayedLevel, 1, 38);
             Assert.InRange(capability.OrdinaryEnemySupply, 1, int.MaxValue);
             Assert.True(capability.FlipperShotHoldoffTicks > 0);
             Assert.True(capability.MaximumActiveEnemyShots > 0);

@@ -39,7 +39,7 @@ public sealed class Level20ProductionTests
         Assert.Equal(23, level20.CurrentLevel.EnemySupply);
         Assert.Equal(16, level20.Spikes.Count);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () =>             new TempestGame(startingProductionLevel: 36));
+            () => new TempestGame(startingProductionLevel: 39));
         Assert.Same(LevelConfiguration.Level22Production,
             LevelProgression.GetDirectStartLevel(22));
     }

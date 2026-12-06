@@ -10,7 +10,7 @@ namespace Tempest.Game.Tests;
 public sealed class Level35ProductionTests
 {
     [Fact]
-    public void ProductionIdentityProgressionAndTerminalBoundary()
+    public void ProductionIdentityAndProgressionContinueAfterLevelThirtyFive()
     {
         LevelConfiguration level35 = LevelConfiguration.Level35Production;
 
@@ -18,9 +18,12 @@ public sealed class Level35ProductionTests
         Assert.Same(level35, LevelProgression.GetDirectStartLevel(35));
         Assert.Same(level35,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level34Production));
-        Assert.Null(LevelProgression.GetNextProductionLevel(level35));
-        Assert.Same(level35, LevelProgression.GetLastProductionLevel());
-        Assert.Null(LevelProgression.GetProductionLevel(36));
+        Assert.Same(LevelConfiguration.Level36Production,
+            LevelProgression.GetNextProductionLevel(level35));
+        Assert.Same(LevelConfiguration.Level38Production,
+            LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level36Production,
+            LevelProgression.GetProductionLevel(36));
         Assert.Equal((34, 35, 35, 2, 2, 3),
             (level35.ProgressionIndex, level35.DisplayedLevel,
              level35.EffectiveGameplayParameterLevel, level35.BoardIndex,
@@ -33,8 +36,9 @@ public sealed class Level35ProductionTests
         Assert.True(DebugController.TryParseStartingLevel(
             ["--level", "35"], out int? legacyLevel, out _));
         Assert.Equal(35, legacyLevel);
-        Assert.False(DebugController.TryParseStartingLevel(
-            ["--start-level", "36"], out _, out _));
+        Assert.True(DebugController.TryParseStartingLevel(
+            ["--start-level", "36"], out int? nextStartLevel, out _));
+        Assert.Equal(36, nextStartLevel);
     }
 
     [Fact]
@@ -120,7 +124,7 @@ public sealed class Level35ProductionTests
         Assert.Empty(LevelPolicyValidator.ValidateProduction());
         IReadOnlyList<LevelPolicyCapability> capabilities =
             LevelPolicyValidator.InventoryProductionCapabilities();
-        Assert.Equal(35, capabilities.Count);
+        Assert.Equal(38, capabilities.Count);
 
         LevelPolicyCapability level35 = Assert.Single(
             capabilities, capability => capability.DisplayedLevel == 35);
@@ -131,9 +135,9 @@ public sealed class Level35ProductionTests
         Assert.Equal(3, level35.CanonicalPresentationOwner);
         Assert.Equal(2, level35.ShapeRow);
         Assert.Equal(2, level35.PaletteCycleIndex);
-        Assert.True(level35.IsTerminal);
+        Assert.False(level35.IsTerminal);
         Assert.DoesNotContain(capabilities,
-            capability => capability.DisplayedLevel >= 36);
+            capability => capability.DisplayedLevel >= 39);
     }
 
     [Fact]

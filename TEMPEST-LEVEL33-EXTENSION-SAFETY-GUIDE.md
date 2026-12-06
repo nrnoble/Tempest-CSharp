@@ -1,7 +1,7 @@
-# Level 35+ Extension-Safety Guide
+# Level 38+ Extension-Safety Guide
 
 This guide establishes the decisions required before implementing a future
-production level. Level 35 is now accepted production. Level 36+ remains
+production level. Levels 1-38 are accepted production. Level 39+ remains
 unsupported until a separately authorized milestone with independent evidence.
 
 ## 1. Establish identity and authority
