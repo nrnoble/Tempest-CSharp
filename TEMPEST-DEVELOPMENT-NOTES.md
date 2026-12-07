@@ -8,9 +8,9 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-38.
+- Accepted production: Levels 1-43.
 - Current candidate: none.
-- Terminal supported level: Level 38.
+- Terminal supported level: Level 43.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
 - Level 31: manually accepted for production.
@@ -21,7 +21,12 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 - Level 36: manually accepted for production.
 - Level 37: manually accepted for production.
 - Level 38: manually accepted for production.
-- Level 39+: unsupported.
+- Level 39: manually accepted for production.
+- Level 40: manually accepted for production.
+- Level 41: manually accepted for production.
+- Level 42: manually accepted for production.
+- Level 43: manually accepted for production.
+- Level 44+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5801,3 +5806,39 @@ TRANSLATIONS. Pulsar-cargo rarity remains UNKNOWN; no rarity, occupancy
 hypothesis, or weighting rule is implemented. Exact final ROM species totals
 and exact ROM minimum/maximum consumption remain non-blocking unresolved
 fidelity questions.
+
+## Accepted production Levels 39-43 (2026-12-06)
+
+**MANUAL ACCEPTANCE — PASS:** Neal reports final Level 43 gameplay acceptance
+after both Spiker corrections. Levels 39-42 and the rest of Level 43 had
+already passed manual gameplay testing. Levels 1-43 are accepted production;
+Level 43 is terminal and Level 44+ remains unsupported.
+
+**CONFIGURATION:** Levels 39-43 use displayed/progression/effective identities
+39/38/39 through 43/42/43, canonical presentation owners 7-11, and palette
+cycle 2. Ordinary supply is 31 for Levels 39-40 and 35 for Levels 41-43.
+Each uses the seven-slot physical/project envelope and the default 20-unit
+starting Spikes. Maximum Tankers are 2 throughout; maximum Spikers are zero
+for Levels 39-42 and one for Level 43. Maximum Pulsars are 3 on Level 39 and
+5 on Levels 40-43; maximum Fuseballs are 5 on Level 39 and 3 on Levels 40-43.
+Level 43's accepted configuration is MaximumTankers = 2, default Spikes,
+MaximumSpikers = 1, MaximumPulsars = 5, and MaximumFuseballs = 3.
+
+**ROM DATA AND TRANSLATIONS:** ROM-backed ordinary-supply and cargo-vector
+data remain distinct from host mappings. Level 39's cargo vector is
+`[0x01, 0x01, 0x03, 0x03]`; Levels 40-43 use
+`[0x01, 0x01, 0x02, 0x03]`. Cargo identities are typed homogeneous pairs;
+Pulsar-cargo rarity and exact final variable whole-wave species totals remain
+UNKNOWN. The repeated canonical presentation, seven-slot envelope, default
+Spike-height mapping, and practical host speeds remain project translations
+or accepted repeated behavior, not literal ROM storage requirements.
+
+**LEVEL 43 SPIKER — ARCADE-OBSERVED / SUPPLIED BY NEAL:** At most one Spiker
+is present at a time. Once growth begins, it continues toward maximum height
+unless a Blaster shot destroys the Spiker first; it does not voluntarily make
+shorter growth attempts. After a surviving Spiker returns to the bottom, it
+selects a new lane for its next climb rather than repeatedly cycling in the
+same lane. The accepted C# translation tracks selected lanes for that Spiker
+identity, avoids reusing a lane until all playable lanes have been selected,
+then begins a new cycle. Spinner control is accepted as correct; the earlier
+suspected reversal was withdrawn.

@@ -16,11 +16,14 @@ public enum SpikerState
 /// </summary>
 public sealed class Spiker : Enemy
 {
+    private readonly HashSet<int> selectedEdgeIndices = [];
+
     public Spiker(int edgeIndex = 0, float speed = 3, int originalSlotId = -1)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(speed);
         ArgumentOutOfRangeException.ThrowIfLessThan(originalSlotId, -1);
         EdgeIndex = edgeIndex;
+        selectedEdgeIndices.Add(edgeIndex);
         Speed = speed;
         OriginalSlotId = originalSlotId;
     }
@@ -35,6 +38,7 @@ public sealed class Spiker : Enemy
     public EnemyBullet? Update(Level level, Func<bool> shouldRetreat,
         Func<int, int, int>? randomInclusive = null,
         bool allowGrowthRetreatShot = true,
+        bool allowInterimGrowthRetreat = true,
         float enemyBulletMovementSpeed = EnemyBullet.DefaultMovementSpeed)
     {
         Rotation = (Rotation + 45) % 360;
@@ -56,7 +60,8 @@ public sealed class Spiker : Enemy
                     {
                         spike.Height = Height - 4;
                         Growth += Speed;
-                        if (Growth > 100 && shouldRetreat())
+                        if (allowInterimGrowthRetreat &&
+                            Growth > 100 && shouldRetreat())
                         {
                             State = SpikerState.Retreating;
                             if (allowGrowthRetreatShot &&
@@ -109,7 +114,32 @@ public sealed class Spiker : Enemy
             throw new InvalidOperationException(
                 "Only a Spiker at its retreat endpoint can restart its pending-supply lifecycle.");
 
-        // PROJECT TRANSLATION: retain the live identity without inventing the ROM's lane hop.
+        Growth = 0;
+        State = SpikerState.Building;
+    }
+
+    public void RestartForPendingSupplyAtNextUnselectedLane(
+        int playableLaneCount,
+        Func<int, int, int> randomInclusive)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(playableLaneCount);
+        ArgumentNullException.ThrowIfNull(randomInclusive);
+
+        if (State != SpikerState.ReturnedToReserve)
+            throw new InvalidOperationException(
+                "Only a Spiker at its retreat endpoint can restart its pending-supply lifecycle.");
+
+        int[] candidates = Enumerable.Range(0, playableLaneCount)
+            .Where(lane => !selectedEdgeIndices.Contains(lane))
+            .ToArray();
+        if (candidates.Length == 0)
+        {
+            selectedEdgeIndices.Clear();
+            candidates = Enumerable.Range(0, playableLaneCount).ToArray();
+        }
+
+        EdgeIndex = candidates[randomInclusive(0, candidates.Length - 1)];
+        selectedEdgeIndices.Add(EdgeIndex);
         Growth = 0;
         State = SpikerState.Building;
     }

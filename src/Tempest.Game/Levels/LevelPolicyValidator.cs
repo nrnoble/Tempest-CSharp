@@ -49,7 +49,7 @@ public static class LevelPolicyValidator
 {
     public static IReadOnlyList<LevelPolicyCapability> InventoryProductionCapabilities()
     {
-        List<LevelPolicyCapability> capabilities = new(38);
+        List<LevelPolicyCapability> capabilities = new(43);
         LevelConfiguration? current = LevelConfiguration.Level1;
 
         while (current is not null)
@@ -64,7 +64,7 @@ public static class LevelPolicyValidator
     public static IReadOnlyList<LevelPolicyIssue> ValidateProduction()
     {
         List<LevelPolicyIssue> issues = new();
-        List<LevelConfiguration> configurations = new(38);
+        List<LevelConfiguration> configurations = new(43);
         LevelConfiguration? current = LevelConfiguration.Level1;
 
         while (current is not null)
@@ -76,20 +76,20 @@ public static class LevelPolicyValidator
         ValidateConfigurations(configurations, issues);
 
         LevelConfiguration last = configurations[^1];
-        if (last.DisplayedLevel != 38)
+        if (last.DisplayedLevel != 43)
         {
             issues.Add(new LevelPolicyIssue(
                 last.DisplayedLevel,
                 "Production terminal boundary",
-                $"Expected the candidate terminal displayed level 38, but found {last.DisplayedLevel}."));
+                $"Expected the candidate terminal displayed level 43, but found {last.DisplayedLevel}."));
         }
 
-        if (LevelProgression.GetProductionLevel(39) is not null)
+        if (LevelProgression.GetProductionLevel(44) is not null)
         {
             issues.Add(new LevelPolicyIssue(
-                39,
+                44,
                 "Unsupported next level",
-                "Level 39 is resolved as a production level; the Level 38 boundary must remain terminal."));
+                "Level 44 is resolved as a production level; the Level 43 boundary must remain terminal."));
         }
 
         return issues;
@@ -165,7 +165,7 @@ public static class LevelPolicyValidator
         }
 
         string[] primaryPolicies = GetPrimaryRomWavePolicies(configuration);
-        if (level is >= 7 and <= 38 && level != 15)
+        if (level is >= 7 and <= 43 && level != 15)
         {
             if (level == 28)
             {
@@ -228,9 +228,14 @@ public static class LevelPolicyValidator
         Type? waveSelectionType = effectiveWaveSelectionLevel is int waveLevel
             ? GetWaveSelectionType(waveLevel)
             : null;
-        IReadOnlyList<byte> cargoTypes = GetTankerCargoTypes(waveSelectionType);
+        IReadOnlyList<byte> cargoTypes = effectiveWaveSelectionLevel is >= 39 and <= 43
+            ? Level39Through43WaveSelection.TankerCargoTypeVector(configuration.DisplayedLevel)
+                .Distinct().ToArray()
+            : GetTankerCargoTypes(waveSelectionType);
         IReadOnlyList<TankerCargoSpecies> cargoSpecies =
-            GetTankerCargoSpecies(waveSelectionType);
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.SupportedTankerCargoSpecies(configuration.DisplayedLevel)
+                : GetTankerCargoSpecies(waveSelectionType);
 
         return new LevelPolicyCapability(
             configuration.DisplayedLevel,
@@ -240,17 +245,39 @@ public static class LevelPolicyValidator
             effectiveWaveSelectionLevel,
             configuration.EnemySupply,
             GetNullableWaveSelectionConstant(waveSelectionType, "MaximumActiveEnemies"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumPhysicalEnemySlots"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MinimumFlippers"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumFlippers"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MinimumTankers"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumTankers"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MinimumSpikers"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumSpikers"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MinimumPulsars"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumPulsars"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MinimumFuseballs"),
-            GetNullableWaveSelectionConstant(waveSelectionType, "MaximumFuseballs"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MaximumPhysicalEnemySlots
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MaximumPhysicalEnemySlots"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MinimumFlippers
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MinimumFlippers"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MaximumFlippers
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MaximumFlippers"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MinimumTankers
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MinimumTankers"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MaximumTankers
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MaximumTankers"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MinimumSpikers(configuration.DisplayedLevel)
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MinimumSpikers"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MaximumSpikers(configuration.DisplayedLevel)
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MaximumSpikers"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MinimumPulsars
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MinimumPulsars"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MaximumPulsars(configuration.DisplayedLevel)
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MaximumPulsars"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MinimumFuseballs
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MinimumFuseballs"),
+            effectiveWaveSelectionLevel is >= 39 and <= 43
+                ? Level39Through43WaveSelection.MaximumFuseballs(configuration.DisplayedLevel)
+                : GetNullableWaveSelectionConstant(waveSelectionType, "MaximumFuseballs"),
             cargoTypes,
             cargoSpecies,
             configuration.FlipperPivotMode,
@@ -295,6 +322,8 @@ public static class LevelPolicyValidator
     private static Type? GetWaveSelectionType(int effectiveWaveSelectionLevel) =>
         effectiveWaveSelectionLevel is >= 36 and <= 38
             ? typeof(Level36Through38WaveSelection)
+            : effectiveWaveSelectionLevel is >= 39 and <= 43
+            ? typeof(Level39Through43WaveSelection)
             : Type.GetType(
                 $"{typeof(LevelPolicyValidator).Namespace}.Level{effectiveWaveSelectionLevel}WaveSelection");
 

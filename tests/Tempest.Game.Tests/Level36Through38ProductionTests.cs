@@ -41,10 +41,11 @@ public sealed class Level36Through38ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level36Production));
         Assert.Same(LevelConfiguration.Level38Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level37Production));
-        Assert.Null(LevelProgression.GetNextProductionLevel(LevelConfiguration.Level38Production));
-        Assert.Null(LevelProgression.GetProductionLevel(39));
-        Assert.Same(LevelConfiguration.Level38Production,
+        Assert.Same(LevelConfiguration.Level39Production,
+            LevelProgression.GetNextProductionLevel(LevelConfiguration.Level38Production));
+        Assert.Same(LevelConfiguration.Level43Production,
             LevelProgression.GetLastProductionLevel());
+        Assert.Null(LevelProgression.GetProductionLevel(44));
 
         Assert.Same(LevelConfiguration.Level4Candidate.Definition,
             LevelConfiguration.Level36Production.Definition);
@@ -158,7 +159,7 @@ public sealed class Level36Through38ProductionTests
     }
 
     [Fact]
-    public void NaturalProgressionAndDirectStartStopAtLevelThirtyEight()
+    public void NaturalProgressionAndDirectStartStopAtLevelFortyThree()
     {
         TempestGame game = new(
             startingProductionLevel: 35, startingLives: 5, invincible: true);
@@ -166,7 +167,12 @@ public sealed class Level36Through38ProductionTests
         [
             LevelConfiguration.Level36Production,
             LevelConfiguration.Level37Production,
-            LevelConfiguration.Level38Production
+            LevelConfiguration.Level38Production,
+            LevelConfiguration.Level39Production,
+            LevelConfiguration.Level40Production,
+            LevelConfiguration.Level41Production,
+            LevelConfiguration.Level42Production,
+            LevelConfiguration.Level43Production
         ];
 
         foreach (LevelConfiguration expected in expectedLevels)
@@ -185,12 +191,12 @@ public sealed class Level36Through38ProductionTests
         }
 
         Assert.True(DebugController.TryParseStartingLevel(
-            ["--start-level", "38"], out int? startLevel, out _));
-        Assert.Equal(38, startLevel);
+            ["--start-level", "43"], out int? startLevel, out _));
+        Assert.Equal(43, startLevel);
         Assert.True(DebugController.TryParseStartingLevel(
-            ["--level", "38"], out int? legacyStartLevel, out _));
-        Assert.Equal(38, legacyStartLevel);
+            ["--level", "43"], out int? legacyStartLevel, out _));
+        Assert.Equal(43, legacyStartLevel);
         Assert.False(DebugController.TryParseStartingLevel(
-            ["--start-level", "39"], out _, out _));
+            ["--start-level", "44"], out _, out _));
     }
 }

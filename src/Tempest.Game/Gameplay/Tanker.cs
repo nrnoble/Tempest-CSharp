@@ -236,6 +236,19 @@ public sealed class Tanker : Enemy
         if (configuration.UsesLevel36Through38RomWavePolicy &&
             configuration.BelowRimFlipperProgram == BelowRimFlipperProgram.Straight07)
             return TankerCargoMovementProgram.Straight07;
+        if (configuration.UsesLevel39Through43RomWavePolicy)
+        {
+            return configuration.BelowRimFlipperProgram switch
+            {
+                BelowRimFlipperProgram.Straight07 =>
+                    TankerCargoMovementProgram.Straight07,
+                BelowRimFlipperProgram.PlayerRelativeFlipAwayFourAdvance =>
+                    TankerCargoMovementProgram.PlayerRelativeFlipAwayFourAdvance,
+                BelowRimFlipperProgram.Level11Repeating24 =>
+                    TankerCargoMovementProgram.Repeating24,
+                _ => TankerCargoMovementProgram.Existing
+            };
+        }
         if (configuration.BelowRimFlipperProgram ==
             BelowRimFlipperProgram.Level5SpikeSensitive)
             return TankerCargoMovementProgram.Existing;

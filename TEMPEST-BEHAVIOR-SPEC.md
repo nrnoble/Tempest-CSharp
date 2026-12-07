@@ -4726,4 +4726,48 @@ mixed Tanker cargo is not permitted.
 
 Level 35 naturally progresses through ExitZoom to Level 36. Level 36 progresses
 to Level 37 and Level 37 progresses to Level 38. Level 38 is direct-startable
-and terminal; Level 39+ remains unsupported.
+and naturally progresses to Level 39.
+
+## Accepted production Levels 39-43
+
+**MANUAL ACCEPTANCE — PASS:** Neal reports final Level 43 gameplay acceptance
+after the continuous-growth and lane-selection corrections. Levels 39-42 and
+the remaining Level 43 gameplay had already passed manual testing. Levels
+1-43 are accepted production. Level 43 is terminal; Level 44+ remains
+unsupported.
+
+**IDENTITY AND PRESENTATION:** Displayed/progression/effective identities are
+39/38/39 through 43/42/43. Canonical presentation owners are Levels 7-11
+(shape rows 6-10; Boards 6-10); persistent gameplay colors use palette cycle 2.
+This repeated presentation does not imply shared level identity or wave data.
+
+**SUPPLY AND CONFIGURATION:** ROM-backed ordinary original supply is 31 for
+Levels 39-40 and 35 for Levels 41-43. The physical/project envelope is seven.
+Each level uses the accepted default 20-host-unit starting Spikes. Maximum
+Tankers are 2 throughout. Maximum Spikers are 0 on Levels 39-42 and 1 on
+Level 43. Maximum Pulsars are 3 on Level 39 and 5 on Levels 40-43; maximum
+Fuseballs are 5 on Level 39 and 3 on Levels 40-43. Level 43's accepted
+configuration is MaximumTankers = 2, default Spikes, MaximumSpikers = 1,
+MaximumPulsars = 5, and MaximumFuseballs = 3.
+
+**CARGO AND COMPOSITION:** The Level 39 cargo vector is
+`[0x01, 0x01, 0x03, 0x03]`; Levels 40-43 use
+`[0x01, 0x01, 0x02, 0x03]`. Tankers own two typed identities of a permitted
+homogeneous species pair. Availability/minima drive variable admission rather
+than a fixed whole-wave species tuple. Pulsar-cargo rarity and exact final
+variable species totals remain UNKNOWN; they are not inferred from visible
+actors or invented as configuration rules.
+
+**LEVEL 43 SPIKER — ARCADE-OBSERVED / SUPPLIED BY NEAL:** At most one Spiker
+is present at a time. A Spiker that begins growing continues toward maximum
+height unless a Blaster shot destroys it first; it does not make voluntary
+shorter growth attempts. After a surviving Spiker returns to the bottom, it
+selects a new lane for its next climb instead of repeatedly cycling in the
+same lane. The accepted C# PROJECT TRANSLATION tracks selected lanes for that
+Spiker identity and avoids reuse until all playable lanes have been visited,
+then starts another cycle. This exact 16-lane cycle is the accepted host
+implementation; the arcade observation establishes the changed lane on
+re-entry, not ROM storage or a byte-for-byte lane-selection algorithm.
+
+Spinner control is accepted as correct. The earlier suspected reversed-spinner
+concern was withdrawn and is not an accepted behavior or production change.

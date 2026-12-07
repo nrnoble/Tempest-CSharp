@@ -106,5 +106,15 @@ public static class LevelProgression
                                                                                                                                                             ? LevelConfiguration.Level37Production
                                                                                                                                                             : ReferenceEquals(current, LevelConfiguration.Level37Production)
                                                                                                                                                                 ? LevelConfiguration.Level38Production
+                                                                                                                                                                 : ReferenceEquals(current, LevelConfiguration.Level38Production)
+                                                                                                                                                                     ? LevelConfiguration.Level39Production
+                                                                                                                                                                     : ReferenceEquals(current, LevelConfiguration.Level39Production)
+                                                                                                                                                                         ? LevelConfiguration.Level40Production
+                                                                                                                                                                         : ReferenceEquals(current, LevelConfiguration.Level40Production)
+                                                                                                                                                                             ? LevelConfiguration.Level41Production
+                                                                                                                                                                             : ReferenceEquals(current, LevelConfiguration.Level41Production)
+                                                                                                                                                                                 ? LevelConfiguration.Level42Production
+                                                                                                                                                                                 : ReferenceEquals(current, LevelConfiguration.Level42Production)
+                                                                                                                                                                                     ? LevelConfiguration.Level43Production
                                                                                                                                                     : null;
 }

@@ -25,7 +25,7 @@ public sealed class Level33ProductionTests
             LevelProgression.GetNextProductionLevel(level33));
         Assert.Same(LevelConfiguration.Level35Production,
             LevelProgression.GetProductionLevel(35));
-        Assert.Same(LevelConfiguration.Level38Production,
+        Assert.Same(LevelConfiguration.Level43Production,
             LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level1.Definition, level33.Definition);
         Assert.Equal((32, 33, 33, 0, 2, 0, 1, 2),
@@ -67,9 +67,9 @@ public sealed class Level33ProductionTests
             ["--level", "33"], out int? legacyLevel, out _));
         Assert.Equal(33, legacyLevel);
         Assert.False(DebugController.TryParseStartingLevel(
-            ["--start-level", "39"], out _, out _));
+            ["--start-level", "44"], out _, out _));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new TempestGame(startingProductionLevel: 39));
+            () => new TempestGame(startingProductionLevel: 44));
 
         TempestGame game = new(startingProductionLevel: 32, startingLives: 5);
         game.Spikes.Single(spike => spike.EdgeIndex == game.Player.EdgeIndex).Height = 0;
@@ -265,7 +265,7 @@ public sealed class Level33ProductionTests
 
         IReadOnlyList<LevelPolicyCapability> capabilities =
             LevelPolicyValidator.InventoryProductionCapabilities();
-        Assert.Equal(38, capabilities.Count);
+        Assert.Equal(43, capabilities.Count);
 
         LevelPolicyCapability level32 = Assert.Single(
             capabilities, capability => capability.DisplayedLevel == 32);

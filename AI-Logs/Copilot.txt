@@ -247,3 +247,18 @@ Straight07 re-entry starts on its straight-climb leg. The cycle-2 palette and
 Fuseball Tanker marker remain project translations. Player-shot colors are
 cycle-owned but currently equal across cycles; arcade per-cycle shot-color
 fidelity remains deferred.
+
+## 2026-12-06 - Level 43 final closeout
+
+LEVEL 43 MANUAL GAMEPLAY ACCEPTANCE - PASS. Neal accepted the final
+Levels 39-43 production candidate after the Level 43 continuous-Spike-growth
+and lane-selection/re-entry corrections. Levels 1-43 are accepted production;
+Level 43 is terminal and Level 44+ remains unsupported. Level 43 uses two
+maximum Tankers, default starting Spikes, one maximum Spiker, five maximum
+Pulsars, and three maximum Fuseballs. Its Spiker grows continuously toward
+maximum height unless destroyed by a Blaster shot; after returning to the
+bottom, it selects a new lane for its next climb. Spinner control is accepted
+as correct; the earlier suspected reversal was withdrawn. Exact variable
+whole-wave species totals and Pulsar-cargo rarity remain unresolved. Detailed
+evidence, validation, commit, push, and remote-verification results are in
+`AI-Logs/Reports/2026-12-06-level43-final-closeout-report.md`.
