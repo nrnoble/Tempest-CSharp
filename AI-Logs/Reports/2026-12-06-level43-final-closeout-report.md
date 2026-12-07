@@ -4,9 +4,9 @@ Date: 2026-12-06
 
 ## Executive summary
 
-**Status:** Manual acceptance reported by Neal; required automated validation
-passes. Final selective staging, commit, push, and independent remote
-verification are pending.
+**Status:** Manual acceptance, required validation, production commit, push,
+and independent remote verification **PASS**. This report synchronization is
+the only post-production commit and changes no application source or tests.
 
 This closes the accepted Levels 39-43 production milestone. No new gameplay
 behavior was implemented during this closeout, no interactive game was
@@ -131,21 +131,94 @@ normalization records are excluded.
 
 ## Staging and Git disposition
 
-No files have been staged, committed, or pushed yet. The intended stage is
-limited to the accepted Levels 39-43 source/tests, required documentation,
-the final closeout prompt/report, and the six associated Levels 39-43
-prompt/report pairs. It excludes `.gitignore`, `.cursor/`, workspace
-normalization records, and generated test diagnostics.
+**Staged diff review — PASS.** Exactly the following 55 authorized milestone
+files were staged and committed. `.gitignore`, `.cursor/`, workspace
+normalization records, and existing test diagnostics were excluded.
 
-Planned production commit message: `Complete accepted Levels 39-43 production`
+```text
+.github/copilot-instructions.md
+AI-Logs/Copilot.txt
+AI-Logs/Prompts/2026-12-06-level39-43-bounded-production-implementation-prompt.md
+AI-Logs/Prompts/2026-12-06-level39-43-tanker-cargo-identity-crash-correction-prompt.md
+AI-Logs/Prompts/2026-12-06-level43-final-closeout-prompt.md
+AI-Logs/Prompts/2026-12-06-level43-level27-spiker-behavior-reuse-correction-prompt.md
+AI-Logs/Prompts/2026-12-06-level43-missing-spiker-production-correction-prompt.md
+AI-Logs/Prompts/2026-12-06-level43-spiker-continuous-growth-correction-prompt.md
+AI-Logs/Prompts/2026-12-06-level43-spiker-lane-cycle-correction-prompt.md
+AI-Logs/Reports/2026-12-06-level39-43-bounded-production-implementation-report.md
+AI-Logs/Reports/2026-12-06-level39-43-tanker-cargo-identity-crash-correction-report.md
+AI-Logs/Reports/2026-12-06-level43-final-closeout-report.md
+AI-Logs/Reports/2026-12-06-level43-level27-spiker-behavior-reuse-correction-report.md
+AI-Logs/Reports/2026-12-06-level43-missing-spiker-production-correction-report.md
+AI-Logs/Reports/2026-12-06-level43-spiker-continuous-growth-correction-report.md
+AI-Logs/Reports/2026-12-06-level43-spiker-lane-cycle-correction-report.md
+TEMPEST-BEHAVIOR-SPEC.md
+TEMPEST-DEVELOPMENT-NOTES.md
+src/Tempest.Game/Gameplay/Spiker.cs
+src/Tempest.Game/Gameplay/Tanker.cs
+src/Tempest.Game/Levels/Level39Through43WaveSelection.cs
+src/Tempest.Game/Levels/LevelConfiguration.cs
+src/Tempest.Game/Levels/LevelPolicyValidator.cs
+src/Tempest.Game/Levels/LevelProgression.cs
+src/Tempest.Game/TempestGame.cs
+tests/Tempest.Game.Tests/DebugControllerTests.cs
+tests/Tempest.Game.Tests/DirectLevelStartupTests.cs
+tests/Tempest.Game.Tests/InputDiagnosticTests.cs
+tests/Tempest.Game.Tests/InvincibleDiagnosticsTests.cs
+tests/Tempest.Game.Tests/Level12ProductionTests.cs
+tests/Tempest.Game.Tests/Level13ProductionTests.cs
+tests/Tempest.Game.Tests/Level15TubeCandidateTests.cs
+tests/Tempest.Game.Tests/Level20ProductionTests.cs
+tests/Tempest.Game.Tests/Level21ProductionTests.cs
+tests/Tempest.Game.Tests/Level22ProductionTests.cs
+tests/Tempest.Game.Tests/Level23ProductionTests.cs
+tests/Tempest.Game.Tests/Level24ProductionTests.cs
+tests/Tempest.Game.Tests/Level25ProductionTests.cs
+tests/Tempest.Game.Tests/Level26ProductionTests.cs
+tests/Tempest.Game.Tests/Level27ProductionTests.cs
+tests/Tempest.Game.Tests/Level28ProductionTests.cs
+tests/Tempest.Game.Tests/Level29ProductionTests.cs
+tests/Tempest.Game.Tests/Level30ProductionTests.cs
+tests/Tempest.Game.Tests/Level31ProductionTests.cs
+tests/Tempest.Game.Tests/Level32ProductionTests.cs
+tests/Tempest.Game.Tests/Level33ProductionTests.cs
+tests/Tempest.Game.Tests/Level34ProductionTests.cs
+tests/Tempest.Game.Tests/Level35ProductionTests.cs
+tests/Tempest.Game.Tests/Level36Through38ProductionTests.cs
+tests/Tempest.Game.Tests/Level39Through43ProductionTests.cs
+tests/Tempest.Game.Tests/Level39Through43TankerCargoIdentityTests.cs
+tests/Tempest.Game.Tests/LevelConfigurationTests.cs
+tests/Tempest.Game.Tests/LevelPolicyValidatorTests.cs
+tests/Tempest.Game.Tests/RomPresentationMetadataTests.cs
+tests/Tempest.Game.Tests/StartLevelTests.cs
+```
 
-Commit SHA, staged paths, push result, independent GitHub verification, final
-branch/HEAD/upstream, and final index/worktree state will be synchronized into
-this report after the production commit and remote verification.
+**Production commit:** `ae5a6cca5bdfc246af5373dbaf1ccfc93003aff2`
+(`Complete accepted Levels 39-43 production`).
 
-## Remaining issues and next step
+**Push — PASS:** `git push origin master` updated remote `master` from
+`bcccb4e` to `ae5a6cc` without force or history rewrite.
+
+**Independent GitHub verification — PASS:** GitHub commit lookup for both
+remote `master` and the exact production SHA returned
+`ae5a6cca5bdfc246af5373dbaf1ccfc93003aff2`. The remote commit response
+listed the expected 55 milestone files, including the Level 43 behavior
+documents, source/tests, and final closeout report. Commit stats were 5,219
+insertions and 100 deletions.
+
+At production-push verification, local `master` HEAD and `origin/master`
+matched the production SHA; ahead/behind was 0/0 and the index was empty.
+The unrelated `.gitignore` modification, `.cursor/`, workspace-normalization
+records, and test-result diagnostics remained untouched. The report-only
+synchronization is a one-file, documentation-only direct descendant of the
+production commit and does not alter source or tests. After the synchronization
+push, local `master` and `origin/master` are aligned; the index is empty,
+and the unrelated files above remain untouched. The final HEAD is this
+report-only follow-up; its SHA is available in Git history and in the final
+closeout response. No third self-referential report commit was created.
+Level 44 work was not started.
+
+## Remaining issues
 
 No required validation blocker remains. The known composition uncertainties
-are non-blocking and remain documented. Proceed with exact-path staging,
-staged diff review, production commit, push to `origin/master`, and independent
-GitHub verification. Do not start Level 44.
+are non-blocking and remain documented. The final manual acceptance is PASS.
