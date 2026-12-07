@@ -47,9 +47,11 @@ public static class Level39Through43WaveSelection
         {
             39 or 40 => 31,
             41 or 42 or 43 => 35,
+            44 or 45 or 46 or 47 or 48 =>
+                Level44Through48WaveSelection.OrdinaryEnemySupply(displayedLevel),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Ordinary enemy supply is only configured for Levels 39-43.")
+                "Ordinary enemy supply is only configured for Levels 39-48.")
         };
 
     public static int MaximumPulsars(int displayedLevel) =>
@@ -57,9 +59,11 @@ public static class Level39Through43WaveSelection
         {
             39 => 3,
             40 or 41 or 42 or 43 => 5,
+            44 or 45 or 46 or 47 or 48 =>
+                Level44Through48WaveSelection.MaximumPulsars(displayedLevel),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Pulsar maximum is only configured for Levels 39-43.")
+                "Pulsar maximum is only configured for Levels 39-48.")
         };
 
     public static int MaximumFuseballs(int displayedLevel) =>
@@ -67,9 +71,11 @@ public static class Level39Through43WaveSelection
         {
             39 => 5,
             40 or 41 or 42 or 43 => 3,
+            44 or 45 or 46 or 47 or 48 =>
+                Level44Through48WaveSelection.MaximumFuseballs(displayedLevel),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Fuseball maximum is only configured for Levels 39-43.")
+                "Fuseball maximum is only configured for Levels 39-48.")
         };
 
     public static int MaximumSpikers(int displayedLevel) =>
@@ -77,9 +83,11 @@ public static class Level39Through43WaveSelection
         {
             39 or 40 or 41 or 42 => 0,
             43 => 1,
+            44 or 45 or 46 or 47 or 48 =>
+                Level44Through48WaveSelection.MaximumSpikers,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Spiker maximum is only configured for Levels 39-43.")
+                "Spiker maximum is only configured for Levels 39-48.")
         };
 
     public static int MinimumSpikers(int displayedLevel) =>
@@ -89,9 +97,11 @@ public static class Level39Through43WaveSelection
             // Level 43 reuses Level 27's required-Spiker production semantics:
             // establish a Spiker before remaining species selection.
             43 => 1,
+            44 or 45 or 46 or 47 or 48 =>
+                Level44Through48WaveSelection.MinimumSpikers,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Spiker minimum is only configured for Levels 39-43.")
+                "Spiker minimum is only configured for Levels 39-48.")
         };
 
     private static readonly IReadOnlyList<byte> Level39Cargo =
@@ -105,9 +115,11 @@ public static class Level39Through43WaveSelection
         {
             39 => Level39Cargo,
             40 or 41 or 42 or 43 => Level40Through43Cargo,
+            44 or 45 or 46 or 47 or 48 =>
+                Level44Through48WaveSelection.TankerCargoTypeVector(displayedLevel),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Tanker cargo is only configured for Levels 39-43.")
+                "Tanker cargo is only configured for Levels 39-48.")
         };
 
     public static IReadOnlyList<TankerCargoSpecies> SupportedTankerCargoSpecies(
@@ -127,6 +139,19 @@ public static class Level39Through43WaveSelection
         int activeFlipperUnits,
         int activeEnemyUnits)
     {
+        if (displayedLevel is >= 44 and <= 48)
+        {
+            return Level44Through48WaveSelection.SelectOriginalType(
+                randomInclusive,
+                displayedLevel,
+                activeTankers,
+                activeSpikers,
+                activePulsars,
+                activeFuseballUnits,
+                activeFlipperUnits,
+                activeEnemyUnits);
+        }
+
         ArgumentNullException.ThrowIfNull(randomInclusive);
         ArgumentOutOfRangeException.ThrowIfNegative(activeTankers);
         ArgumentOutOfRangeException.ThrowIfNegative(activeSpikers);
@@ -187,6 +212,16 @@ public static class Level39Through43WaveSelection
         int activePulsarUnits,
         int activeFuseballUnits)
     {
+        if (displayedLevel is >= 44 and <= 48)
+        {
+            return Level44Through48WaveSelection.SelectTankerCargoSpecies(
+                randomInclusive,
+                displayedLevel,
+                activeFlipperUnits,
+                activePulsarUnits,
+                activeFuseballUnits);
+        }
+
         ArgumentNullException.ThrowIfNull(randomInclusive);
         ArgumentOutOfRangeException.ThrowIfNegative(activeFlipperUnits);
         ArgumentOutOfRangeException.ThrowIfNegative(activePulsarUnits);

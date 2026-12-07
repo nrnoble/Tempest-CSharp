@@ -4769,5 +4769,29 @@ then starts another cycle. This exact 16-lane cycle is the accepted host
 implementation; the arcade observation establishes the changed lane on
 re-entry, not ROM storage or a byte-for-byte lane-selection algorithm.
 
+## Accepted production Levels 44-48
+
+**MANUAL ACCEPTANCE - PASS:** Neal reports final gameplay acceptance for
+Levels 44, 45, 46, 47, and 48, with no new bugs and no regressions. Levels
+1-48 are accepted production; Level 48 is terminal and Level 49+ remains
+unsupported.
+
+**CONFIGURATION:** Medium/default ordinary supply is 33, 34, 35, 36, and 37
+for Levels 44-48; hard supply is 37, 38, 39, 41, and 42. Maximum Tankers
+are 2 on Level 44 and 3 on Levels 45-48. Maximum Flippers is 5, Maximum
+Pulsars is 3, Maximum Fuseballs is 3, and Maximum Spikers is 1 on all five
+levels. Configuration values are ROM-BACKED except MaximumPulsars and the
+practical Spiker-speed mapping are Neal's settled implementation decisions.
+
+**SPIKER POLICY AND SPEED:** Levels 44-48 reuse the accepted Level 43 Spiker
+growth and lane-reentry policies: continuous growth toward maximum height
+unless destroyed, no voluntary shorter-growth sequence, and selection of a
+new lane after surviving return to the bottom. The Level 43 speed/path remains
+distinct and unchanged. Levels 44-48 use the existing `$D8 -> 1.5625f`
+PROJECT TRANSLATION rather than Level 43's accepted `$D0 -> 1.5f` path.
+
+**PRESENTATION:** Levels 44-48 reuse the established 16-shape production
+presentation cycle and independent cycle palette/HUD behavior.
+
 Spinner control is accepted as correct. The earlier suspected reversed-spinner
 concern was withdrawn and is not an accepted behavior or production change.

@@ -23,7 +23,7 @@ public sealed class Level34ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level33Production));
         Assert.Same(LevelConfiguration.Level35Production,
             LevelProgression.GetNextProductionLevel(level34));
-        Assert.Same(LevelConfiguration.Level43Production,
+        Assert.Same(LevelConfiguration.Level48Production,
             LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level2Square.Definition, level34.Definition);
         Assert.Equal((33, 34, 34, 1, 2, 1, 2, 2),
@@ -53,10 +53,9 @@ public sealed class Level34ProductionTests
         Assert.True(DebugController.TryParseStartingLevel(
             ["--start-level", "36"], out int? nextStartLevel, out _));
         Assert.Equal(36, nextStartLevel);
-        Assert.False(DebugController.TryParseStartingLevel(
-            ["--start-level", "44"], out _, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new TempestGame(startingProductionLevel: 44));
+        Assert.True(DebugController.TryParseStartingLevel(
+            ["--start-level", "44"], out int? start44, out _));
+        Assert.Equal(44, start44);
 
         TempestGame game = new(startingProductionLevel: 33, startingLives: 5);
         Assert.Empty(game.Spikes);
@@ -188,7 +187,7 @@ public sealed class Level34ProductionTests
         Assert.Empty(LevelPolicyValidator.ValidateProduction());
         IReadOnlyList<LevelPolicyCapability> capabilities =
             LevelPolicyValidator.InventoryProductionCapabilities();
-        Assert.Equal(43, capabilities.Count);
+        Assert.Equal(48, capabilities.Count);
 
         LevelPolicyCapability level34 = Assert.Single(
             capabilities, capability => capability.DisplayedLevel == 34);
@@ -206,7 +205,7 @@ public sealed class Level34ProductionTests
         Assert.Equal(5f, level34.EnemyBulletMovementSpeed);
         Assert.False(level34.IsTerminal);
         Assert.DoesNotContain(capabilities,
-            capability => capability.DisplayedLevel >= 44);
+            capability => capability.DisplayedLevel >= 49);
     }
 
     private static Enemy CreateProductionEnemy(TempestGame game, Egg egg)

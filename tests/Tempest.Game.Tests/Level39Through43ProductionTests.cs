@@ -59,9 +59,11 @@ public sealed class Level39Through43ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level41Production));
         Assert.Same(LevelConfiguration.Level43Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level42Production));
-        Assert.Null(LevelProgression.GetNextProductionLevel(LevelConfiguration.Level43Production));
-        Assert.Same(LevelConfiguration.Level43Production, LevelProgression.GetLastProductionLevel());
-        Assert.Null(LevelProgression.GetProductionLevel(44));
+        Assert.Same(LevelConfiguration.Level44Production,
+            LevelProgression.GetNextProductionLevel(LevelConfiguration.Level43Production));
+        Assert.Same(LevelConfiguration.Level48Production, LevelProgression.GetLastProductionLevel());
+        Assert.Same(LevelConfiguration.Level44Production,
+            LevelProgression.GetProductionLevel(44));
     }
 
     [Fact]
@@ -126,8 +128,9 @@ public sealed class Level39Through43ProductionTests
             Assert.NotNull(LevelProgression.GetDirectStartLevel(level));
         }
 
-        Assert.False(DebugController.TryParseStartingLevel(
-            ["--start-level", "44"], out _, out _));
+        Assert.True(DebugController.TryParseStartingLevel(
+            ["--start-level", "44"], out int? start44, out _));
+        Assert.Equal(44, start44);
         Assert.Equal(0,
             Level39Through43WaveSelection.MaximumSpikers(39));
         Assert.Equal(0,

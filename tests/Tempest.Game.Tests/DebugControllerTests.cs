@@ -324,14 +324,13 @@ public sealed class DebugControllerTests
     [InlineData("0")]
     [InlineData("-1")]
     [InlineData("999")]
-    [InlineData("44")]
     [InlineData("not-a-number")]
     public void RejectsUnsupportedOrMalformedStartingLevels(string value)
     {
         Assert.False(DebugController.TryParseStartingLevel(
             ["--level", value], out int? selected, out string? error));
         Assert.Null(selected);
-        Assert.Contains("implemented production campaign level (currently ending at Level 43)", error);
+        Assert.Contains("implemented production campaign level (currently ending at Level 48)", error);
     }
 
     [Fact]

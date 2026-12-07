@@ -310,7 +310,7 @@ frozen level range and next unsupported boundary, manual-acceptance status,
 commit/push authorization, AI prompt/report names, fresh authority status,
 conflicting appended context, and the private-scratchpad exclusion. The
 required authority and freshness rules are in sections 9-14. Current
-checkpoint: Levels 1-43 are accepted, Level 43 is terminal, and Level 44+
+checkpoint: Levels 1-48 are accepted, Level 48 is terminal, and Level 49+
 is unsupported.
 
 Recurring classes are:

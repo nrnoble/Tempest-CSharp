@@ -20,7 +20,7 @@ public sealed class Level35ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level34Production));
         Assert.Same(LevelConfiguration.Level36Production,
             LevelProgression.GetNextProductionLevel(level35));
-        Assert.Same(LevelConfiguration.Level43Production,
+        Assert.Same(LevelConfiguration.Level48Production,
             LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level36Production,
             LevelProgression.GetProductionLevel(36));
@@ -124,7 +124,7 @@ public sealed class Level35ProductionTests
         Assert.Empty(LevelPolicyValidator.ValidateProduction());
         IReadOnlyList<LevelPolicyCapability> capabilities =
             LevelPolicyValidator.InventoryProductionCapabilities();
-        Assert.Equal(43, capabilities.Count);
+        Assert.Equal(48, capabilities.Count);
 
         LevelPolicyCapability level35 = Assert.Single(
             capabilities, capability => capability.DisplayedLevel == 35);
@@ -137,7 +137,7 @@ public sealed class Level35ProductionTests
         Assert.Equal(2, level35.PaletteCycleIndex);
         Assert.False(level35.IsTerminal);
         Assert.DoesNotContain(capabilities,
-            capability => capability.DisplayedLevel >= 44);
+            capability => capability.DisplayedLevel >= 49);
     }
 
     [Fact]

@@ -43,9 +43,10 @@ public sealed class Level36Through38ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level37Production));
         Assert.Same(LevelConfiguration.Level39Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level38Production));
-        Assert.Same(LevelConfiguration.Level43Production,
+        Assert.Same(LevelConfiguration.Level48Production,
             LevelProgression.GetLastProductionLevel());
-        Assert.Null(LevelProgression.GetProductionLevel(44));
+        Assert.Same(LevelConfiguration.Level44Production,
+            LevelProgression.GetProductionLevel(44));
 
         Assert.Same(LevelConfiguration.Level4Candidate.Definition,
             LevelConfiguration.Level36Production.Definition);
@@ -196,7 +197,8 @@ public sealed class Level36Through38ProductionTests
         Assert.True(DebugController.TryParseStartingLevel(
             ["--level", "43"], out int? legacyStartLevel, out _));
         Assert.Equal(43, legacyStartLevel);
-        Assert.False(DebugController.TryParseStartingLevel(
-            ["--start-level", "44"], out _, out _));
+        Assert.True(DebugController.TryParseStartingLevel(
+            ["--start-level", "44"], out int? start44, out _));
+        Assert.Equal(44, start44);
     }
 }

@@ -8,9 +8,9 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-43.
+- Accepted production: Levels 1-48.
 - Current candidate: none.
-- Terminal supported level: Level 43.
+- Terminal supported level: Level 48.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
 - Level 31: manually accepted for production.
@@ -26,7 +26,12 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 - Level 41: manually accepted for production.
 - Level 42: manually accepted for production.
 - Level 43: manually accepted for production.
-- Level 44+: unsupported.
+- Level 44: manually accepted for production.
+- Level 45: manually accepted for production.
+- Level 46: manually accepted for production.
+- Level 47: manually accepted for production.
+- Level 48: manually accepted for production.
+- Level 49+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5842,3 +5847,24 @@ same lane. The accepted C# translation tracks selected lanes for that Spiker
 identity, avoids reusing a lane until all playable lanes have been selected,
 then begins a new cycle. Spinner control is accepted as correct; the earlier
 suspected reversal was withdrawn.
+
+## Accepted production Levels 44-48 (2026-12-07)
+
+**MANUAL ACCEPTANCE - PASS:** Neal reports final gameplay acceptance for
+Levels 44, 45, 46, 47, and 48, with no new bugs and no regressions. Levels
+1-48 are accepted production; Level 48 is terminal and Level 49+ remains
+unsupported.
+
+**CONFIGURATION:** Medium/default ordinary supply is 33, 34, 35, 36, and 37
+for Levels 44-48; hard supply is 37, 38, 39, 41, and 42. Maximum Tankers are
+2 on Level 44 and 3 on Levels 45-48. Maximum Flippers is 5, Maximum Pulsars
+is 3, Maximum Fuseballs is 3, and Maximum Spikers is 1 on all five levels.
+
+**EVIDENCE:** The ROM-backed supplies and species maxima establish the
+configuration. MaximumPulsars = 3 and the faster Spiker host speed are settled
+Neal decisions for this milestone. The `$D8 -> 1.5625f` mapping is a PROJECT
+TRANSLATION. Level 43 retains its accepted `$D0 -> 1.5f` speed/path.
+
+**SPIKER POLICY:** Levels 44-48 reuse the accepted Level 43 continuous-growth
+and new-lane re-entry behavior while preserving Level 43's distinct existing
+speed/path.

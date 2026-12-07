@@ -262,3 +262,14 @@ as correct; the earlier suspected reversal was withdrawn. Exact variable
 whole-wave species totals and Pulsar-cargo rarity remain unresolved. Detailed
 evidence, validation, commit, push, and remote-verification results are in
 `AI-Logs/Reports/2026-12-06-level43-final-closeout-report.md`.
+
+## 2026-12-07 - Levels 44-48 final closeout
+
+Neal supplied final manual acceptance PASS for Levels 44-48. The accepted
+checkpoint is Levels 1-48, Level 48 is terminal, and Level 49+ is unsupported.
+Production uses medium supply 33/34/35/36/37 and hard supply
+37/38/39/41/42, with MaximumPulsars = 3 and MaximumSpikers = 1. Maximum
+Tankers increases from 2 on Level 44 to 3 on Levels 45-48. Levels 44-48 use
+the existing `$D8 -> 1.5625f` Spiker speed translation and reuse Level 43's
+continuous-growth and new-lane behavior; Level 43's existing speed/path remains
+distinct.

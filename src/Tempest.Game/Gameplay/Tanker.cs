@@ -246,6 +246,8 @@ public sealed class Tanker : Enemy
                     TankerCargoMovementProgram.PlayerRelativeFlipAwayFourAdvance,
                 BelowRimFlipperProgram.Level11Repeating24 =>
                     TankerCargoMovementProgram.Repeating24,
+                BelowRimFlipperProgram.Level16Repeating24 =>
+                    TankerCargoMovementProgram.Repeating24,
                 _ => TankerCargoMovementProgram.Existing
             };
         }

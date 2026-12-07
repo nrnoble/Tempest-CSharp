@@ -1224,6 +1224,8 @@ public sealed class TempestGame
                             TankerCargoMovementProgram.PlayerRelativeFlipAwayFourAdvance,
                         BelowRimFlipperProgram.Level11Repeating24 =>
                             TankerCargoMovementProgram.Repeating24,
+                        BelowRimFlipperProgram.Level16Repeating24 =>
+                            TankerCargoMovementProgram.Repeating24,
                         _ => TankerCargoMovementProgram.Existing
                     }
                     : CurrentLevel.Configuration.UsesLevel20RomWavePolicy
@@ -1826,6 +1828,11 @@ public sealed class TempestGame
                             Level22WaveSelection.MediumSpikerSpeed)
                     : CurrentLevel.Configuration.UsesLevel17RomWavePolicy
                         ? Level17WaveSelection.MediumSpikerSpeed
+                    : CurrentLevel.Configuration.UsesLevel44Through48RomWavePolicy
+                        ? ActiveSpikerSpeedResolver.Resolve(
+                            eligible: true,
+                            Level44Through48WaveSelection.SpikerSpeedRaw,
+                            Level44Through48WaveSelection.MediumSpikerSpeed)
                     : CurrentLevel.Configuration.UsesLevel39Through43RomWavePolicy
                         ? ActiveSpikerSpeedResolver.Resolve(
                             eligible: true,
@@ -1848,7 +1855,12 @@ public sealed class TempestGame
                     ledger.CountUnresolvedOriginalsOfType(Level3OriginalType.Tanker);
                 if (ledger.GetOriginalType(originalId) == Level3OriginalType.Unselected)
                     selectedTankers++;
-                if (selectedTankers > Level39Through43WaveSelection.MaximumTankers ||
+                int selectedTankerMaximum =
+                    CurrentLevel.Configuration.UsesLevel44Through48RomWavePolicy
+                        ? Level44Through48WaveSelection.MaximumTankers(
+                            CurrentLevel.Configuration.DisplayedLevel)
+                        : Level39Through43WaveSelection.MaximumTankers;
+                if (selectedTankers > selectedTankerMaximum ||
                     !Level39Through43WaveSelection.CanAdmitOriginalType(
                         Level3OriginalType.Tanker,
                         CountProductionActiveEnemyUnitsIncludingPulsars()))
@@ -2096,7 +2108,10 @@ public sealed class TempestGame
                                     : Level11WaveSelection.MaximumPhysicalEnemySlots))
                 return null;
             int maximumTankers = CurrentLevel.Configuration.UsesLevel39Through43RomWavePolicy
-                ? Level39Through43WaveSelection.MaximumTankers
+                ? CurrentLevel.Configuration.UsesLevel44Through48RomWavePolicy
+                    ? Level44Through48WaveSelection.MaximumTankers(
+                        CurrentLevel.Configuration.DisplayedLevel)
+                    : Level39Through43WaveSelection.MaximumTankers
                 : CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy
                 ? Level36Through38WaveSelection.MaximumTankers
                 : CurrentLevel.Configuration.UsesLevel35RomWavePolicy
