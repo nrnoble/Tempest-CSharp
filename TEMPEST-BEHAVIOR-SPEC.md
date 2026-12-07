@@ -4838,3 +4838,34 @@ colors are preserved.
 comparison has not yet been performed. Later detailed comparison may motivate
 minor per-level configuration tuning. This does not invalidate current manual
 acceptance and is not a current bug, regression, or blocker.
+
+## Accepted production Levels 65-80
+
+**QUALIFIED MANUAL ACCEPTANCE - PASS:** Neal play-tested Levels 65-80 and
+accepted the combined milestone for overall playability and production
+progression. Level 80 is the terminal production level and Level 81+ remains
+unsupported. The ordinary tube is invisible while model geometry, lane
+topology, player movement, enemy paths, Spike data, shots, and special
+vectors remain rendered or retained as applicable. The cycle-five presentation
+uses the accepted first-cycle color-role translation. This acceptance does not
+claim complete arcade timing fidelity.
+
+**CONFIGURATION:** Medium/default supply is 35 through 50, increasing by one
+per level; Hard supply is 39, 41, 42, 43, 44, 45, 46, 47, 48, 50, 51, 52,
+53, 54, 55, and 56 respectively. Every level uses maxima of 3 Tankers,
+5 Flippers, 3 Pulsars, 3 Fuseballs, and 1 Spiker. Minimum/admission values are
+1 Tanker, 0 Flippers, 1 Pulsar, 1 Fuseball, and 1 Spiker. These values are
+not fixed whole-wave species totals.
+
+**COMPOSITION QUALIFICATION:** The implementation retains the existing typed
+cargo and identity architecture, aggregate admission, and species caps. Exact
+whole-wave composition and exceptional cargo equivalence remain partially
+verified rather than claimed as fully arcade-equivalent.
+
+**DEFERRED SPEED/TIMING FIDELITY:** Across Levels 65-80, Neal reports that
+Flipper flip cadence is too slow and Pulsar visual pulse cadence is
+significantly too fast. These are recorded as one likely shared
+ROM-to-C# timing-translation concern, but the root cause is not proven.
+Neal intentionally defers correction until after Levels 81-99 are complete.
+Do not apply 16 independent level-specific fixes or describe these two
+translations as finally arcade-fidelity accepted.

@@ -223,9 +223,16 @@ public sealed class Level19ProductionTests
             AtariPresentationCalibration.ForDisplayedLevel(repeatedLevel));
         Assert.Equal(owner.Definition.Points, repeated.Definition.Points);
 
-        Assert.Equal(
-            CaptureProductionTube(ownerLevel),
-            CaptureProductionTube(repeatedLevel));
+        if (repeatedLevel >= 65)
+        {
+            Assert.True(repeated.SuppressOrdinaryTubeWireframe);
+        }
+        else
+        {
+            Assert.Equal(
+                CaptureProductionTube(ownerLevel),
+                CaptureProductionTube(repeatedLevel));
+        }
 
         var ownerActorAndLaneOutput = CaptureProductionActorAndLaneOutput(ownerLevel);
         var repeatedActorAndLaneOutput = CaptureProductionActorAndLaneOutput(repeatedLevel);

@@ -76,20 +76,20 @@ public static class LevelPolicyValidator
         ValidateConfigurations(configurations, issues);
 
         LevelConfiguration last = configurations[^1];
-        if (last.DisplayedLevel != 64)
+        if (last.DisplayedLevel != 80)
         {
             issues.Add(new LevelPolicyIssue(
                 last.DisplayedLevel,
                 "Production terminal boundary",
-                $"Expected the candidate terminal displayed level 64, but found {last.DisplayedLevel}."));
+                $"Expected the candidate terminal displayed level 80, but found {last.DisplayedLevel}."));
         }
 
-        if (LevelProgression.GetProductionLevel(65) is not null)
+        if (LevelProgression.GetProductionLevel(81) is not null)
         {
             issues.Add(new LevelPolicyIssue(
-                65,
+                81,
                 "Unsupported next level",
-                "Level 65 is resolved as a production level; the Level 64 boundary must remain terminal."));
+                "Level 81 is resolved as a production level; the Level 80 boundary must remain terminal."));
         }
 
         return issues;
@@ -323,6 +323,10 @@ public static class LevelPolicyValidator
         if (primaryPolicies.Count == 0)
             return null;
 
+        if (primaryPolicies.Any(policy =>
+            policy == "UsesLevel65Through80RomWavePolicy"))
+            return configuration.DisplayedLevel;
+
         if (primaryPolicies.Any(policy => policy == "UsesLevel28RomWavePolicy"))
             return 28;
 
@@ -341,6 +345,8 @@ public static class LevelPolicyValidator
     private static Type? GetWaveSelectionType(int effectiveWaveSelectionLevel) =>
         effectiveWaveSelectionLevel is >= 36 and <= 38
             ? typeof(Level36Through38WaveSelection)
+            : effectiveWaveSelectionLevel is >= 65 and <= 80
+                ? typeof(Level65Through80WaveSelection)
             : effectiveWaveSelectionLevel is >= 49 and <= 64
                 ? typeof(Level49Through64WaveSelection)
             :             effectiveWaveSelectionLevel is >= 39 and <= 48
@@ -419,6 +425,9 @@ public static class LevelPolicyValidator
 
     private static bool IsPrimaryRomWavePolicyName(string name)
     {
+        if (name == "UsesLevel65Through80RomWavePolicy")
+            return true;
+
         const string prefix = "UsesLevel";
         const string suffix = "RomWavePolicy";
         if (!name.StartsWith(prefix, StringComparison.Ordinal) ||

@@ -33,6 +33,17 @@ public static class LevelProgression
 
     public static LevelConfiguration? GetNextProductionLevel(LevelConfiguration current)
     {
+        IReadOnlyList<LevelConfiguration> cycleFive =
+            LevelConfiguration.Level65Through80ProductionLevels;
+        for (int index = 0; index < cycleFive.Count; index++)
+        {
+            if (ReferenceEquals(current, cycleFive[index]))
+                return index + 1 < cycleFive.Count ? cycleFive[index + 1] : null;
+        }
+
+        if (ReferenceEquals(current, LevelConfiguration.Level64Production))
+            return LevelConfiguration.Level65Production;
+
         if (ReferenceEquals(current, LevelConfiguration.Level48Production))
             return LevelConfiguration.Level49Production;
 

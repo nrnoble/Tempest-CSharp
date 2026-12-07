@@ -295,3 +295,17 @@ per-level MAME comparison is deferred non-blocking fidelity fine-tuning, not a
 current defect or acceptance blocker. See
 `AI-Logs/Reports/2026-12-07-level49-64-final-closeout-report.md` for closeout
 validation and Git/remote results.
+
+## 2026-12-07 - Levels 65-80 qualified final closeout
+
+Neal play-tested Levels 65-80 and qualified the combined milestone as PASS for
+overall gameplay and production progression. Levels 1-80 are accepted
+production; Level 80 is terminal and Level 81+ is unsupported. The ordinary
+tube is invisible in the candidate while geometry and gameplay topology remain
+intact. The cycle-five palette is preserved as a project translation.
+
+Neal identified two deferred timing-fidelity issues across the whole range:
+Flippers flip too slowly, and Pulsars pulse significantly too quickly. These
+may be shared ROM-to-C# timing-translation issues, but that root cause remains
+unproven. Correction is explicitly deferred until after Levels 81-99, not split
+into 16 independent fixes during this closeout.

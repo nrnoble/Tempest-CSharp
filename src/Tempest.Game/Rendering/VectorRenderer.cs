@@ -1397,7 +1397,7 @@ public sealed class VectorRenderer
 		game.CurrentLevel.Configuration.PaletteIndex switch
 		{
 			0 => PaletteZeroBlasterLaneColor,
-			1 or 2 or 3 => CyclePaletteResolver.ResolveBlasterLaneColor(
+			1 or 2 or 3 or 4 => CyclePaletteResolver.ResolveBlasterLaneColor(
 				game.CurrentLevel.Configuration.DisplayedLevel),
 			_ => throw new InvalidOperationException(
 				$"No Blaster-lane color is configured for palette {game.CurrentLevel.Configuration.PaletteIndex}.")
@@ -1446,6 +1446,10 @@ public sealed class VectorRenderer
 		{
 			bool playerLaneBoundary = highlightPlayerLane &&
 				(i == playerLane || i == nextPlayerLaneBoundary);
+			if (configuration.SuppressOrdinaryTubeWireframe &&
+				!playerLaneBoundary &&
+				railColor == tubeColor)
+				continue;
 			drawLine(nearRim[i], farRim[i], playerLaneBoundary ? playerLaneColor : railColor);
 		}
 
@@ -1454,9 +1458,10 @@ public sealed class VectorRenderer
 			int next = game.CurrentLevel.NextEdge(i);
 			// Arcade observation: only the pulsing lane's near-rim connection disappears.
 			// Incitti also hides rims outside the pulse; retain normal geometry otherwise.
-			if (!IsPulsingLane(i))
+			if (!IsPulsingLane(i) && !configuration.SuppressOrdinaryTubeWireframe)
 				drawLine(nearRim[i], nearRim[next], tubeColor);
-			drawLine(farRim[i], farRim[next], tubeColor);
+			if (!configuration.SuppressOrdinaryTubeWireframe)
+				drawLine(farRim[i], farRim[next], tubeColor);
 		}
 	}
 

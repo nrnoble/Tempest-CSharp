@@ -1150,12 +1150,23 @@ public sealed class TempestGame
             if (CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy &&
                 cargoSpecies == TankerCargoSpecies.Fuseball)
                 return new Fuseball(egg.EdgeIndex, cargoUnitId: egg.CargoUnitId);
+            if (CurrentLevel.Configuration.UsesLevel65Through80RomWavePolicy &&
+                cargoSpecies == TankerCargoSpecies.Fuseball)
+                return new Fuseball(
+                    egg.EdgeIndex,
+                    CurrentLevel.Configuration.FuseballMovementSpeed,
+                    cargoUnitId: egg.CargoUnitId);
             if (CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy &&
                 cargoSpecies == TankerCargoSpecies.Pulsar)
                 return Pulsar.CreateFreshTankerCargo(
                     egg.EdgeIndex, egg.CargoUnitId,
                     CurrentLevel.Configuration.PulsarMovement);
             if (CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy &&
+                cargoSpecies == TankerCargoSpecies.Pulsar)
+                return Pulsar.CreateFreshTankerCargo(
+                    egg.EdgeIndex, egg.CargoUnitId,
+                    CurrentLevel.Configuration.PulsarMovement);
+            if (CurrentLevel.Configuration.UsesLevel65Through80RomWavePolicy &&
                 cargoSpecies == TankerCargoSpecies.Pulsar)
                 return Pulsar.CreateFreshTankerCargo(
                     egg.EdgeIndex, egg.CargoUnitId,
@@ -2471,7 +2482,10 @@ public sealed class TempestGame
                 return null;
             if (ledger.GetOriginalState(originalId) == Level3OriginalState.Egg)
                 ledger.CommitOriginalAsFuseball(originalId);
-            return new Fuseball(egg.EdgeIndex, originalSlotId: originalId);
+            return new Fuseball(
+                egg.EdgeIndex,
+                CurrentLevel.Configuration.FuseballMovementSpeed,
+                originalSlotId: originalId);
         }
 
         if (selectedType != Level3OriginalType.Flipper)
@@ -2755,9 +2769,11 @@ public sealed class TempestGame
             // deliberately recreated rather than preserved across lives.
             return enemyBulletsTest
                 ? new Tanker(egg.EdgeIndex, egg.OriginalSlotId,
+                    climbSpeed: CurrentLevel.Configuration.TankerMovementSpeed,
                     bulletAmmunition: NextRandomInclusive(1, 2),
                     bulletTimer: 16 + NextRandomInclusive(1, 64))
-                : new Tanker(egg.EdgeIndex, egg.OriginalSlotId);
+                : new Tanker(egg.EdgeIndex, egg.OriginalSlotId,
+                    climbSpeed: CurrentLevel.Configuration.TankerMovementSpeed);
         }
 
         Enemy enemy = CreateHatchedEnemy(egg.EdgeIndex);
@@ -2771,11 +2787,16 @@ public sealed class TempestGame
         // Development-only composition: all ten ordinary units hatch directly as Fuseballs.
         // Keep the existing Egg release cadence and ledger, without implying arcade progression.
         if (FuseballTest)
-            return new Fuseball(lane);
+            return new Fuseball(
+                lane,
+                CurrentLevel.Configuration.FuseballMovementSpeed);
 
         // All ordinary wave units hatch directly as Pulsars only in this isolated test mode.
         if (PulsarTest)
-            return new Pulsar(lane, height: 0);
+            return new Pulsar(
+                lane,
+                height: 0,
+                movementConfiguration: CurrentLevel.Configuration.PulsarMovement);
 
         if (CurrentLevel.SpikerDevelopmentWave && spikers.Count <= 3 &&
             flippers.Count + spikers.Count + Eggs.Count >= 4 && random.Next(-6, 2) <= 0)
@@ -3140,7 +3161,9 @@ public sealed class TempestGame
                     CurrentLevel.Configuration.UsesLevel32RomWavePolicy ||
                     CurrentLevel.Configuration.UsesLevel18Through27RomWavePolicy;
                 Tanker converted = new(spiker.EdgeIndex, spiker.OriginalSlotId,
-                    climbSpeed: CurrentLevel.Configuration.UsesLevel32RomWavePolicy
+                    climbSpeed: CurrentLevel.Configuration.UsesLevel65Through80RomWavePolicy
+                        ? CurrentLevel.Configuration.TankerMovementSpeed
+                        : CurrentLevel.Configuration.UsesLevel32RomWavePolicy
                         ? Level32WaveSelection.MediumFlipperTankerSpeed
                         : CurrentLevel.Configuration.UsesLevel27RomWavePolicy
                         ? Level27WaveSelection.MediumFlipperTankerSpeed
@@ -3211,7 +3234,7 @@ public sealed class TempestGame
 
     private void AdvancePulseClock()
     {
-        pulsePhase++;
+        pulsePhase += CurrentLevel.Configuration.PulseAccumulatorStep;
         if (pulsePhase > 180)
             pulsePhase = 0;
 

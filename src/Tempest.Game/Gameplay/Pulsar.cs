@@ -30,8 +30,6 @@ public sealed class Pulsar : Enemy
     // At source lv=16, all operands are Int: 20-(16/6)=18 and 16-(16/6)=14.
     public const int LanePauseDuration = 18;
     public const int RimPauseDuration = 14;
-    private const int FlipDecisionTicks = 50;
-
     private PulsarState oldState;
 
     public Pulsar(
@@ -110,7 +108,7 @@ public sealed class Pulsar : Enemy
                 {
                     Height = MoveTowardRim(Height, Level.Depth);
                     // The counter is incremented first, so the strict >50 decision is update 51.
-                    if (TimeToFlip > FlipDecisionTicks)
+                    if (TimeToFlip > level.Configuration.PulsarLaneFlipIntervalTicks)
                     {
                         if (randomInclusive(0, 1) == 1)
                             BeginLanePause(PulsarState.Flipping);
@@ -158,7 +156,7 @@ public sealed class Pulsar : Enemy
                     State = PulsarState.Climbing;
                 else if (Height > 0)
                 {
-                    if (TimeToFlip > FlipDecisionTicks)
+                    if (TimeToFlip > level.Configuration.PulsarLaneFlipIntervalTicks)
                     {
                         if (randomInclusive(0, 1) == 1)
                             BeginLanePause(PulsarState.Flipping);

@@ -11,7 +11,7 @@ public sealed class LevelPolicyValidatorTests
         IReadOnlyList<LevelPolicyIssue> issues = LevelPolicyValidator.ValidateProduction();
 
         Assert.Empty(issues);
-        Assert.Equal(64, LevelPolicyValidator.InventoryProductionCapabilities().Count);
+        Assert.Equal(80, LevelPolicyValidator.InventoryProductionCapabilities().Count);
     }
 
     [Fact]
@@ -143,9 +143,9 @@ public sealed class LevelPolicyValidatorTests
         Assert.Equal(64, level64.EffectiveWaveSelectionLevel);
         Assert.Equal(16, level64.CanonicalPresentationOwner);
         Assert.Equal(3, level64.PaletteCycleIndex);
-        Assert.True(level64.IsTerminal);
+        Assert.False(level64.IsTerminal);
         Assert.DoesNotContain(inventory,
-            capability => capability.DisplayedLevel >= 65);
+            capability => capability.DisplayedLevel >= 81);
     }
 
     [Fact]
@@ -190,16 +190,16 @@ public sealed class LevelPolicyValidatorTests
         IReadOnlyList<LevelPolicyCapability> inventory =
             LevelPolicyValidator.InventoryProductionCapabilities();
 
-        Assert.Equal(64, inventory.Count);
+        Assert.Equal(80, inventory.Count);
         Assert.All(inventory, capability =>
         {
-            Assert.InRange(capability.DisplayedLevel, 1, 64);
+            Assert.InRange(capability.DisplayedLevel, 1, 80);
             Assert.InRange(capability.OrdinaryEnemySupply, 1, int.MaxValue);
             Assert.True(capability.FlipperShotHoldoffTicks > 0);
             Assert.True(capability.MaximumActiveEnemyShots > 0);
             Assert.True(capability.EnemyBulletMovementSpeed > 0);
             Assert.InRange(capability.CanonicalPresentationOwner, 1, 16);
-            Assert.InRange(capability.PaletteCycleIndex, 0, 3);
+            Assert.InRange(capability.PaletteCycleIndex, 0, 4);
         });
     }
 }

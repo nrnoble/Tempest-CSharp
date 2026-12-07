@@ -131,14 +131,8 @@ public sealed class Level49Through64ProductionTests
             }
         }
 
-        Assert.Same(LevelConfiguration.Level64Production,
-            LevelProgression.GetLastProductionLevel());
-        Assert.Null(LevelProgression.GetNextProductionLevel(
-            LevelConfiguration.Level64Production));
-        Assert.Null(LevelProgression.GetProductionLevel(65));
-        Assert.Null(LevelProgression.GetDirectStartLevel(65));
-        Assert.False(Tempest.Game.Debug.DebugController.TryParseStartingLevel(
-            ["--start-level", "65"], out _, out _));
+        Assert.Same(LevelConfiguration.Level65Production,
+            LevelProgression.GetNextProductionLevel(LevelConfiguration.Level64Production));
     }
 
     [Fact]
@@ -147,8 +141,8 @@ public sealed class Level49Through64ProductionTests
         Assert.Equal(2, CyclePaletteResolver.ResolvePaletteIndex(48));
         Assert.Equal(3, CyclePaletteResolver.ResolvePaletteIndex(49));
         Assert.Equal(3, CyclePaletteResolver.ResolvePaletteIndex(64));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => CyclePaletteResolver.ResolvePaletteIndex(65));
+        Assert.Equal(4, CyclePaletteResolver.ResolvePaletteIndex(65));
+        Assert.Equal(4, CyclePaletteResolver.ResolvePaletteIndex(80));
 
         Assert.Equal(CyclePaletteResolver.Cyan,
             CyclePaletteResolver.ResolveTubeColor(49));

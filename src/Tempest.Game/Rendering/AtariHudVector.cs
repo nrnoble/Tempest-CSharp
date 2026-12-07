@@ -98,6 +98,7 @@ public static class AtariHudVector
 			1 => CyclePaletteResolver.Cyan,
 			2 => Color.Red,
 			3 => Color.Red,
+			4 => ScoreColor,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
@@ -114,6 +115,7 @@ public static class AtariHudVector
 			1 => Color.Red,
 			2 => Color.Yellow,
 			3 => CyclePaletteResolver.Cyan,
+			4 => LevelColor,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
@@ -124,6 +126,7 @@ public static class AtariHudVector
 			1 => Color.Green,
 			2 => Color.Green,
 			3 => Color.Blue,
+			4 => ReserveLifeColor,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 

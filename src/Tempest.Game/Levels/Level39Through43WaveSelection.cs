@@ -51,6 +51,8 @@ public static class Level39Through43WaveSelection
                 Level44Through48WaveSelection.OrdinaryEnemySupply(displayedLevel),
             >= 49 and <= 64 =>
                 Level49Through64WaveSelection.OrdinaryEnemySupply(displayedLevel),
+            >= 65 and <= 80 =>
+                Level65Through80WaveSelection.OrdinaryEnemySupply(displayedLevel),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
                 "Ordinary enemy supply is only configured for Levels 39-64.")
@@ -65,6 +67,7 @@ public static class Level39Through43WaveSelection
                 Level44Through48WaveSelection.MaximumPulsars(displayedLevel),
             >= 49 and <= 64 =>
                 Level49Through64WaveSelection.MaximumPulsarsForLevel(displayedLevel),
+            >= 65 and <= 80 => Level65Through80WaveSelection.MaximumPulsars,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
                 "Pulsar maximum is only configured for Levels 39-64.")
@@ -79,6 +82,7 @@ public static class Level39Through43WaveSelection
                 Level44Through48WaveSelection.MaximumFuseballs(displayedLevel),
             >= 49 and <= 64 =>
                 Level49Through64WaveSelection.MaximumFuseballsForLevel(displayedLevel),
+            >= 65 and <= 80 => Level65Through80WaveSelection.MaximumFuseballs,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
                 "Fuseball maximum is only configured for Levels 39-64.")
@@ -92,6 +96,7 @@ public static class Level39Through43WaveSelection
             44 or 45 or 46 or 47 or 48 =>
                 Level44Through48WaveSelection.MaximumSpikers,
             >= 49 and <= 64 => Level49Through64WaveSelection.MaximumSpikers,
+            >= 65 and <= 80 => Level65Through80WaveSelection.MaximumSpikers,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
                 "Spiker maximum is only configured for Levels 39-64.")
@@ -107,6 +112,7 @@ public static class Level39Through43WaveSelection
             44 or 45 or 46 or 47 or 48 =>
                 Level44Through48WaveSelection.MinimumSpikers,
             >= 49 and <= 64 => Level49Through64WaveSelection.MinimumSpikers,
+            >= 65 and <= 80 => Level65Through80WaveSelection.MinimumSpikers,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
                 "Spiker minimum is only configured for Levels 39-64.")
@@ -120,6 +126,7 @@ public static class Level39Through43WaveSelection
                 Level44Through48WaveSelection.MaximumTankers(displayedLevel),
             >= 49 and <= 64 =>
                 Level49Through64WaveSelection.MaximumTankersForLevel(displayedLevel),
+            >= 65 and <= 80 => Level65Through80WaveSelection.MaximumTankers,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
                 "Tanker maximum is only configured for Levels 39-64.")
@@ -140,6 +147,8 @@ public static class Level39Through43WaveSelection
                 Level44Through48WaveSelection.TankerCargoTypeVector(displayedLevel),
             >= 49 and <= 64 =>
                 Level49Through64WaveSelection.TankerCargoTypeVector(displayedLevel),
+            >= 65 and <= 80 =>
+                Array.AsReadOnly(new byte[] { 0x01, 0x01, 0x02, 0x03 }),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
                 "Tanker cargo is only configured for Levels 39-64.")
