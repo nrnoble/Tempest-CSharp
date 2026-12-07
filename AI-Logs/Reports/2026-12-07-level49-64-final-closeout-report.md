@@ -177,16 +177,27 @@ paired investigation/implementation/closeout records. `.gitignore`, `.cursor/`,
 workspace-normalization records, `TestResults/`, and other unrelated/local
 material are not staged.
 
-- Production commit message: pending.
-- Production commit SHA: pending.
-- Push to `origin/master`: pending.
-- Independent GitHub verification of remote SHA and milestone files: pending.
-- If required, report-only synchronization commit: pending.
+- Production commit message: `Complete accepted Levels 49-64 production`.
+- Production commit SHA:
+  `6c39bd37632cb6153775b58ef3aec935e1cc5676`.
+- Push to `origin/master`: **PASS**, normal push advanced `c4905ed` to
+  `6c39bd3`.
+- Independent GitHub verification: **PASS**. GitHub returned
+  `6c39bd37632cb6153775b58ef3aec935e1cc5676` for `master`, matching the
+  local production commit. GitHub's commit file listing contains the complete
+  51-file staged milestone set, and remote `master` content retrieval
+  independently returned the new Level 49-64 selector and this closeout
+  report.
+- A report-only synchronization commit is required to record the production
+  SHA and remote verification that became available after the production push.
+  It changes only this report; no gameplay source or tests are included.
+- Report-only commit message: `Synchronize Levels 49-64 closeout report`.
+- Report-only push and final remote verification: pending.
 
 ## Final repository state
 
 Final branch/HEAD/upstream, index/worktree state, and independent remote result
-will be recorded after push and report synchronization. `.gitignore`, `.cursor/`,
+will be recorded after the report-only push. `.gitignore`, `.cursor/`,
 workspace-normalization records, `TestResults/`, TEMP/private material,
 screenshots, recordings, videos, ROM/reference assets, and other unrelated
 local files are intentionally left untouched and unstaged.
