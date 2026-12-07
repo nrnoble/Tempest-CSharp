@@ -139,6 +139,7 @@ public sealed record LevelConfiguration(
         36 or 37 or 38 => Level36Through38WaveSelection.ShotHoldoffRaw,
         39 or 40 or 41 or 42 or 43 => Level39Through43WaveSelection.ShotHoldoffRaw,
         44 or 45 or 46 or 47 or 48 => Level44Through48WaveSelection.ShotHoldoffRaw,
+        >= 49 and <= 64 => Level49Through64WaveSelection.ShotHoldoffRaw,
         _ => throw new InvalidOperationException(
             $"No arcade Flipper shot holdoff is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -186,11 +187,12 @@ public sealed record LevelConfiguration(
         36 or 37 or 38 => Level36Through38WaveSelection.DefaultMaximumActiveEnemyShots,
         39 or 40 or 41 or 42 or 43 => Level39Through43WaveSelection.DefaultMaximumActiveEnemyShots,
         44 or 45 or 46 or 47 or 48 => Level44Through48WaveSelection.DefaultMaximumActiveEnemyShots,
+        >= 49 and <= 64 => Level49Through64WaveSelection.DefaultMaximumActiveEnemyShots,
         _ => throw new InvalidOperationException(
             $"No arcade enemy-shot capacity is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
     public float EnemyBulletMovementSpeed =>
-        EffectiveGameplayParameterLevel is >= 21 and <= 48
+        EffectiveGameplayParameterLevel is >= 21 and <= 64
             ? StableHighLevelEnemyBulletMovementSpeed
             : EnemyBullet.DefaultMovementSpeed;
     public FlipperConfiguration Flipper { get; init; } = new(false, 2, 8, 21, 24);
@@ -242,6 +244,22 @@ public sealed record LevelConfiguration(
     public bool UsesLevel46RomWavePolicy { get; init; }
     public bool UsesLevel47RomWavePolicy { get; init; }
     public bool UsesLevel48RomWavePolicy { get; init; }
+    public bool UsesLevel49RomWavePolicy { get; init; }
+    public bool UsesLevel50RomWavePolicy { get; init; }
+    public bool UsesLevel51RomWavePolicy { get; init; }
+    public bool UsesLevel52RomWavePolicy { get; init; }
+    public bool UsesLevel53RomWavePolicy { get; init; }
+    public bool UsesLevel54RomWavePolicy { get; init; }
+    public bool UsesLevel55RomWavePolicy { get; init; }
+    public bool UsesLevel56RomWavePolicy { get; init; }
+    public bool UsesLevel57RomWavePolicy { get; init; }
+    public bool UsesLevel58RomWavePolicy { get; init; }
+    public bool UsesLevel59RomWavePolicy { get; init; }
+    public bool UsesLevel60RomWavePolicy { get; init; }
+    public bool UsesLevel61RomWavePolicy { get; init; }
+    public bool UsesLevel62RomWavePolicy { get; init; }
+    public bool UsesLevel63RomWavePolicy { get; init; }
+    public bool UsesLevel64RomWavePolicy { get; init; }
     // PROJECT DECISION: Level 43 uses one sustained Spiker growth attempt until the
     // existing maximum height rather than the shared interim-growth retreat threshold.
     public bool SuppressInterimSpikerGrowthRetreat { get; init; }
@@ -260,6 +278,19 @@ public sealed record LevelConfiguration(
         UsesLevel44RomWavePolicy || UsesLevel45RomWavePolicy ||
         UsesLevel46RomWavePolicy || UsesLevel47RomWavePolicy ||
         UsesLevel48RomWavePolicy;
+    public bool UsesLevel49Through64RomWavePolicy =>
+        UsesLevel49RomWavePolicy || UsesLevel50RomWavePolicy ||
+        UsesLevel51RomWavePolicy || UsesLevel52RomWavePolicy ||
+        UsesLevel53RomWavePolicy || UsesLevel54RomWavePolicy ||
+        UsesLevel55RomWavePolicy || UsesLevel56RomWavePolicy ||
+        UsesLevel57RomWavePolicy || UsesLevel58RomWavePolicy ||
+        UsesLevel59RomWavePolicy || UsesLevel60RomWavePolicy ||
+        UsesLevel61RomWavePolicy || UsesLevel62RomWavePolicy ||
+        UsesLevel63RomWavePolicy || UsesLevel64RomWavePolicy;
+    public bool UsesLevel44Through64RomWavePolicy =>
+        UsesLevel44Through48RomWavePolicy || UsesLevel49Through64RomWavePolicy;
+    public bool UsesLevel39Through64RomWavePolicy =>
+        UsesLevel39Through43RomWavePolicy || UsesLevel49Through64RomWavePolicy;
     public bool UsesLevel39Through48RomWavePolicy =>
         UsesLevel39Through43RomWavePolicy || UsesLevel44Through48RomWavePolicy;
     public bool PreservesCargoIdentityOnDeath { get; init; }
@@ -328,6 +359,7 @@ public sealed record LevelConfiguration(
         UsesLevel35RomWavePolicy ||
         UsesLevel36Through38RomWavePolicy ||
         UsesLevel39Through43RomWavePolicy ||
+        UsesLevel49Through64RomWavePolicy ||
         UsesLevel11ParameterDevelopmentBaseline ||
         ReferenceEquals(this, Level5Production) ||
         ReferenceEquals(this, Level6Production);
@@ -2072,5 +2104,102 @@ public sealed record LevelConfiguration(
             Level44Through48WaveSelection.FixedPulsarMovementSpeed,
             Level44Through48WaveSelection.DeepSidePulsarMovementSpeed)
     };
+
+    internal static readonly IReadOnlyList<LevelConfiguration>
+        Level49Through64ProductionLevels =
+            Array.AsReadOnly(Enumerable.Range(49, 16)
+                .Select(CreateLevel49Through64Production)
+                .ToArray());
+
+    public static LevelConfiguration Level49Production => Level49Through64ProductionLevels[0];
+    public static LevelConfiguration Level50Production => Level49Through64ProductionLevels[1];
+    public static LevelConfiguration Level51Production => Level49Through64ProductionLevels[2];
+    public static LevelConfiguration Level52Production => Level49Through64ProductionLevels[3];
+    public static LevelConfiguration Level53Production => Level49Through64ProductionLevels[4];
+    public static LevelConfiguration Level54Production => Level49Through64ProductionLevels[5];
+    public static LevelConfiguration Level55Production => Level49Through64ProductionLevels[6];
+    public static LevelConfiguration Level56Production => Level49Through64ProductionLevels[7];
+    public static LevelConfiguration Level57Production => Level49Through64ProductionLevels[8];
+    public static LevelConfiguration Level58Production => Level49Through64ProductionLevels[9];
+    public static LevelConfiguration Level59Production => Level49Through64ProductionLevels[10];
+    public static LevelConfiguration Level60Production => Level49Through64ProductionLevels[11];
+    public static LevelConfiguration Level61Production => Level49Through64ProductionLevels[12];
+    public static LevelConfiguration Level62Production => Level49Through64ProductionLevels[13];
+    public static LevelConfiguration Level63Production => Level49Through64ProductionLevels[14];
+    public static LevelConfiguration Level64Production => Level49Through64ProductionLevels[15];
+
+    private static LevelConfiguration CreateLevel49Through64Production(int displayedLevel)
+    {
+        int canonicalLevel = ((displayedLevel - 1) % 16) + 1;
+        LevelConfiguration shape = canonicalLevel switch
+        {
+            1 => Level1,
+            2 => Level2Square,
+            3 => Level3Mixed,
+            4 => Level4Candidate,
+            5 => Level5Production,
+            6 => Level6Production,
+            7 => Level7Production,
+            8 => Level8Production,
+            9 => Level9Production,
+            10 => Level10Production,
+            11 => Level11Production,
+            12 => Level12Production,
+            13 => Level13Production,
+            14 => Level14Production,
+            15 => Level15Production,
+            16 => Level16Production,
+            _ => throw new ArgumentOutOfRangeException(nameof(displayedLevel))
+        };
+
+        return Level44Production with
+        {
+            ProgressionIndex = displayedLevel - 1,
+            DisplayedLevel = displayedLevel,
+            BoardIndex = canonicalLevel - 1,
+            PaletteIndex = 3,
+            Definition = shape.Definition,
+            InitialPlayerLane = shape.InitialPlayerLane,
+            InitialPlayerLanePosition = shape.InitialPlayerLanePosition,
+            EnemySupply =
+                Level49Through64WaveSelection.OrdinaryEnemySupply(displayedLevel),
+            SpawnLaneSequence = shape.SpawnLaneSequence,
+            EggDirectionSequence = shape.EggDirectionSequence,
+            EffectiveGameplayParameterLevelOverride = displayedLevel,
+            Flipper = Level44Production.Flipper,
+            FlipperPivotMode = shape.FlipperPivotMode,
+            RomFlipperLaneAngles = shape.RomFlipperLaneAngles,
+            BelowRimFlipperProgram = shape.BelowRimFlipperProgram,
+            UsesLevel44RomWavePolicy = false,
+            UsesLevel49RomWavePolicy = displayedLevel == 49,
+            UsesLevel50RomWavePolicy = displayedLevel == 50,
+            UsesLevel51RomWavePolicy = displayedLevel == 51,
+            UsesLevel52RomWavePolicy = displayedLevel == 52,
+            UsesLevel53RomWavePolicy = displayedLevel == 53,
+            UsesLevel54RomWavePolicy = displayedLevel == 54,
+            UsesLevel55RomWavePolicy = displayedLevel == 55,
+            UsesLevel56RomWavePolicy = displayedLevel == 56,
+            UsesLevel57RomWavePolicy = displayedLevel == 57,
+            UsesLevel58RomWavePolicy = displayedLevel == 58,
+            UsesLevel59RomWavePolicy = displayedLevel == 59,
+            UsesLevel60RomWavePolicy = displayedLevel == 60,
+            UsesLevel61RomWavePolicy = displayedLevel == 61,
+            UsesLevel62RomWavePolicy = displayedLevel == 62,
+            UsesLevel63RomWavePolicy = displayedLevel == 63,
+            UsesLevel64RomWavePolicy = displayedLevel == 64,
+            SuppressInterimSpikerGrowthRetreat = true,
+            CycleSpikerThroughUnselectedLanes = true,
+            AllowsOrdinaryFlipperSelection = false,
+            ProgrammedFlipperInitialDirection = 1,
+            StartingSpikeHeight =
+                StartingSpikeHeightForDisplayedLevel(displayedLevel),
+            PreservesCargoIdentityOnDeath = true,
+            PulsarMovement = new(
+                Level44Through48WaveSelection.MapPulsarThresholdToHostHeight(
+                    Level44Through48WaveSelection.PulsarThresholdRaw, Level.Depth),
+                Level44Through48WaveSelection.FixedPulsarMovementSpeed,
+                Level44Through48WaveSelection.DeepSidePulsarMovementSpeed)
+        };
+    }
 
 }

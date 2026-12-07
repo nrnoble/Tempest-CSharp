@@ -139,12 +139,17 @@ public sealed class Level44Through48ProductionTests
     [Fact]
     public void SpikerGrowthAndLaneRecyclePolicyAreInherited()
     {
-        for (int displayedLevel = 44; displayedLevel <= 48; displayedLevel++)
+        for (int displayedLevel = 44; displayedLevel <= 64; displayedLevel++)
         {
             LevelConfiguration levelConfiguration =
                 LevelProgression.GetProductionLevel(displayedLevel)!;
-            Spiker spiker = new(edgeIndex: 7, speed: 1.5625f, originalSlotId: 3);
             Level level = new(levelConfiguration);
+            int initialLane = Math.Min(7, level.PlayableLaneCount - 1);
+            float speed = displayedLevel <= 48
+                ? Level44Through48WaveSelection.MediumSpikerSpeed
+                : Level49Through64WaveSelection.MediumSpikerSpeed;
+            Spiker spiker = new(
+                edgeIndex: initialLane, speed: speed, originalSlotId: 3);
             bool survivedPastGrowthThreshold = false;
 
             for (int tick = 0; tick < 1000 &&
@@ -170,6 +175,7 @@ public sealed class Level44Through48ProductionTests
                 level.PlayableLaneCount,
                 randomInclusive: (minimum, maximum) => minimum);
             Assert.Equal(SpikerState.Building, spiker.State);
+            Assert.NotEqual(initialLane, spiker.EdgeIndex);
         }
     }
 
@@ -191,9 +197,10 @@ public sealed class Level44Through48ProductionTests
         Assert.Same(LevelConfiguration.Level48Production,
             LevelProgression.GetNextProductionLevel(
                 LevelConfiguration.Level47Production));
-        Assert.Null(LevelProgression.GetNextProductionLevel(
-            LevelConfiguration.Level48Production));
-        Assert.Same(LevelConfiguration.Level48Production,
+        Assert.Same(LevelConfiguration.Level49Production,
+            LevelProgression.GetNextProductionLevel(
+                LevelConfiguration.Level48Production));
+        Assert.Same(LevelConfiguration.Level64Production,
             LevelProgression.GetLastProductionLevel());
 
         for (int level = 44; level <= 48; level++)
@@ -204,8 +211,8 @@ public sealed class Level44Through48ProductionTests
             Assert.NotNull(LevelProgression.GetDirectStartLevel(level));
         }
 
-        Assert.Null(LevelProgression.GetProductionLevel(49));
-        Assert.Null(LevelProgression.GetDirectStartLevel(49));
+        Assert.Null(LevelProgression.GetProductionLevel(65));
+        Assert.Null(LevelProgression.GetDirectStartLevel(65));
     }
 
     [Fact]

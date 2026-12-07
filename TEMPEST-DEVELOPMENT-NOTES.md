@@ -8,9 +8,9 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-48.
+- Accepted production: Levels 1-64.
 - Current candidate: none.
-- Terminal supported level: Level 48.
+- Terminal supported level: Level 64.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
 - Level 31: manually accepted for production.
@@ -31,7 +31,8 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 - Level 46: manually accepted for production.
 - Level 47: manually accepted for production.
 - Level 48: manually accepted for production.
-- Level 49+: unsupported.
+- Levels 49-64: manually accepted for production as one combined milestone.
+- Level 65+: unsupported.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
@@ -5868,3 +5869,47 @@ TRANSLATION. Level 43 retains its accepted `$D0 -> 1.5f` speed/path.
 **SPIKER POLICY:** Levels 44-48 reuse the accepted Level 43 continuous-growth
 and new-lane re-entry behavior while preserving Level 43's distinct existing
 speed/path.
+
+## Accepted production Levels 49-64 (2026-12-07)
+
+**MANUAL ACCEPTANCE - PASS:** Neal manually tested all 16 Levels 49-64 and
+reported no new bugs and no regressions. The combined milestone is accepted
+production; Level 64 is terminal and Level 65+ is unsupported. The cycle-four
+color scheme was manually accepted as matching perfectly. This acceptance does
+not claim exhaustive per-level MAME comparison.
+
+**CONFIGURATION - ROM-BACKED:** Medium/default ordinary supply is 31 through
+46, increasing by one per displayed level from Level 49 through Level 64.
+Hard supply is 35, 36, 37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48, 50, 51,
+and 52 respectively. For every level, the investigated species maxima are
+Tankers 3, Flippers 5, Pulsars 3, Fuseballs 3, and Spikers 1; minimum/admission
+parameters are Tankers 1, Flippers 0, Pulsars 1, Fuseballs 1, and Spikers 1.
+These minima are not fixed whole-wave totals, and the maxima do not imply that
+all species caps coexist.
+
+**COMPOSITION QUALIFICATION:** The investigation established the requested
+supply and species parameters but did not prove fixed whole-wave composition
+or every exceptional cargo/identity path. Production retains the typed cargo
+selector, identity accounting, species caps, aggregate admission, and existing
+safeguards. Exact whole-wave ROM composition equivalence is not claimed.
+
+**SPIKER POLICY AND SPEED:** Levels 49-64 use raw speed `$D0` with the existing
+`1.5f` C# PROJECT TRANSLATION. They reuse the accepted continuous-growth,
+Blaster-destruction interruption, surviving return/new-lane, and lane-cycle
+policies. Levels 44-48 retain `$D8 -> 1.5625f`; Level 43 remains unchanged.
+
+**REPEATING SHAPES AND PRESENTATION:** Levels 49-64 reuse the complete
+established 16-shape cycle, including corresponding first-cycle definitions,
+shape identities, lane/player setup, spawn lanes, Flipper pivot metadata, and
+below-rim Flipper programs. The accepted cycle-four roles are cyan tube, blue
+lane highlight, green Flippers, magenta Pulsars, red Tankers, red score, cyan
+level HUD, blue reserve lives, yellow Eggs, and white Pulsars while pulsing.
+These colors are Neal-supplied screenshot evidence / PROJECT TRANSLATION, not
+ROM-backed palette findings. Existing player/Blaster-shot and enemy-shot
+colors are preserved.
+
+**DEFERRED NON-BLOCKING FIDELITY FINE-TUNING:** Neal has not performed
+exhaustive level-by-level MAME comparisons for Levels 49-64. Later detailed
+comparison may identify minor per-level configuration tuning. This is
+deferred work, not a current bug, regression, acceptance failure, or blocker.
+Do not describe every individual parameter as manually arcade-verified.

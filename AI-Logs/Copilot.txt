@@ -273,3 +273,25 @@ Tankers increases from 2 on Level 44 to 3 on Levels 45-48. Levels 44-48 use
 the existing `$D8 -> 1.5625f` Spiker speed translation and reuse Level 43's
 continuous-growth and new-lane behavior; Level 43's existing speed/path remains
 distinct.
+
+## 2026-12-07 - Levels 49-64 final closeout
+
+Neal manually accepted all 16 Levels 49-64: no new bugs, no regressions, and
+the cycle-four color scheme matches perfectly. Levels 1-64 are accepted
+production; Level 64 is terminal and Level 65+ is unsupported. Medium supply
+runs from 31 through 46 and Hard supply is
+35/36/37/38/39/41/42/43/44/45/46/47/48/50/51/52. All levels use maxima
+Tankers 3, Flippers 5, Pulsars 3, Fuseballs 3, Spikers 1 and minimum/admission
+parameters Tankers 1, Flippers 0, Pulsars 1, Fuseballs 1, Spikers 1. Spiker
+speed is ROM `$D0` with the established `1.5f` PROJECT TRANSLATION; accepted
+Level 43 behavior and Levels 44-48 `$D8 -> 1.5625f` remain distinct.
+
+The complete 16-shape/Flipper cycle is reused. Cycle-four palette colors are
+Neal-supplied screenshot evidence / PROJECT TRANSLATION, not ROM-backed;
+Pulsars pulse white and existing player-shot/enemy-shot colors are preserved.
+Composition remains qualified as partially verified: no fixed whole-wave
+species totals or exact ROM composition equivalence are claimed. Exhaustive
+per-level MAME comparison is deferred non-blocking fidelity fine-tuning, not a
+current defect or acceptance blocker. See
+`AI-Logs/Reports/2026-12-07-level49-64-final-closeout-report.md` for closeout
+validation and Git/remote results.

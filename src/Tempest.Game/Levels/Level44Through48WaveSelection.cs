@@ -63,31 +63,39 @@ public static class Level44Through48WaveSelection
         {
             44 => 2,
             45 or 46 or 47 or 48 => 3,
+            >= 49 and <= 64 =>
+                Level49Through64WaveSelection.MaximumTankersForLevel(displayedLevel),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Tanker maximum is only configured for Levels 44-48.")
+                "Tanker maximum is only configured for Levels 44-64.")
         };
 
     public static int MaximumPulsars(int displayedLevel) =>
-        displayedLevel is >= 44 and <= 48
-            ? 3
-            : throw new ArgumentOutOfRangeException(
+        displayedLevel is >= 49 and <= 64
+            ? Level49Through64WaveSelection.MaximumPulsarsForLevel(displayedLevel)
+            : displayedLevel is >= 44 and <= 48
+                ? 3
+                : throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Pulsar maximum is only configured for Levels 44-48.");
+                "Pulsar maximum is only configured for Levels 44-64.");
 
     public static int MaximumFuseballs(int displayedLevel) =>
-        displayedLevel is >= 44 and <= 48
-            ? 3
-            : throw new ArgumentOutOfRangeException(
+        displayedLevel is >= 49 and <= 64
+            ? Level49Through64WaveSelection.MaximumFuseballsForLevel(displayedLevel)
+            : displayedLevel is >= 44 and <= 48
+                ? 3
+                : throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Fuseball maximum is only configured for Levels 44-48.");
+                "Fuseball maximum is only configured for Levels 44-64.");
 
     public static IReadOnlyList<byte> TankerCargoTypeVector(int displayedLevel) =>
-        displayedLevel is >= 44 and <= 48
-            ? TankerCargo
-            : throw new ArgumentOutOfRangeException(
+        displayedLevel is >= 49 and <= 64
+            ? Level49Through64WaveSelection.TankerCargoTypeVector(displayedLevel)
+            : displayedLevel is >= 44 and <= 48
+                ? TankerCargo
+                : throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Tanker cargo is only configured for Levels 44-48.");
+                "Tanker cargo is only configured for Levels 44-64.");
 
     public static IReadOnlyList<TankerCargoSpecies> SupportedTankerCargoSpecies(
         int displayedLevel) =>
@@ -166,7 +174,7 @@ public static class Level44Through48WaveSelection
         int selected = randomInclusive(0, choices.Count - 1);
         if ((uint)selected >= (uint)choices.Count)
             throw new InvalidOperationException(
-                "The Levels 44-48 selector received an out-of-range choice.");
+                "The Levels 44-64 selector received an out-of-range choice.");
         return choices[selected];
     }
 
@@ -186,7 +194,7 @@ public static class Level44Through48WaveSelection
         int firstIndex = randomInclusive(0, cargo.Count - 1);
         if ((uint)firstIndex >= (uint)cargo.Count)
             throw new InvalidOperationException(
-                "The Levels 44-48 Tanker cargo selector received an out-of-range start index.");
+                "The Levels 44-64 Tanker cargo selector received an out-of-range start index.");
 
         for (int offset = 0; offset < cargo.Count; offset++)
         {
@@ -265,6 +273,6 @@ public static class Level44Through48WaveSelection
             0x02 => TankerCargoSpecies.Pulsar,
             0x03 => TankerCargoSpecies.Fuseball,
             _ => throw new InvalidOperationException(
-                $"Unsupported Levels 44-48 Tanker cargo type $0x{cargoType:X2}.")
+                $"Unsupported Levels 44-64 Tanker cargo type $0x{cargoType:X2}.")
         };
 }

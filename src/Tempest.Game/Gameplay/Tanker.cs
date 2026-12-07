@@ -236,7 +236,7 @@ public sealed class Tanker : Enemy
         if (configuration.UsesLevel36Through38RomWavePolicy &&
             configuration.BelowRimFlipperProgram == BelowRimFlipperProgram.Straight07)
             return TankerCargoMovementProgram.Straight07;
-        if (configuration.UsesLevel39Through43RomWavePolicy)
+        if (configuration.UsesLevel39Through64RomWavePolicy)
         {
             return configuration.BelowRimFlipperProgram switch
             {

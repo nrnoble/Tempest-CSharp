@@ -962,7 +962,9 @@ public sealed class VectorRenderer
 				Vector2.Lerp(p2, p1, .8f) - ApplyAtariLocalPresentationToOffset(normal * offset),
 				p1
 			];
-			Color color = game.Pulsing ? Color.White : PulsarColor;
+			Color pulsarColor = CyclePaletteResolver.ResolvePulsarColor(
+				game.CurrentLevel.Configuration.DisplayedLevel);
+			Color color = game.Pulsing ? Color.White : pulsarColor;
 			for (int index = 0; index < vertices.Length - 1; index++)
 				drawLine(vertices[index], vertices[index + 1], color);
 		}
@@ -975,7 +977,9 @@ public sealed class VectorRenderer
 
 		IReadOnlyList<Vector2> points = game.CurrentLevel.Definition.Points;
 		HashSet<int> drawnEdges = [];
-		Color color = game.PulsePhase % 8 > 3 ? PulsarColor : Color.White;
+		Color pulsarColor = CyclePaletteResolver.ResolvePulsarColor(
+			game.CurrentLevel.Configuration.DisplayedLevel);
+		Color color = game.PulsePhase % 8 > 3 ? pulsarColor : Color.White;
 		foreach (Pulsar pulsar in game.Pulsars)
 		{
 			if (!IsPulsingLane(pulsar.EdgeIndex) ||
@@ -1393,9 +1397,7 @@ public sealed class VectorRenderer
 		game.CurrentLevel.Configuration.PaletteIndex switch
 		{
 			0 => PaletteZeroBlasterLaneColor,
-			1 => CyclePaletteResolver.ResolveBlasterLaneColor(
-				game.CurrentLevel.Configuration.DisplayedLevel),
-			2 => CyclePaletteResolver.ResolveBlasterLaneColor(
+			1 or 2 or 3 => CyclePaletteResolver.ResolveBlasterLaneColor(
 				game.CurrentLevel.Configuration.DisplayedLevel),
 			_ => throw new InvalidOperationException(
 				$"No Blaster-lane color is configured for palette {game.CurrentLevel.Configuration.PaletteIndex}.")
@@ -1409,7 +1411,8 @@ public sealed class VectorRenderer
 			1 => ResolvePlayerLaneColor(),
 			2 => SpikerColor,
 			3 => Color.Red,
-			4 => PulsarColor,
+			4 => CyclePaletteResolver.ResolvePulsarColor(
+				game.CurrentLevel.Configuration.DisplayedLevel),
 			5 => CyclePaletteResolver.ResolveTankerColor(
 				game.CurrentLevel.Configuration.DisplayedLevel),
 			6 => CyclePaletteResolver.ResolveTubeColor(

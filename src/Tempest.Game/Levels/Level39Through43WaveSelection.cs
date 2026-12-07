@@ -49,9 +49,11 @@ public static class Level39Through43WaveSelection
             41 or 42 or 43 => 35,
             44 or 45 or 46 or 47 or 48 =>
                 Level44Through48WaveSelection.OrdinaryEnemySupply(displayedLevel),
+            >= 49 and <= 64 =>
+                Level49Through64WaveSelection.OrdinaryEnemySupply(displayedLevel),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Ordinary enemy supply is only configured for Levels 39-48.")
+                "Ordinary enemy supply is only configured for Levels 39-64.")
         };
 
     public static int MaximumPulsars(int displayedLevel) =>
@@ -61,9 +63,11 @@ public static class Level39Through43WaveSelection
             40 or 41 or 42 or 43 => 5,
             44 or 45 or 46 or 47 or 48 =>
                 Level44Through48WaveSelection.MaximumPulsars(displayedLevel),
+            >= 49 and <= 64 =>
+                Level49Through64WaveSelection.MaximumPulsarsForLevel(displayedLevel),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Pulsar maximum is only configured for Levels 39-48.")
+                "Pulsar maximum is only configured for Levels 39-64.")
         };
 
     public static int MaximumFuseballs(int displayedLevel) =>
@@ -73,9 +77,11 @@ public static class Level39Through43WaveSelection
             40 or 41 or 42 or 43 => 3,
             44 or 45 or 46 or 47 or 48 =>
                 Level44Through48WaveSelection.MaximumFuseballs(displayedLevel),
+            >= 49 and <= 64 =>
+                Level49Through64WaveSelection.MaximumFuseballsForLevel(displayedLevel),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Fuseball maximum is only configured for Levels 39-48.")
+                "Fuseball maximum is only configured for Levels 39-64.")
         };
 
     public static int MaximumSpikers(int displayedLevel) =>
@@ -85,9 +91,10 @@ public static class Level39Through43WaveSelection
             43 => 1,
             44 or 45 or 46 or 47 or 48 =>
                 Level44Through48WaveSelection.MaximumSpikers,
+            >= 49 and <= 64 => Level49Through64WaveSelection.MaximumSpikers,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Spiker maximum is only configured for Levels 39-48.")
+                "Spiker maximum is only configured for Levels 39-64.")
         };
 
     public static int MinimumSpikers(int displayedLevel) =>
@@ -99,9 +106,23 @@ public static class Level39Through43WaveSelection
             43 => 1,
             44 or 45 or 46 or 47 or 48 =>
                 Level44Through48WaveSelection.MinimumSpikers,
+            >= 49 and <= 64 => Level49Through64WaveSelection.MinimumSpikers,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Spiker minimum is only configured for Levels 39-48.")
+                "Spiker minimum is only configured for Levels 39-64.")
+        };
+
+    public static int MaximumTankersForLevel(int displayedLevel) =>
+        displayedLevel switch
+        {
+            39 or 40 or 41 or 42 or 43 => MaximumTankers,
+            44 or 45 or 46 or 47 or 48 =>
+                Level44Through48WaveSelection.MaximumTankers(displayedLevel),
+            >= 49 and <= 64 =>
+                Level49Through64WaveSelection.MaximumTankersForLevel(displayedLevel),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(displayedLevel), displayedLevel,
+                "Tanker maximum is only configured for Levels 39-64.")
         };
 
     private static readonly IReadOnlyList<byte> Level39Cargo =
@@ -117,9 +138,11 @@ public static class Level39Through43WaveSelection
             40 or 41 or 42 or 43 => Level40Through43Cargo,
             44 or 45 or 46 or 47 or 48 =>
                 Level44Through48WaveSelection.TankerCargoTypeVector(displayedLevel),
+            >= 49 and <= 64 =>
+                Level49Through64WaveSelection.TankerCargoTypeVector(displayedLevel),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(displayedLevel), displayedLevel,
-                "Tanker cargo is only configured for Levels 39-48.")
+                "Tanker cargo is only configured for Levels 39-64.")
         };
 
     public static IReadOnlyList<TankerCargoSpecies> SupportedTankerCargoSpecies(
@@ -139,6 +162,19 @@ public static class Level39Through43WaveSelection
         int activeFlipperUnits,
         int activeEnemyUnits)
     {
+        if (displayedLevel is >= 49 and <= 64)
+        {
+            return Level49Through64WaveSelection.SelectOriginalType(
+                randomInclusive,
+                displayedLevel,
+                activeTankers,
+                activeSpikers,
+                activePulsars,
+                activeFuseballUnits,
+                activeFlipperUnits,
+                activeEnemyUnits);
+        }
+
         if (displayedLevel is >= 44 and <= 48)
         {
             return Level44Through48WaveSelection.SelectOriginalType(
@@ -181,7 +217,7 @@ public static class Level39Through43WaveSelection
             CanAdmitOriginalType(Level3OriginalType.Spiker, activeEnemyUnits))
             required.Add(Level3OriginalType.Spiker);
 
-        if (activeTankers < MaximumTankers &&
+        if (activeTankers < MaximumTankersForLevel(displayedLevel) &&
             CanSelectTankerCargo(displayedLevel, activeFlipperUnits, activePulsars, activeFuseballUnits) &&
             CanAdmitOriginalType(Level3OriginalType.Tanker, activeEnemyUnits))
             available.Add(Level3OriginalType.Tanker);
@@ -212,6 +248,16 @@ public static class Level39Through43WaveSelection
         int activePulsarUnits,
         int activeFuseballUnits)
     {
+        if (displayedLevel is >= 49 and <= 64)
+        {
+            return Level49Through64WaveSelection.SelectTankerCargoSpecies(
+                randomInclusive,
+                displayedLevel,
+                activeFlipperUnits,
+                activePulsarUnits,
+                activeFuseballUnits);
+        }
+
         if (displayedLevel is >= 44 and <= 48)
         {
             return Level44Through48WaveSelection.SelectTankerCargoSpecies(

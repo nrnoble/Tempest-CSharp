@@ -31,8 +31,20 @@ public static class LevelProgression
         return current;
     }
 
-    public static LevelConfiguration? GetNextProductionLevel(LevelConfiguration current) =>
-        ReferenceEquals(current, LevelConfiguration.Level1)
+    public static LevelConfiguration? GetNextProductionLevel(LevelConfiguration current)
+    {
+        if (ReferenceEquals(current, LevelConfiguration.Level48Production))
+            return LevelConfiguration.Level49Production;
+
+        IReadOnlyList<LevelConfiguration> nextCycle =
+            LevelConfiguration.Level49Through64ProductionLevels;
+        for (int index = 0; index < nextCycle.Count; index++)
+        {
+            if (ReferenceEquals(current, nextCycle[index]))
+                return index + 1 < nextCycle.Count ? nextCycle[index + 1] : null;
+        }
+
+        return ReferenceEquals(current, LevelConfiguration.Level1)
             ? LevelConfiguration.Level2Square
             : ReferenceEquals(current, LevelConfiguration.Level2Square)
                 ? LevelConfiguration.Level3Mixed
@@ -127,4 +139,5 @@ public static class LevelProgression
                                                                                                                                                                                                      : ReferenceEquals(current, LevelConfiguration.Level47Production)
                                                                                                                                                                                                          ? LevelConfiguration.Level48Production
                                                                                                                                                                                                          : null;
+    }
 }

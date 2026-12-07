@@ -43,7 +43,7 @@ public sealed class Level36Through38ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level37Production));
         Assert.Same(LevelConfiguration.Level39Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level38Production));
-        Assert.Same(LevelConfiguration.Level48Production,
+        Assert.Same(LevelConfiguration.Level64Production,
             LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level44Production,
             LevelProgression.GetProductionLevel(44));

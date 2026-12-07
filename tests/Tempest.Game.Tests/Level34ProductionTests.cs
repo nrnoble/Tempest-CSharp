@@ -23,7 +23,7 @@ public sealed class Level34ProductionTests
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level33Production));
         Assert.Same(LevelConfiguration.Level35Production,
             LevelProgression.GetNextProductionLevel(level34));
-        Assert.Same(LevelConfiguration.Level48Production,
+        Assert.Same(LevelConfiguration.Level64Production,
             LevelProgression.GetLastProductionLevel());
         Assert.Same(LevelConfiguration.Level2Square.Definition, level34.Definition);
         Assert.Equal((33, 34, 34, 1, 2, 1, 2, 2),
@@ -182,12 +182,12 @@ public sealed class Level34ProductionTests
     }
 
     [Fact]
-    public void PolicyInventoryReportsLevelThirtyFourAndUnsupportedThirtyFive()
+    public void PolicyInventoryReportsLevelThirtyFourAndLevelSixtyFourTerminal()
     {
         Assert.Empty(LevelPolicyValidator.ValidateProduction());
         IReadOnlyList<LevelPolicyCapability> capabilities =
             LevelPolicyValidator.InventoryProductionCapabilities();
-        Assert.Equal(48, capabilities.Count);
+        Assert.Equal(64, capabilities.Count);
 
         LevelPolicyCapability level34 = Assert.Single(
             capabilities, capability => capability.DisplayedLevel == 34);
@@ -205,7 +205,7 @@ public sealed class Level34ProductionTests
         Assert.Equal(5f, level34.EnemyBulletMovementSpeed);
         Assert.False(level34.IsTerminal);
         Assert.DoesNotContain(capabilities,
-            capability => capability.DisplayedLevel >= 49);
+            capability => capability.DisplayedLevel >= 65);
     }
 
     private static Enemy CreateProductionEnemy(TempestGame game, Egg egg)

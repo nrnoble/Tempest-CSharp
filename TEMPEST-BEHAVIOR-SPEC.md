@@ -4795,3 +4795,46 @@ presentation cycle and independent cycle palette/HUD behavior.
 
 Spinner control is accepted as correct. The earlier suspected reversed-spinner
 concern was withdrawn and is not an accepted behavior or production change.
+
+## Accepted production Levels 49-64
+
+**MANUAL ACCEPTANCE - PASS:** Neal reports that all 16 Levels 49-64 passed
+manual gameplay testing with no new bugs and no regressions. The cycle-four
+color scheme matches perfectly. Level 64 is the current terminal production
+level; Level 65+ is unsupported. This milestone acceptance is not a claim that
+every individual level parameter has been compared against MAME.
+
+**ROM-BACKED CONFIGURATION:** Medium/default ordinary supply is 31 through 46,
+increasing by one per level from 49 through 64. Hard supply is
+35/36/37/38/39/41/42/43/44/45/46/47/48/50/51/52 respectively. Every level
+uses maxima of 3 Tankers, 5 Flippers, 3 Pulsars, 3 Fuseballs, and 1 Spiker;
+minimum/admission parameters are 1 Tanker, 0 Flippers, 1 Pulsar, 1 Fuseball,
+and 1 Spiker. These parameters are not fixed whole-wave species totals.
+
+The composition investigation was **PARTIALLY VERIFIED**: the requested
+supply and species parameters are established, while fixed whole-wave
+composition and every exceptional cargo/identity path were not established.
+The implementation preserves the typed cargo selector, identity accounting,
+species caps, aggregate admission, and existing safeguards without claiming
+exact whole-wave ROM composition equivalence.
+
+**SPIKER:** Levels 49-64 use ROM raw speed `$D0` and the existing C#
+`1.5f` PROJECT TRANSLATION. They reuse the accepted continuous-growth,
+Blaster-shot destruction interruption, surviving return/new-lane, and
+lane-cycle policies. Level 43 remains unchanged; Levels 44-48 retain their
+distinct `$D8 -> 1.5625f` translation.
+
+**REPEATING SHAPES AND COLORS:** The complete recurring 16-shape tube and
+Flipper cycle is reused, including the corresponding first-cycle definitions,
+shape identities, lane/player setup, spawn lanes, pivot metadata, and
+below-rim Flipper programs. Cycle-four presentation uses cyan tube, blue lane
+highlight, green Flippers, magenta Pulsars, red Tankers, red score, cyan level
+HUD, blue reserve lives, and yellow Eggs; Pulsars render white while pulsing.
+These colors are Neal-supplied screenshot evidence / PROJECT TRANSLATION, not
+ROM-backed palette evidence. Existing player/Blaster-shot and enemy-shot
+colors are preserved.
+
+**DEFERRED NON-BLOCKING FIDELITY FINE-TUNING:** Exhaustive level-by-level MAME
+comparison has not yet been performed. Later detailed comparison may motivate
+minor per-level configuration tuning. This does not invalidate current manual
+acceptance and is not a current bug, regression, or blocker.
