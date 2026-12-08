@@ -588,6 +588,11 @@ public sealed class TempestGame
     // Detaching and rebinding the one SpikeCreated handler keeps old hazards out of the new wave.
     private void InitializeFreshWave(LevelConfiguration configuration, bool beginApproach = false)
     {
+        if (configuration.IsTerminalLevel99)
+        {
+            configuration =
+                LevelConfiguration.ResolveLevel99Configuration(NextRandomInclusive);
+        }
         enemyDestructionEffects.Clear();
         LevelApproach? approach = beginApproach
             ? new LevelApproach(CurrentLevel.Configuration.DisplayedLevel)
@@ -1872,7 +1877,9 @@ public sealed class TempestGame
                 if (ledger.GetOriginalType(originalId) == Level3OriginalType.Unselected)
                     selectedTankers++;
                 int selectedTankerMaximum =
-                    CurrentLevel.Configuration.UsesLevel49Through64RomWavePolicy
+                    CurrentLevel.Configuration.UsesLevel81Through96RomWavePolicy
+                        ? Level81Through99WaveSelection.MaximumTankers
+                        : CurrentLevel.Configuration.UsesLevel49Through64RomWavePolicy
                         ? Level49Through64WaveSelection.MaximumTankersForLevel(
                             CurrentLevel.Configuration.DisplayedLevel)
                         : CurrentLevel.Configuration.UsesLevel44Through48RomWavePolicy
@@ -2127,7 +2134,9 @@ public sealed class TempestGame
                                     : Level11WaveSelection.MaximumPhysicalEnemySlots))
                 return null;
             int maximumTankers = CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy
-                ? CurrentLevel.Configuration.UsesLevel49Through64RomWavePolicy
+                ? CurrentLevel.Configuration.UsesLevel81Through96RomWavePolicy
+                    ? Level81Through99WaveSelection.MaximumTankers
+                    : CurrentLevel.Configuration.UsesLevel49Through64RomWavePolicy
                     ? Level49Through64WaveSelection.MaximumTankersForLevel(
                         CurrentLevel.Configuration.DisplayedLevel)
                     : CurrentLevel.Configuration.UsesLevel44Through48RomWavePolicy
@@ -4308,6 +4317,12 @@ public sealed class TempestGame
     private void CompleteSuccessfulExit()
     {
         // Wave clear only starts travel; production progression commits after successful travel.
+        if (CurrentLevel.Configuration.IsTerminalLevel99)
+        {
+            InitializeFreshWave(LevelConfiguration.Level99Production, beginApproach: true);
+            return;
+        }
+
         if (naturalProgressionEnabled &&
             LevelProgression.GetNextProductionLevel(CurrentLevel.Configuration) is LevelConfiguration next)
         {

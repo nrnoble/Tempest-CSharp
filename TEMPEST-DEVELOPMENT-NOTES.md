@@ -8,9 +8,9 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 ## CURRENT PROJECT CHECKPOINT
 
-- Accepted production: Levels 1-80.
+- Accepted production gameplay range: Levels 1-99.
 - Current candidate: none.
-- Terminal supported level: Level 80.
+- Terminal supported level: Level 99.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
 - Level 31: manually accepted for production.
@@ -33,8 +33,9 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 - Level 48: manually accepted for production.
 - Levels 49-64: manually accepted for production as one combined milestone.
 - Levels 65-80: qualified manually accepted for overall production progression as one combined milestone.
-- Level 65-80 timing fidelity: Flipper flip cadence is too slow and Pulsar visual pulse cadence is too fast; both are deferred post-Level-99 shared timing-translation work.
-- Level 81+: unsupported.
+- Levels 81-99: qualified manually accepted for overall gameplay/progression; known late-game speed/timing fidelity issues remain deferred.
+- Levels 65-99 timing fidelity: Flippers flip too slowly and Pulsars pulse significantly too quickly; the shared timing-translation hypothesis remains unproven.
+- Level 100+: unsupported; Level 99 repeats and is terminal.
 - Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 

@@ -32,12 +32,12 @@ public static class CyclePaletteResolver
 		if (displayedLevel < 1)
 			throw new ArgumentOutOfRangeException(nameof(displayedLevel),
 				"Tempest displayed levels start at 1.");
-		if (displayedLevel > 80)
+		if (displayedLevel > 99)
 			throw new ArgumentOutOfRangeException(nameof(displayedLevel),
-				"Only bounded Levels 1-80 cycle palettes are supported.");
+				"Only bounded Levels 1-99 cycle palettes are supported.");
 		return displayedLevel <= 64
 			? (displayedLevel - 1) / 16
-			: 4;
+			: displayedLevel <= 80 ? 4 : 5;
 	}
 
 	public static PlayerShotPalette ResolvePlayerShotPalette(int displayedLevel) =>
@@ -48,6 +48,7 @@ public static class CyclePaletteResolver
 			2 => Cycle2PlayerShotPalette,
 			3 => Cycle3PlayerShotPalette,
 			4 => Cycle5PlayerShotPalette,
+			5 => Cycle5PlayerShotPalette,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
@@ -59,6 +60,7 @@ public static class CyclePaletteResolver
 			2 => Color.Yellow,
 			3 => Cyan,
 			4 => Color.Blue,
+			5 => Color.Green,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
@@ -69,6 +71,7 @@ public static class CyclePaletteResolver
 			2 => Color.Blue,
 			3 => Color.Blue,
 			4 => new Color(255, 255, 0, 255),
+			5 => new Color(255, 255, 0, 255),
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
@@ -80,6 +83,7 @@ public static class CyclePaletteResolver
 			2 => Color.Green,
 			3 => Color.Green,
 			4 => Color.Red,
+			5 => Color.Red,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
@@ -90,6 +94,7 @@ public static class CyclePaletteResolver
 			2 => Color.Magenta,
 			3 => Color.Magenta,
 			4 => Cyan,
+			5 => Cyan,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
@@ -101,6 +106,7 @@ public static class CyclePaletteResolver
 			2 => Cyan,
 			3 => Color.Red,
 			4 => Color.Magenta,
+			5 => Color.Magenta,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 
@@ -112,6 +118,7 @@ public static class CyclePaletteResolver
 			2 => Color.Yellow,
 			3 => Color.Yellow,
 			4 => Color.Red,
+			5 => Color.Red,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
 }

@@ -113,7 +113,9 @@ public static class RomPaletteCatalog
     public static int PaletteIndexForDisplayedLevel(int displayedLevel)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(displayedLevel, 1);
-        return (displayedLevel - 1) / 16;
+        return displayedLevel <= 64
+            ? (displayedLevel - 1) / 16
+            : displayedLevel <= 80 ? 4 : 5;
     }
 
     public static IReadOnlyList<byte> RawBlockForPaletteIndex(int paletteIndex) =>

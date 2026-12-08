@@ -4843,8 +4843,9 @@ acceptance and is not a current bug, regression, or blocker.
 
 **QUALIFIED MANUAL ACCEPTANCE - PASS:** Neal play-tested Levels 65-80 and
 accepted the combined milestone for overall playability and production
-progression. Level 80 is the terminal production level and Level 81+ remains
-unsupported. The ordinary tube is invisible while model geometry, lane
+progression. At that milestone's closeout, Level 80 was terminal and Level 81+
+was unsupported; the later Levels 81-99 closeout below advances that boundary.
+The ordinary tube is invisible while model geometry, lane
 topology, player movement, enemy paths, Spike data, shots, and special
 vectors remain rendered or retained as applicable. The cycle-five presentation
 uses the accepted first-cycle color-role translation. This acceptance does not
@@ -4869,3 +4870,70 @@ ROM-to-C# timing-translation concern, but the root cause is not proven.
 Neal intentionally defers correction until after Levels 81-99 are complete.
 Do not apply 16 independent level-specific fixes or describe these two
 translations as finally arcade-fidelity accepted.
+
+## Accepted production Levels 81-99 — qualified final closeout (2026-12-08)
+
+**QUALIFIED MANUAL ACCEPTANCE - PASS:** Neal manually tested Levels 81-99
+after the enemy-admission and Blaster-presentation runtime corrections. The
+reported runtime errors are gone, no regressions were observed, and gameplay
+and progression are accepted with the explicit deferred fidelity qualifications
+below. This advances the current production gameplay-level range to Levels
+1-99. It does not claim that the entire project is feature-complete or
+arcade-fidelity complete.
+
+**LEVELS 81-96:** These levels use one shared late-range gameplay/configuration
+family. Medium/default ordinary supply is 43 and the current Hard supply
+translation is 48. Species minima/maxima and mixed fixed/variable composition
+semantics are retained; they are not fixed whole-wave species totals. The
+composition result remains **PARTIALLY VERIFIED - NON-BLOCKING**. Canonical
+16-shape reuse is preserved, and ordinary tube wireframes are visible beginning
+at Level 81. Current late-game speed/timing values remain provisional
+PROJECT TRANSLATIONS, not arcade-fidelity acceptance.
+
+**LEVELS 97-98:** Level 97 reuses Level 81 gameplay/configuration and canonical
+shape semantics; Level 98 reuses Level 82. The repeated shape uses the
+canonical first-cycle presentation owner while cycle palette and gameplay
+identity remain separate.
+
+**LEVEL 99 — PROJECT DECISION:** Displayed Level 99 remains fixed. Each wave
+selects gameplay/configuration identity from Levels 81-96 and independently
+selects one of the 16 canonical tubes. Repeats are allowed. Completing a wave
+starts another displayed Level 99 wave; score, remaining Blasters/lives, and
+normal Super Zapper reset/recharge behavior carry through normal setup. Normal
+life exhaustion and Game Over remain in effect. There is no displayed or
+implemented Level 100.
+
+Neal's direct MAME evidence and accepted decision use the 81-96 Level 99
+parameter pool. The historical ROM-derived 65-96 selector finding is retained
+as conflicting ROM evidence; it is not relabeled as arcade-verified 81-96
+behavior and does not override this accepted project decision.
+
+**RUNTIME CORRECTIONS:** The enemy-admission correction extended the late-level
+species/supply/cargo dispatch and added bounded production-path hatching,
+Tanker, and cargo coverage after the first candidate tests had failed to
+exercise ordinary Egg hatching adequately. The Blaster-presentation correction
+uses the independently selected Level 99 canonical tube as presentation owner
+for topology, projection, rails, and player rendering. Final manual testing
+reports both former runtime blockers cleared.
+
+**KNOWN DEFERRED SHARED LATE-GAME TIMING-FIDELITY WORK:** Neal reports that
+Flippers flip too slowly and Pulsars pulse significantly too quickly on Levels
+81-99, matching the known Levels 65-80 issues. A shared ROM-to-C# timing
+translation cause is a working hypothesis only. Neither cadence is accepted as
+arcade-faithful, and this closeout makes no timing changes.
+
+**UNRESOLVED POST-LEVEL-99 CORRECTION WORK:** Effective late-game Tanker
+movement remains unverified: the configuration contains faster values, while
+the production constructor path appeared to use development speed 1.75.
+Physical-slot semantics remain unresolved between the candidate's aggregate
+value of six and shared admission/cargo helpers using a seven-slot constant.
+Cargo re-entry/factory reachability also needs bounded investigation: the
+aggregate Fuseball factory appears to precede a Levels 65-80-specific factory,
+with implications for accepted Levels 65-80 and the late range. These findings,
+along with Flipper/Pulsar timing, are explicitly carried into the next
+post-Level-99 correction phase and are not resolved by overall manual
+acceptance.
+
+See the final closeout and the linked investigation/correction reports under
+`AI-Logs/Reports/2026-12-07-level81-99-*` for validation and evidence
+provenance.

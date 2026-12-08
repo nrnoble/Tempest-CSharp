@@ -299,7 +299,7 @@ public sealed class VectorRenderer
 	private AtariPresentationCalibration CurrentCalibration =>
 		atariPresentationEnabled
 			? AtariPresentationCalibration.Resolve(
-				game.CurrentLevel.Configuration.DisplayedLevel,
+				GetCanonicalPresentationLevel(game.CurrentLevel.Configuration),
 				tubeYGainOverride,
 				tubeScaleOverride,
 				tubeVerticalOffsetOverride,
@@ -315,6 +315,15 @@ public sealed class VectorRenderer
 	private float TubeDepthYGain => CurrentCalibration.TubeDepthYGain;
 	private static int GetCanonicalPresentationLevel(int displayedLevel) =>
 		RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(displayedLevel);
+
+	private static int GetCanonicalPresentationLevel(LevelConfiguration configuration)
+	{
+		ArgumentNullException.ThrowIfNull(configuration);
+		if (configuration.DisplayedLevel == 99)
+			return configuration.BoardIndex + 1;
+		return RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(
+			configuration.DisplayedLevel);
+	}
 
 	public void SetGame(TempestGame game)
 	{
@@ -363,17 +372,20 @@ public sealed class VectorRenderer
 		if (IsLevel6GameOverState)
 			return ProjectDiagnosticsOnLegacyPoint(x, y, depth);
 
-		int displayedLevel = game.CurrentLevel.Configuration.DisplayedLevel;
-		if (displayedLevel == 5)
+		LevelConfiguration configuration = game.CurrentLevel.Configuration;
+		int canonicalPresentationLevel =
+			GetCanonicalPresentationLevel(configuration);
+		int displayedLevel = configuration.DisplayedLevel;
+		if (canonicalPresentationLevel == 5)
 			return ProjectAtariPresentation(x, y, depth,
 				ApproachDepthOffset, ApproachVerticalOffset).Position;
-		if (displayedLevel == 6)
+		if (canonicalPresentationLevel == 6)
 		{
 			// Keep Level 6 in its C# model/depth domain; this is only a portrait render transform.
 			return ProjectAtariPresentation(x, y, depth,
 				ApproachDepthOffset, ApproachVerticalOffset).Position;
 		}
-		if (AtariPresentationAdapter.HasModelFrameMapping(displayedLevel))
+		if (AtariPresentationAdapter.HasModelFrameMapping(canonicalPresentationLevel))
 			return ProjectAtariPresentation(x, y, depth,
 				ApproachDepthOffset, ApproachVerticalOffset).Position;
 
@@ -481,7 +493,8 @@ public sealed class VectorRenderer
 	{
 		LevelConfiguration configuration = game.CurrentLevel.Configuration;
 		int displayedLevel = configuration.DisplayedLevel;
-		int canonicalPresentationLevel = GetCanonicalPresentationLevel(displayedLevel);
+		int canonicalPresentationLevel =
+			GetCanonicalPresentationLevel(configuration);
 		float k = projectionK ?? Projection.K;
 		float zOffset = projectionZOffset ?? Projection.ZOffset;
 		// Repeated shapes must use the canonical owner's complete production transform.
@@ -527,14 +540,12 @@ public sealed class VectorRenderer
 		}
 
 		RomPresentationMetadata metadata =
-			RomPresentationMetadataCatalog.ForDisplayedLevel(displayedLevel);
+			RomPresentationMetadataCatalog.ForCanonicalOwnerLevel(
+				canonicalPresentationLevel);
 		AtariPresentationAdapter.ValidateTopology(metadata, game.CurrentLevel.Definition.Continuous);
-		int adapterDisplayedLevel =
-			canonicalPresentationLevel != displayedLevel
-				? canonicalPresentationLevel
-				: displayedLevel;
+		int adapterDisplayedLevel = canonicalPresentationLevel;
 		RomPresentationMetadata adapterMetadata =
-			RomPresentationMetadataCatalog.ForDisplayedLevel(adapterDisplayedLevel);
+			RomPresentationMetadataCatalog.ForCanonicalOwnerLevel(adapterDisplayedLevel);
 		return AtariPresentationAdapter.Project(
 			adapterDisplayedLevel,
 			x,
@@ -556,10 +567,10 @@ public sealed class VectorRenderer
 	private bool UsesAtariPresentationForCurrentLevel =>
 		atariPresentationEnabled &&
 		!IsLevel6GameOverState &&
-		(game.CurrentLevel.Configuration.DisplayedLevel == 5 ||
-		 game.CurrentLevel.Configuration.DisplayedLevel == 6 ||
+		(GetCanonicalPresentationLevel(game.CurrentLevel.Configuration) == 5 ||
+		 GetCanonicalPresentationLevel(game.CurrentLevel.Configuration) == 6 ||
 		 AtariPresentationAdapter.HasModelFrameMapping(
-			 game.CurrentLevel.Configuration.DisplayedLevel));
+			 GetCanonicalPresentationLevel(game.CurrentLevel.Configuration)));
 
 	private bool IsLevel6GameOverState =>
 		game.CurrentLevel.Configuration.DisplayedLevel == 6 &&
@@ -620,14 +631,16 @@ public sealed class VectorRenderer
 		if (!atariPresentationEnabled)
 			return offset;
 
-		int displayedLevel = game.CurrentLevel.Configuration.DisplayedLevel;
-		if (GetCanonicalPresentationLevel(displayedLevel) == 2)
+		LevelConfiguration configuration = game.CurrentLevel.Configuration;
+		int canonicalPresentationLevel =
+			GetCanonicalPresentationLevel(configuration);
+		if (canonicalPresentationLevel == 2)
 			return ScaleLocalOffset(offset, new Vector2(
 				TubeScale,
 				TubeScale * TubeYGain *
 					AtariPresentationAdapter.Level2VerticalAspectFactor));
 
-		return GetCanonicalPresentationLevel(displayedLevel) switch
+		return canonicalPresentationLevel switch
 		{
 			6 => ScaleLocalOffset(offset, new Vector2(
 				TubeScale * AtariPresentationAdapter.Level6HorizontalPresentationScale,
@@ -1397,7 +1410,7 @@ public sealed class VectorRenderer
 		game.CurrentLevel.Configuration.PaletteIndex switch
 		{
 			0 => PaletteZeroBlasterLaneColor,
-			1 or 2 or 3 or 4 => CyclePaletteResolver.ResolveBlasterLaneColor(
+			1 or 2 or 3 or 4 or 5 => CyclePaletteResolver.ResolveBlasterLaneColor(
 				game.CurrentLevel.Configuration.DisplayedLevel),
 			_ => throw new InvalidOperationException(
 				$"No Blaster-lane color is configured for palette {game.CurrentLevel.Configuration.PaletteIndex}.")

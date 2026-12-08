@@ -200,7 +200,7 @@ public sealed class Level44Through48ProductionTests
         Assert.Same(LevelConfiguration.Level49Production,
             LevelProgression.GetNextProductionLevel(
                 LevelConfiguration.Level48Production));
-        Assert.Same(LevelConfiguration.Level80Production,
+        Assert.Same(LevelConfiguration.Level99Production,
             LevelProgression.GetLastProductionLevel());
 
         for (int level = 44; level <= 48; level++)
@@ -211,8 +211,8 @@ public sealed class Level44Through48ProductionTests
             Assert.NotNull(LevelProgression.GetDirectStartLevel(level));
         }
 
-        Assert.Null(LevelProgression.GetProductionLevel(81));
-        Assert.Null(LevelProgression.GetDirectStartLevel(81));
+        Assert.NotNull(LevelProgression.GetProductionLevel(81));
+        Assert.NotNull(LevelProgression.GetDirectStartLevel(81));
     }
 
     [Fact]

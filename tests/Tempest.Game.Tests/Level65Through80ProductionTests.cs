@@ -114,11 +114,11 @@ public sealed class Level65Through80ProductionTests
 
         Assert.Same(LevelConfiguration.Level65Production,
             LevelProgression.GetNextProductionLevel(LevelConfiguration.Level64Production));
-        Assert.Same(LevelConfiguration.Level80Production,
+        Assert.Same(LevelConfiguration.Level81Production,
+            LevelProgression.GetNextProductionLevel(LevelConfiguration.Level80Production));
+        Assert.Same(LevelConfiguration.Level99Production,
             LevelProgression.GetLastProductionLevel());
-        Assert.Null(LevelProgression.GetNextProductionLevel(
-            LevelConfiguration.Level80Production));
-        Assert.Null(LevelProgression.GetProductionLevel(81));
-        Assert.Null(LevelProgression.GetDirectStartLevel(81));
+        Assert.NotNull(LevelProgression.GetProductionLevel(81));
+        Assert.NotNull(LevelProgression.GetDirectStartLevel(81));
     }
 }

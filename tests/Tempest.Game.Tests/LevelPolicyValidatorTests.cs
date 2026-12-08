@@ -11,7 +11,7 @@ public sealed class LevelPolicyValidatorTests
         IReadOnlyList<LevelPolicyIssue> issues = LevelPolicyValidator.ValidateProduction();
 
         Assert.Empty(issues);
-        Assert.Equal(80, LevelPolicyValidator.InventoryProductionCapabilities().Count);
+        Assert.Equal(99, LevelPolicyValidator.InventoryProductionCapabilities().Count);
     }
 
     [Fact]
@@ -144,8 +144,14 @@ public sealed class LevelPolicyValidatorTests
         Assert.Equal(16, level64.CanonicalPresentationOwner);
         Assert.Equal(3, level64.PaletteCycleIndex);
         Assert.False(level64.IsTerminal);
-        Assert.DoesNotContain(inventory,
-            capability => capability.DisplayedLevel >= 81);
+        LevelPolicyCapability level81 = Assert.Single(
+            inventory, capability => capability.DisplayedLevel == 81);
+        Assert.Equal("UsesLevel81Through96RomWavePolicy", level81.PrimaryRomWavePolicy);
+        Assert.Equal(81, level81.EffectiveWaveSelectionLevel);
+        Assert.False(level81.IsTerminal);
+        LevelPolicyCapability level99 = Assert.Single(
+            inventory, capability => capability.DisplayedLevel == 99);
+        Assert.True(level99.IsTerminal);
     }
 
     [Fact]
@@ -190,16 +196,16 @@ public sealed class LevelPolicyValidatorTests
         IReadOnlyList<LevelPolicyCapability> inventory =
             LevelPolicyValidator.InventoryProductionCapabilities();
 
-        Assert.Equal(80, inventory.Count);
+        Assert.Equal(99, inventory.Count);
         Assert.All(inventory, capability =>
         {
-            Assert.InRange(capability.DisplayedLevel, 1, 80);
+            Assert.InRange(capability.DisplayedLevel, 1, 99);
             Assert.InRange(capability.OrdinaryEnemySupply, 1, int.MaxValue);
             Assert.True(capability.FlipperShotHoldoffTicks > 0);
             Assert.True(capability.MaximumActiveEnemyShots > 0);
             Assert.True(capability.EnemyBulletMovementSpeed > 0);
             Assert.InRange(capability.CanonicalPresentationOwner, 1, 16);
-            Assert.InRange(capability.PaletteCycleIndex, 0, 4);
+            Assert.InRange(capability.PaletteCycleIndex, 0, 5);
         });
     }
 }

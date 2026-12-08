@@ -309,3 +309,20 @@ Flippers flip too slowly, and Pulsars pulse significantly too quickly. These
 may be shared ROM-to-C# timing-translation issues, but that root cause remains
 unproven. Correction is explicitly deferred until after Levels 81-99, not split
 into 16 independent fixes during this closeout.
+
+## 2026-12-08 - Levels 81-99 qualified final closeout
+
+Neal manually accepted Levels 81-99 for overall gameplay and progression after
+the enemy-admission and Blaster-presentation runtime corrections. The current
+production gameplay-level range is Levels 1-99; Level 99 is terminal and repeats
+with no Level 100. Levels 97/98 reuse Levels 81/82 respectively. Level 99 uses
+the accepted PROJECT DECISION pool of Levels 81-96 with independent canonical
+tube selection; historical ROM evidence for a 65-96 pool remains recorded.
+Enemy Composition Verification remains PARTIALLY VERIFIED - NON-BLOCKING.
+
+Flippers flipping too slowly and Pulsars pulsing too quickly remain deferred
+shared late-game timing-fidelity concerns across Levels 65-99; the common
+translation cause is unproven. Effective Tanker speed, six-versus-seven
+physical-slot semantics, and cargo re-entry/factory reachability also remain
+unresolved for a separate post-Level-99 correction phase. No gameplay fix was
+made during this closeout.

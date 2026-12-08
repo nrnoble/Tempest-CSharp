@@ -21,7 +21,7 @@ public sealed class Level19ProductionTests
                 ?? throw new InvalidOperationException(
                     "The production level catalog has no terminal level.");
             for (int repeatedLevel = 17;
-                 repeatedLevel <= lastDisplayedLevel;
+                 repeatedLevel <= 98;
                  repeatedLevel++)
             {
                 int ownerLevel = RomTubeMappingCatalog.FirstDisplayedLevelForShapeRow(
@@ -223,7 +223,7 @@ public sealed class Level19ProductionTests
             AtariPresentationCalibration.ForDisplayedLevel(repeatedLevel));
         Assert.Equal(owner.Definition.Points, repeated.Definition.Points);
 
-        if (repeatedLevel >= 65)
+        if (repeatedLevel >= 65 && repeatedLevel <= 80)
         {
             Assert.True(repeated.SuppressOrdinaryTubeWireframe);
         }

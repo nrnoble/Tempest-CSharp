@@ -91,6 +91,7 @@ public sealed record LevelConfiguration(
     public int PulseAccumulatorStep { get; init; } = 1;
     public int PulsarLaneFlipIntervalTicks { get; init; } = 50;
     public bool SuppressOrdinaryTubeWireframe { get; init; }
+    public bool IsTerminalLevel99 { get; init; }
 
     public int VertexCount => Definition.VertexCount;
     public int PlayableLaneCount => Definition.PlayableLaneCount;
@@ -146,6 +147,7 @@ public sealed record LevelConfiguration(
         44 or 45 or 46 or 47 or 48 => Level44Through48WaveSelection.ShotHoldoffRaw,
         >= 49 and <= 64 => Level49Through64WaveSelection.ShotHoldoffRaw,
         >= 65 and <= 80 => Level65Through80WaveSelection.ShotHoldoffRaw,
+        >= 81 and <= 96 => Level81Through99WaveSelection.ShotHoldoffRaw,
         _ => throw new InvalidOperationException(
             $"No arcade Flipper shot holdoff is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -195,6 +197,7 @@ public sealed record LevelConfiguration(
         44 or 45 or 46 or 47 or 48 => Level44Through48WaveSelection.DefaultMaximumActiveEnemyShots,
         >= 49 and <= 64 => Level49Through64WaveSelection.DefaultMaximumActiveEnemyShots,
         >= 65 and <= 80 => Level65Through80WaveSelection.DefaultMaximumActiveEnemyShots,
+        >= 81 and <= 96 => Level81Through99WaveSelection.DefaultMaximumActiveEnemyShots,
         _ => throw new InvalidOperationException(
             $"No arcade enemy-shot capacity is defined for effective gameplay Level {EffectiveGameplayParameterLevel}.")
     };
@@ -202,6 +205,9 @@ public sealed record LevelConfiguration(
         EffectiveGameplayParameterLevel is >= 65 and <= 80
             ? Level65Through80WaveSelection.MediumEnemyBulletSpeed(
                 EffectiveGameplayParameterLevel)
+            : EffectiveGameplayParameterLevel is >= 81 and <= 96
+                ? Level81Through99WaveSelection.MediumEnemyBulletSpeed(
+                    EffectiveGameplayParameterLevel)
             : EffectiveGameplayParameterLevel is >= 21 and <= 64
                 ? StableHighLevelEnemyBulletMovementSpeed
                 : EnemyBullet.DefaultMovementSpeed;
@@ -271,6 +277,7 @@ public sealed record LevelConfiguration(
     public bool UsesLevel63RomWavePolicy { get; init; }
     public bool UsesLevel64RomWavePolicy { get; init; }
     public bool UsesLevel65Through80RomWavePolicy { get; init; }
+    public bool UsesLevel81Through96RomWavePolicy { get; init; }
     // PROJECT DECISION: Level 43 uses one sustained Spiker growth attempt until the
     // existing maximum height rather than the shared interim-growth retreat threshold.
     public bool SuppressInterimSpikerGrowthRetreat { get; init; }
@@ -303,7 +310,8 @@ public sealed record LevelConfiguration(
     public bool UsesLevel39Through64RomWavePolicy =>
         UsesLevel39Through43RomWavePolicy ||
         UsesLevel49Through64RomWavePolicy ||
-        UsesLevel65Through80RomWavePolicy;
+        UsesLevel65Through80RomWavePolicy ||
+        UsesLevel81Through96RomWavePolicy;
     public bool UsesLevel39Through48RomWavePolicy =>
         UsesLevel39Through43RomWavePolicy || UsesLevel44Through48RomWavePolicy;
     public bool PreservesCargoIdentityOnDeath { get; init; }
@@ -374,6 +382,7 @@ public sealed record LevelConfiguration(
         UsesLevel39Through43RomWavePolicy ||
         UsesLevel49Through64RomWavePolicy ||
         UsesLevel65Through80RomWavePolicy ||
+        UsesLevel81Through96RomWavePolicy ||
         UsesLevel11ParameterDevelopmentBaseline ||
         ReferenceEquals(this, Level5Production) ||
         ReferenceEquals(this, Level6Production);
@@ -2165,6 +2174,60 @@ public sealed record LevelConfiguration(
     public static LevelConfiguration Level79Production => Level65Through80ProductionLevels[14];
     public static LevelConfiguration Level80Production => Level65Through80ProductionLevels[15];
 
+    internal static readonly IReadOnlyList<LevelConfiguration>
+        Level81Through96ProductionLevels =
+            Array.AsReadOnly(Enumerable.Range(81, 16)
+                .Select(CreateLevel81Through96Production)
+                .ToArray());
+
+    public static LevelConfiguration Level81Production => Level81Through96ProductionLevels[0];
+    public static LevelConfiguration Level82Production => Level81Through96ProductionLevels[1];
+    public static LevelConfiguration Level83Production => Level81Through96ProductionLevels[2];
+    public static LevelConfiguration Level84Production => Level81Through96ProductionLevels[3];
+    public static LevelConfiguration Level85Production => Level81Through96ProductionLevels[4];
+    public static LevelConfiguration Level86Production => Level81Through96ProductionLevels[5];
+    public static LevelConfiguration Level87Production => Level81Through96ProductionLevels[6];
+    public static LevelConfiguration Level88Production => Level81Through96ProductionLevels[7];
+    public static LevelConfiguration Level89Production => Level81Through96ProductionLevels[8];
+    public static LevelConfiguration Level90Production => Level81Through96ProductionLevels[9];
+    public static LevelConfiguration Level91Production => Level81Through96ProductionLevels[10];
+    public static LevelConfiguration Level92Production => Level81Through96ProductionLevels[11];
+    public static LevelConfiguration Level93Production => Level81Through96ProductionLevels[12];
+    public static LevelConfiguration Level94Production => Level81Through96ProductionLevels[13];
+    public static LevelConfiguration Level95Production => Level81Through96ProductionLevels[14];
+    public static LevelConfiguration Level96Production => Level81Through96ProductionLevels[15];
+
+    public static LevelConfiguration Level97Production { get; } =
+        Level81Production with
+        {
+            ProgressionIndex = 96,
+            DisplayedLevel = 97,
+            BoardIndex = 0,
+            PaletteIndex = 5,
+            EffectiveGameplayParameterLevelOverride = 81
+        };
+
+    public static LevelConfiguration Level98Production { get; } =
+        Level82Production with
+        {
+            ProgressionIndex = 97,
+            DisplayedLevel = 98,
+            BoardIndex = 1,
+            PaletteIndex = 5,
+            EffectiveGameplayParameterLevelOverride = 82
+        };
+
+    public static LevelConfiguration Level99Production { get; } =
+        Level81Production with
+        {
+            ProgressionIndex = 98,
+            DisplayedLevel = 99,
+            BoardIndex = 0,
+            PaletteIndex = 5,
+            EffectiveGameplayParameterLevelOverride = 81,
+            IsTerminalLevel99 = true
+        };
+
     private static LevelConfiguration CreateLevel49Through64Production(int displayedLevel)
     {
         int canonicalLevel = ((displayedLevel - 1) % 16) + 1;
@@ -2310,5 +2373,114 @@ public sealed record LevelConfiguration(
                 movementSpeed)
         };
     }
+
+    private static LevelConfiguration CreateLevel81Through96Production(int displayedLevel)
+    {
+        int canonicalLevel = ((displayedLevel - 1) % 16) + 1;
+        LevelConfiguration shape = ResolveCanonicalShape(canonicalLevel);
+        float movementSpeed =
+            Level81Through99WaveSelection.MediumFlipperTankerSpeed(displayedLevel);
+        float fuseballSpeed =
+            Level81Through99WaveSelection.MediumFuseballSpeed(displayedLevel);
+
+        return Level44Production with
+        {
+            ProgressionIndex = displayedLevel - 1,
+            DisplayedLevel = displayedLevel,
+            BoardIndex = canonicalLevel - 1,
+            PaletteIndex = 5,
+            Definition = shape.Definition,
+            InitialPlayerLane = shape.InitialPlayerLane,
+            InitialPlayerLanePosition = shape.InitialPlayerLanePosition,
+            EnemySupply =
+                Level81Through99WaveSelection.OrdinaryEnemySupply(displayedLevel),
+            SpawnLaneSequence = shape.SpawnLaneSequence,
+            EggDirectionSequence = shape.EggDirectionSequence,
+            EffectiveGameplayParameterLevelOverride = displayedLevel,
+            Flipper = new(true, movementSpeed, 8, 21, 24),
+            FlipperPivotMode = shape.FlipperPivotMode,
+            RomFlipperLaneAngles = shape.RomFlipperLaneAngles,
+            BelowRimFlipperProgram = shape.BelowRimFlipperProgram,
+            UsesLevel44RomWavePolicy = false,
+            UsesLevel49RomWavePolicy = false,
+            UsesLevel65Through80RomWavePolicy = false,
+            UsesLevel81Through96RomWavePolicy = true,
+            SuppressInterimSpikerGrowthRetreat = true,
+            CycleSpikerThroughUnselectedLanes = true,
+            AllowsOrdinaryFlipperSelection = false,
+            ProgrammedFlipperInitialDirection = 1,
+            StartingSpikeHeight =
+                StartingSpikeHeightForDisplayedLevel(displayedLevel),
+            PreservesCargoIdentityOnDeath = true,
+            TankerMovementSpeed = movementSpeed,
+            FuseballMovementSpeed = fuseballSpeed,
+            PulseAccumulatorStep =
+                Level81Through99WaveSelection.PulseAccumulatorStep,
+            PulsarLaneFlipIntervalTicks =
+                Level81Through99WaveSelection.PulsarLaneFlipIntervalTicks(displayedLevel),
+            SuppressOrdinaryTubeWireframe = false,
+            PulsarMovement = new(
+                Level81Through99WaveSelection.MapPulsarThresholdToHostHeight(
+                    Level81Through99WaveSelection.PulsarThresholdRaw, Level.Depth),
+                Level81Through99WaveSelection.FixedPulsarMovementSpeed,
+                movementSpeed)
+        };
+    }
+
+    public static LevelConfiguration ResolveLevel99Configuration(
+        Func<int, int, int> randomInclusive)
+    {
+        ArgumentNullException.ThrowIfNull(randomInclusive);
+        int effectiveLevel =
+            Level81Through99WaveSelection.SelectLevel99GameplayIdentity(randomInclusive);
+        int tubeIndex =
+            Level81Through99WaveSelection.SelectLevel99CanonicalTubeIndex(randomInclusive);
+        LevelConfiguration selected =
+            Level81Through96ProductionLevels[effectiveLevel - 81];
+        LevelConfiguration tube = ResolveCanonicalShape(tubeIndex + 1);
+
+        return selected with
+        {
+            ProgressionIndex = 98,
+            DisplayedLevel = 99,
+            BoardIndex = tubeIndex,
+            PaletteIndex = 5,
+            Definition = tube.Definition,
+            InitialPlayerLane = tube.InitialPlayerLane,
+            InitialPlayerLanePosition = tube.InitialPlayerLanePosition,
+            SpawnLaneSequence = tube.SpawnLaneSequence,
+            EggDirectionSequence = tube.EggDirectionSequence,
+            FlipperPivotMode = tube.FlipperPivotMode,
+            RomFlipperLaneAngles = tube.RomFlipperLaneAngles,
+            BelowRimFlipperProgram = tube.BelowRimFlipperProgram,
+            EffectiveGameplayParameterLevelOverride = effectiveLevel,
+            IsTerminalLevel99 = true
+        };
+    }
+
+    private static LevelConfiguration ResolveCanonicalShape(int canonicalLevel) =>
+        canonicalLevel switch
+        {
+            1 => Level1,
+            2 => Level2Square,
+            3 => Level3Mixed,
+            4 => Level4Candidate,
+            5 => Level5Production,
+            6 => Level6Production,
+            7 => Level7Production,
+            8 => Level8Production,
+            9 => Level9Production,
+            10 => Level10Production,
+            11 => Level11Production,
+            12 => Level12Production,
+            13 => Level13Production,
+            14 => Level14Production,
+            15 => Level15Production,
+            16 => Level16Production,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(canonicalLevel),
+                canonicalLevel,
+                "Canonical tube shapes are numbered 1 through 16.")
+        };
 
 }
