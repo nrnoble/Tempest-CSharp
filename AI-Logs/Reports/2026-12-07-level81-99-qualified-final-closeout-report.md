@@ -156,7 +156,7 @@ validation.
 
 ## Staging review and exact inventory
 
-The staged milestone contains exactly 58 files (4,034 insertions, 111
+The staged milestone contains exactly 58 files (4,107 insertions, 111
 deletions). The staged name-status list and staged diff were reviewed, and
 `git diff --cached --check` passed. No `.gitignore`, `.cursor/`,
 workspace-normalization records, `TestResults/`, ROM/reference assets,
@@ -225,17 +225,42 @@ tests/Tempest.Game.Tests/RomPresentationMetadataTests.cs
 
 ## Commit, push, and independent remote verification
 
-**STATUS: PENDING** — record production commit message/SHA, normal push result,
-and independent GitHub verification. If the final report needs the post-push
-SHA and remote result, synchronize it with a narrow report-only commit after
-the production push; do not amend the production commit.
+**Production commit — PASS:** `Complete Levels 81-99 gameplay milestone`,
+SHA `07d6d32b1f9b2060398abc45702075f29480b4d5`.
+
+**Push — PASS:** `git push origin master` completed normally:
+`525d1e7..07d6d32 master -> master`. No force-push or history rewrite occurred.
+
+**Independent GitHub verification — PASS:** GitHub MCP `get_commit` requested
+`master` and returned
+`07d6d32b1f9b2060398abc45702075f29480b4d5`, matching the local pushed
+production commit and message. Its remote changed-file list includes the new
+Level 81-99 production selector/tests, current durable documentation, and all
+six Levels 81-99 prompt/report pairs. GitHub MCP `get_file_contents` at
+`refs/heads/master` retrieved the committed Level 81-99 selector, production
+tests, behavior specification, continuity record, and this closeout report.
+The fetched behavior specification and continuity record contain the Level
+99/no-Level-100 boundary and the deferred timing, Tanker-speed, slot-capacity,
+and cargo-factory findings.
+
+A narrow report-only synchronization commit records the production SHA and
+this independent verification. It changes no source or tests, is pushed
+normally, and is independently checked so local `master` and remote
+`origin/master` align. Its own SHA is intentionally omitted to avoid creating
+a third self-referential commit.
 
 ## Final state and next step
 
-After the production commit and push, record final branch/HEAD/upstream
-relationship, index and worktree state, unrelated/local material intentionally
-untouched, and next unsupported boundary (Level 100+). The next recommended
-work is a separately authorized post-Level-99 correction phase beginning with
-evidence-bounded Tanker movement, physical-slot accounting, cargo-factory
-reachability, and shared late-game timing investigations. Do not launch
-interactive Tempest.
+After the report-only synchronization push, local `master` and
+`origin/master` are aligned at that documentation-only descendant of production
+commit `07d6d32b1f9b2060398abc45702075f29480b4d5`; the synchronization commit
+SHA is omitted as described above. The index contains only the authorized
+milestone commit(s). The pre-existing `.gitignore` change, `.cursor/`,
+2026-12-04 workspace-normalization records, and `TestResults/` diagnostics
+remain untouched and outside Git. Level 99 is terminal; Level 100+ is
+unsupported.
+
+The next recommended work is a separately authorized post-Level-99 correction
+phase beginning with evidence-bounded Tanker movement, physical-slot
+accounting, cargo-factory reachability, and shared late-game timing
+investigations. No interactive Tempest launch occurred.
