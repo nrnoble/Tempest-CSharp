@@ -78,14 +78,17 @@ Pulsar and Level 200 AI-Log prompt/report records. Exclude `.cursor/`,
 `TEMP/`, `Temp/`, `UserData/`, screenshots, gameplay recordings, generated
 audio comparisons, test results, and unrelated working changes.
 
-Staged inventory: pending staged-diff audit.
+Staged inventory: 69 Pulsar-milestone files passed staged whitespace/diff
+audit and were included in the closeout commit.
 
 ## Commit and push
 
-- Commit SHA: pending final closeout commit.
+- Commit SHA: `10a220519361921a2326276a04324bdd2770c4a3`
 - Commit message: `Finalize Level 200 Pulsar fidelity and audio preparation`
-- Push result: pending normal push to `origin/master`.
-- Final branch/upstream verification: pending.
+- Push result: PASS. Normal push to `origin/master` advanced
+  `master` from `f9ed24d` to `10a2205`.
+- Final branch/upstream verification: the closeout commit above is included on
+  `master` and `origin/master`.
 
 ## Deferred work
 
