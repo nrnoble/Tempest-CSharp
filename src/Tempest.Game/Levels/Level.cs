@@ -104,7 +104,9 @@ public sealed class Level
         tankerPendingOriginalSlots.Clear();
         tankerPendingCargoUnits.Clear();
         if (UsesProductionLedger)
+        {
             Level3Ledger = new Level3WaveLedger(EnemySupply);
+        }
         if (TankerDevelopmentWave)
         {
             for (int originalSlotId = 0; originalSlotId < EnemySupply; originalSlotId++)

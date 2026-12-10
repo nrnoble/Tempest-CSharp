@@ -1374,6 +1374,30 @@ Pulsar behavior in that scenario, not an authentic all-Pulsar Atari wave.
   six-segment glyph, flashing radial boundaries, and temporary omission of
   only the affected lane's near/top rim connection. This is gameplay-relevant:
   the same lane is lethal during the pulse.
+
+- **PROJECT REQUIREMENT** — one shared Pulsar warning sound represents one
+  destructive unsafe phase; no loop or retrigger occurs during the unsafe
+  interval, and no sound is played in the safe interval. Fixed-step simulation
+  remains authoritative and never uses audio completion for collision or state.
+- **PROJECT IMPLEMENTATION** — the reusable audio-preparation architecture keeps
+  total cycle, unsafe duration, safe interval, and prepared sample character
+  independent. Production Levels 1-99 retain their existing audio behavior.
+- **PROJECT IMPLEMENTATION** — only development Level 200 requests a semantic
+  hazard-duration preparation. A 16-update/266.666667 ms effective hazard uses
+  the original `pulse.wav` unchanged. Non-baseline hazards use pitch-preserved
+  in-memory PCM preparation once and reuse the resulting bounded voice pool.
+- **MANUALLY ACCEPTED / PROJECT CALIBRATION** — Neal passed integrated
+  production Level 200 gameplay and listening with the 2000-ms cycle and
+  approximately 266.667-ms unsafe interval. SoundTouch.Net 2.3.2 preparation
+  retains the accepted recognizable Pulsar character/pitch and has no blocking
+  audio/runtime regression. This is manual perceptual acceptance, not an
+  arcade-exact waveform or timing claim.
+- **MANUALLY ACCEPTED WORKING CALIBRATION** — Level 200's 2000 ms cycle,
+  266.667 ms destructive interval, and 1733.333 ms safe interval are working
+  settings, not arcade-exact claims.
+- **DEVELOPMENT-ONLY** — `--pulsar-audio-rate` is a post-preparation Raylib
+  coupled pitch/rate override. It may intentionally break audio/hazard physical
+  alignment; the override never changes fixed-step timing.
 - **REFERENCE VERIFIED** — Fuseball's reference visual is a five-color,
   four-frame vector figure. Exact arcade appearance and animation cadence have
   not been independently recorded here.

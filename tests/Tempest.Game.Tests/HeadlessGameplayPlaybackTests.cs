@@ -328,6 +328,9 @@ public sealed class HeadlessGameplayPlaybackTests
 	[InlineData("--headless-playback", "recording.json", "--rim-speed", "2.5")]
 	[InlineData("--headless-playback", "recording.json", "--speed", "0.5")]
 	[InlineData("--headless-playback", "recording.json", "--spinner-sensitivity", "0.5")]
+	[InlineData("--headless-playback", "recording.json", "--pulsar-cycle-ms", "1200")]
+	[InlineData("--headless-playback", "recording.json", "--pulsar-hazard-ms", "600")]
+	[InlineData("--headless-playback", "recording.json", "--pulsar-audio-rate", "1")]
 	[InlineData("--headless-playback", "recording.json", "--level5-test")]
 	[InlineData("--headless-playback", "recording.json", "--boundary", "1", "--boundary", "2")]
 	public void CliRejectsMalformedAndIncompatibleArguments(params string[] arguments)

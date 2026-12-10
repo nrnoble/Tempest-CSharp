@@ -6,6 +6,21 @@ using Tempest.Game.Levels;
 
 namespace Tempest.Game.Rendering;
 
+public enum TubePrimitiveKind
+{
+	LongitudinalBoundary,
+	OuterRimConnector,
+	DeepRimConnector
+}
+
+public readonly record struct ResolvedTubePrimitive(
+	TubePrimitiveKind Kind,
+	int EdgeIndex,
+	int NextEdgeIndex,
+	Color Color,
+	bool Visible,
+	string Reason);
+
 /// <summary>
 /// Draws the simulation as Atari-style vector line art via Raylib. Depth convention: gameplay
 /// Height runs from 0 (far end of the tube) up to the configured depth (near rim), so every entity
@@ -321,8 +336,9 @@ public sealed class VectorRenderer
 		ArgumentNullException.ThrowIfNull(configuration);
 		if (configuration.DisplayedLevel == 99)
 			return configuration.BoardIndex + 1;
+		// Overrides select the reused environment; presentation consumers need its canonical owner.
 		return RomTubeMappingCatalog.CanonicalOwnerForDisplayedLevel(
-			configuration.DisplayedLevel);
+			configuration.EffectivePresentationLevel);
 	}
 
 	public void SetGame(TempestGame game)
@@ -700,8 +716,6 @@ public sealed class VectorRenderer
 		DrawTransitionStars((position, color) => Raylib.DrawPixelV(position, color));
 		DrawTube((start, end, color) => Raylib.DrawLineV(start, end, color));
 		bool approaching = game.State == LevelState.Approach;
-		if (!approaching)
-			DrawPulsingLaneBoundaries((start, end, color) => Raylib.DrawLineV(start, end, color));
 		// Spikes stay visible (and lethal) during exit travel; all other enemies are hidden once
 		// the exit starts. Player shots remain visible only in the spike-exit scenario, where the
 		// player may still fire while travelling.
@@ -751,6 +765,11 @@ public sealed class VectorRenderer
 			else
 				DrawPlayer(game.CurrentLevel.Definition.Points);
 		}
+
+		// Pulsar rail presentation is the last lane/rail pass before HUD and frame completion,
+		// preventing ordinary tube, Blaster, and Super Zapper passes from masking the pulse color.
+		if (!approaching)
+			DrawPulsingLaneBoundaries((start, end, color) => Raylib.DrawLineV(start, end, color));
 
 		if (!experimentalPortrait)
 			DrawGameOverMessage((start, end, color) => Raylib.DrawLineV(start, end, color));
@@ -877,7 +896,7 @@ public sealed class VectorRenderer
 		ArgumentNullException.ThrowIfNull(drawPoint);
 		if (game.State == LevelState.ExitZoom)
 		{
-			TransitionStarfield.Draw(game.CurrentLevel.Configuration.DisplayedLevel,
+			TransitionStarfield.Draw(game.CurrentLevel.Configuration.EffectivePresentationLevel,
 				TransitionStarfield.ExitVisibility(game.Player.Depth, Level.Depth), drawPoint);
 		}
 		else if (game.State == LevelState.Approach)
@@ -976,8 +995,11 @@ public sealed class VectorRenderer
 				p1
 			];
 			Color pulsarColor = CyclePaletteResolver.ResolvePulsarColor(
-				game.CurrentLevel.Configuration.DisplayedLevel);
-			Color color = game.Pulsing ? Color.White : pulsarColor;
+				game.CurrentLevel.Configuration.EffectivePresentationLevel);
+			Color color = game.CurrentLevel.Configuration.IsDevelopmentOnly &&
+				game.CurrentLevel.Configuration.DisplayedLevel == 200
+				? PulsarPresentationPolicy.Level200.ResolveGlyphColor(game.Pulsing)
+				: game.Pulsing ? Color.White : pulsarColor;
 			for (int index = 0; index < vertices.Length - 1; index++)
 				drawLine(vertices[index], vertices[index + 1], color);
 		}
@@ -985,14 +1007,22 @@ public sealed class VectorRenderer
 
 	public void DrawPulsingLaneBoundaries(Action<Vector2, Vector2, Color> drawLine)
 	{
+		bool level200 = game.CurrentLevel.Configuration.IsDevelopmentOnly &&
+			game.CurrentLevel.Configuration.DisplayedLevel == 200;
 		if (!game.Pulsing)
 			return;
 
 		IReadOnlyList<Vector2> points = game.CurrentLevel.Definition.Points;
 		HashSet<int> drawnEdges = [];
-		Color pulsarColor = CyclePaletteResolver.ResolvePulsarColor(
-			game.CurrentLevel.Configuration.DisplayedLevel);
-		Color color = game.PulsePhase % 8 > 3 ? pulsarColor : Color.White;
+		int hazardPhaseIndex = level200
+			? Math.Max(0, game.PulsePhase - game.PulsarSafeUpdates)
+			: 0;
+		Color color = level200
+			? PulsarPresentationPolicy.Level200.ResolveLanePulseColor(hazardPhaseIndex)
+			: game.PulsePhase % 8 > 3
+				? CyclePaletteResolver.ResolvePulsarColor(
+					game.CurrentLevel.Configuration.EffectivePresentationLevel)
+				: Color.White;
 		foreach (Pulsar pulsar in game.Pulsars)
 		{
 			if (!IsPulsingLane(pulsar.EdgeIndex) ||
@@ -1225,7 +1255,7 @@ public sealed class VectorRenderer
 	{
 		ArgumentNullException.ThrowIfNull(drawLine);
 		Color tankerColor = CyclePaletteResolver.ResolveTankerColor(
-			game.CurrentLevel.Configuration.DisplayedLevel);
+			game.CurrentLevel.Configuration.EffectivePresentationLevel);
 		DrawTankers((start, end) => drawLine(start, end, tankerColor));
 
 		foreach (Tanker tanker in game.Tankers)
@@ -1391,7 +1421,7 @@ public sealed class VectorRenderer
 			Vector2 topLeft = anchor - Vector2.One;
 			drawPoint(topLeft, size,
 				CyclePaletteResolver.ResolveEggColor(
-					game.CurrentLevel.Configuration.DisplayedLevel));
+					game.CurrentLevel.Configuration.EffectivePresentationLevel));
 		}
 	}
 
@@ -1401,7 +1431,11 @@ public sealed class VectorRenderer
 	}
 
 	private bool IsPulsingLane(int edge) => game.Pulsars.Any(pulsar =>
-		pulsar.EdgeIndex == edge && Pulsar.IsLanePulsing(pulsar.Height, game.Pulsing));
+		pulsar.EdgeIndex == edge &&
+		Pulsar.IsLanePulsing(pulsar.Height, game.Pulsing) &&
+		(!game.CurrentLevel.Configuration.IsDevelopmentOnly ||
+		 game.CurrentLevel.Configuration.DisplayedLevel != 200 ||
+		 PulsarPresentationPolicy.IsSettledLaneEligible(pulsar, game.Pulsing)));
 
 	private bool ShouldHighlightPlayerLane => game.State is
 		LevelState.Playing or LevelState.Approach or LevelState.PlayerDying or LevelState.AvoidSpikes;
@@ -1411,7 +1445,7 @@ public sealed class VectorRenderer
 		{
 			0 => PaletteZeroBlasterLaneColor,
 			1 or 2 or 3 or 4 or 5 => CyclePaletteResolver.ResolveBlasterLaneColor(
-				game.CurrentLevel.Configuration.DisplayedLevel),
+				game.CurrentLevel.Configuration.EffectivePresentationLevel),
 			_ => throw new InvalidOperationException(
 				$"No Blaster-lane color is configured for palette {game.CurrentLevel.Configuration.PaletteIndex}.")
 		};
@@ -1425,11 +1459,11 @@ public sealed class VectorRenderer
 			2 => SpikerColor,
 			3 => Color.Red,
 			4 => CyclePaletteResolver.ResolvePulsarColor(
-				game.CurrentLevel.Configuration.DisplayedLevel),
+				game.CurrentLevel.Configuration.EffectivePresentationLevel),
 			5 => CyclePaletteResolver.ResolveTankerColor(
-				game.CurrentLevel.Configuration.DisplayedLevel),
+				game.CurrentLevel.Configuration.EffectivePresentationLevel),
 			6 => CyclePaletteResolver.ResolveTubeColor(
-				game.CurrentLevel.Configuration.DisplayedLevel),
+				game.CurrentLevel.Configuration.EffectivePresentationLevel),
 			_ => throw new InvalidOperationException("Invalid Super Zapper rail color index.")
 		};
 
@@ -1438,15 +1472,6 @@ public sealed class VectorRenderer
 		IReadOnlyList<Vector2> points = game.CurrentLevel.Definition.Points;
 		Vector2[] nearRim = new Vector2[points.Count];
 		Vector2[] farRim = new Vector2[points.Count];
-		// Atari patches longitudinal rail colors, not the rim connections ($b44b, $c358).
-		Color tubeColor = CyclePaletteResolver.ResolveTubeColor(
-			game.CurrentLevel.Configuration.DisplayedLevel);
-		Color railColor = ResolveSuperZapperRailColor();
-		int playerLane = game.Player.EdgeIndex;
-		int nextPlayerLaneBoundary = game.CurrentLevel.NextEdge(playerLane);
-		bool highlightPlayerLane = ShouldHighlightPlayerLane;
-		Color playerLaneColor = highlightPlayerLane ? ResolvePlayerLaneColor() : tubeColor;
-
 		LevelConfiguration configuration = game.CurrentLevel.Configuration;
 		for (int i = 0; i < points.Count; i++)
 		{
@@ -1455,27 +1480,81 @@ public sealed class VectorRenderer
 				configuration.Position + configuration.Depth);
 		}
 
+		foreach (ResolvedTubePrimitive primitive in ResolveTubePrimitives())
+		{
+			if (!primitive.Visible)
+				continue;
+
+			switch (primitive.Kind)
+			{
+				case TubePrimitiveKind.LongitudinalBoundary:
+					drawLine(nearRim[primitive.EdgeIndex],
+						farRim[primitive.EdgeIndex], primitive.Color);
+					break;
+				case TubePrimitiveKind.OuterRimConnector:
+					drawLine(nearRim[primitive.EdgeIndex],
+						nearRim[primitive.NextEdgeIndex], primitive.Color);
+					break;
+				case TubePrimitiveKind.DeepRimConnector:
+					drawLine(farRim[primitive.EdgeIndex],
+						farRim[primitive.NextEdgeIndex], primitive.Color);
+					break;
+			}
+		}
+	}
+
+	public IReadOnlyList<ResolvedTubePrimitive> ResolveTubePrimitives()
+	{
+		IReadOnlyList<Vector2> points = game.CurrentLevel.Definition.Points;
+		LevelConfiguration configuration = game.CurrentLevel.Configuration;
+		Color tubeColor = CyclePaletteResolver.ResolveTubeColor(
+			configuration.EffectivePresentationLevel);
+		Color railColor = ResolveSuperZapperRailColor();
+		int playerLane = game.Player.EdgeIndex;
+		int nextPlayerLaneBoundary = game.CurrentLevel.NextEdge(playerLane);
+		bool highlightPlayerLane = ShouldHighlightPlayerLane;
+		Color playerLaneColor = highlightPlayerLane ? ResolvePlayerLaneColor() : tubeColor;
+
+		List<ResolvedTubePrimitive> resolved = [];
 		for (int i = 0; i < points.Count; i++)
 		{
 			bool playerLaneBoundary = highlightPlayerLane &&
 				(i == playerLane || i == nextPlayerLaneBoundary);
-			if (configuration.SuppressOrdinaryTubeWireframe &&
+			bool suppressOrdinary = configuration.SuppressOrdinaryTubeWireframe &&
 				!playerLaneBoundary &&
-				railColor == tubeColor)
-				continue;
-			drawLine(nearRim[i], farRim[i], playerLaneBoundary ? playerLaneColor : railColor);
+				railColor == tubeColor;
+			resolved.Add(new ResolvedTubePrimitive(
+				TubePrimitiveKind.LongitudinalBoundary,
+				i, -1,
+				playerLaneBoundary ? playerLaneColor : railColor,
+				!suppressOrdinary,
+				suppressOrdinary
+					? "Ordinary suppressed wireframe"
+					: playerLaneBoundary
+						? "Blaster lane occupied boundary"
+						: "Ordinary longitudinal boundary"));
 		}
 
 		for (int i = 0; i < game.CurrentLevel.PlayableLaneCount; i++)
 		{
 			int next = game.CurrentLevel.NextEdge(i);
-			// Arcade observation: only the pulsing lane's near-rim connection disappears.
-			// Incitti also hides rims outside the pulse; retain normal geometry otherwise.
-			if (!IsPulsingLane(i) && !configuration.SuppressOrdinaryTubeWireframe)
-				drawLine(nearRim[i], nearRim[next], tubeColor);
-			if (!configuration.SuppressOrdinaryTubeWireframe)
-				drawLine(farRim[i], farRim[next], tubeColor);
+			bool pulsingLane = IsPulsingLane(i);
+			resolved.Add(new ResolvedTubePrimitive(
+				TubePrimitiveKind.OuterRimConnector,
+				i, next, tubeColor,
+				!pulsingLane &&
+				!configuration.SuppressOrdinaryTubeWireframe,
+				pulsingLane
+					? "Pulsing lane outer rim connector suppressed"
+					: "Ordinary outer rim connector"));
+			resolved.Add(new ResolvedTubePrimitive(
+				TubePrimitiveKind.DeepRimConnector,
+				i, next, tubeColor,
+				!configuration.SuppressOrdinaryTubeWireframe,
+				"Ordinary deep rim connector"));
 		}
+
+		return resolved;
 	}
 
 	// The ROM picture is static; only its external lane/depth projection and scale vary per shot.
@@ -1495,7 +1574,7 @@ public sealed class VectorRenderer
 		Action<Vector2, Color> drawPoint)
 	{
 		PlayerShotPalette palette = CyclePaletteResolver.ResolvePlayerShotPalette(
-			game.CurrentLevel.Configuration.DisplayedLevel);
+			game.CurrentLevel.Configuration.EffectivePresentationLevel);
 		foreach (Shot shot in game.Shots)
 		{
 			Vector2 center = ProjectShot(shot, points);
@@ -1644,7 +1723,7 @@ public sealed class VectorRenderer
 		if (drawLine is null)
 		{
 			Color flipperColor = CyclePaletteResolver.ResolveFlipperColor(
-				game.CurrentLevel.Configuration.DisplayedLevel);
+				game.CurrentLevel.Configuration.EffectivePresentationLevel);
 			Raylib.DrawLineV(p1, point3, flipperColor);
 			Raylib.DrawLineV(point5, p2, flipperColor);
 			Raylib.DrawLineV(point6, point5, flipperColor);
@@ -1890,7 +1969,14 @@ public sealed class VectorRenderer
 
 		if (game.LevelComplete)
 		{
-			if (game.NaturalProgressionEnabled &&
+			if (game.CurrentLevel.Configuration.IsTerminalDiagnostic)
+			{
+				DrawCenteredText("LEVEL 200 PULSAR DIAGNOSTIC COMPLETE",
+					250, 36, Color.Yellow, presentationMode);
+				DrawCenteredText("PRESS R TO REPLAY DIAGNOSTIC", 296, 24, Color.Gray,
+					presentationMode);
+			}
+			else if (game.NaturalProgressionEnabled &&
 				LevelProgression.GetNextProductionLevel(game.CurrentLevel.Configuration) is null)
 			{
 				DrawCenteredText($"LEVEL {game.CurrentLevel.Configuration.DisplayedLevel} COMPLETE",

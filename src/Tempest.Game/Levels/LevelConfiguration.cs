@@ -92,6 +92,12 @@ public sealed record LevelConfiguration(
     public int PulsarLaneFlipIntervalTicks { get; init; } = 50;
     public bool SuppressOrdinaryTubeWireframe { get; init; }
     public bool IsTerminalLevel99 { get; init; }
+    public bool IsTerminalDiagnostic { get; init; }
+    public bool IsDevelopmentOnly { get; init; }
+    public int? MaximumPulsars { get; init; }
+    public int? PresentationOwnerLevelOverride { get; init; }
+    public int EffectivePresentationLevel =>
+        PresentationOwnerLevelOverride ?? DisplayedLevel;
 
     public int VertexCount => Definition.VertexCount;
     public int PlayableLaneCount => Definition.PlayableLaneCount;
@@ -944,6 +950,31 @@ public sealed record LevelConfiguration(
         StartingSpikeHeight = StartingSpikeHeightForDisplayedLevel(17),
         PulsarMovement = PulsarMovementConfiguration.Level17Compatibility
     };
+
+    // DEVELOPMENT ONLY: mixed Level 17 composition using the established arena and
+    // presentation owner. Pulsar timing and the 5-Pulsar diagnostic cap are Level 200 overrides.
+    public static LevelConfiguration Level200PulsarDiagnostic { get; } =
+        Level17Production with
+        {
+            ProgressionIndex = 200,
+            DisplayedLevel = 200,
+            BoardIndex = 0,
+            PaletteIndex = 1,
+            EnemySupply = Level17WaveSelection.OrdinaryEnemySupply,
+            InitialActiveEggCount = 4,
+            ReserveReleaseIntervalTicks = 50,
+            MaximumActiveEggs = 4,
+            MaximumApproachingEggs = 2,
+            HatchSelectionIntervalTicks = 50,
+            EffectiveGameplayParameterLevelOverride = 17,
+            PresentationOwnerLevelOverride = 17,
+            MaximumPulsars = 5,
+            PulseAccumulatorStep = 1,
+            PulsarLaneFlipIntervalTicks = 50,
+            IsDevelopmentOnly = true,
+            IsTerminalDiagnostic = true,
+            PulsarMovement = PulsarMovementConfiguration.Level17Compatibility
+        };
 
     // ROM-BACKED medium/default Level 18 reuses canonical Shape 2 and cycle-1 palette data.
     public static LevelConfiguration Level18Production { get; } = new(

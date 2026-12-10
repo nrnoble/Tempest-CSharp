@@ -19,6 +19,8 @@ public enum AudioEvent
 public interface IAudioEvents
 {
     void Play(AudioEvent audioEvent);
+    void ConfigurePlaybackRate(AudioEvent audioEvent, float rate) { }
+    void ConfigurePulsarPulse(double effectiveHazardDurationMilliseconds, float playbackRate) { }
 }
 
 public sealed class SilentAudioEvents : IAudioEvents

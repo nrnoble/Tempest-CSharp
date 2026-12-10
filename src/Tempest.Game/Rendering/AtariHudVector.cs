@@ -266,12 +266,12 @@ public static class AtariHudVector
 				"Atari HUD scales must be positive and finite.");
 
 		List<AtariHudLine> lines = [];
-		int displayedLevel = game.CurrentLevel.Configuration.DisplayedLevel;
-		Color scoreColor = ResolveScoreColor(displayedLevel);
-		Color highScoreColor = ResolveHighScoreColor(displayedLevel);
-		Color initialsColor = ResolveInitialsColor(displayedLevel);
-		Color levelColor = ResolveLevelColor(displayedLevel);
-		Color reserveLifeColor = ResolveReserveLifeColor(displayedLevel);
+		int paletteLevel = game.CurrentLevel.Configuration.EffectivePresentationLevel;
+		Color scoreColor = ResolveScoreColor(paletteLevel);
+		Color highScoreColor = ResolveHighScoreColor(paletteLevel);
+		Color initialsColor = ResolveInitialsColor(paletteLevel);
+		Color levelColor = ResolveLevelColor(paletteLevel);
+		Color reserveLifeColor = ResolveReserveLifeColor(paletteLevel);
 
 		char[] scoreField = FormatFixedSixPositionScore(game.Score.Score);
 		DrawRightJustifiedField(scoreField,

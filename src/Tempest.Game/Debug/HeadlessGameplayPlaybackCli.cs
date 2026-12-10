@@ -181,6 +181,13 @@ public static class HeadlessGameplayPlaybackCli
 		for (int index = 2; index < arguments.Count; index++)
 		{
 			string option = arguments[index];
+			if (option is "--pulsar-cycle-ms" or "--pulsar-hazard-ms" or
+				"--pulsar-audio-rate")
+			{
+				error = "--headless-playback restores Level 200 Pulsar calibration from recording metadata; " +
+					$"'{option}' is not allowed.";
+				return false;
+			}
 			if (option == "--background-opacity")
 			{
 				error = "--background-opacity applies only to an interactive window, not headless playback analysis.";

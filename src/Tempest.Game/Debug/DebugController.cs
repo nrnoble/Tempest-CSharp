@@ -39,7 +39,10 @@ public sealed record GameplayFileCommand(
 	GameplayFileMode Mode, string Path, int? StartingDisplayedLevel = null,
 	int? StartingLives = null, double? RimSpeedMultiplier = null,
 	bool ScreenshotKeyDiagnostic = false, float? Level7SpikerSpeedOverride = null,
-	float? Level9SpikerSpeedOverride = null);
+	float? Level9SpikerSpeedOverride = null,
+	int? PulsarCycleUpdates = null,
+	int? PulsarHazardUpdates = null,
+	float? PulsarPulseAudioRate = null);
 
 public readonly record struct TubeYGainOptions(float Gain, bool WasExplicitlySpecified)
 {
@@ -97,6 +100,204 @@ public readonly record struct TubeVerticalOffsetOptions(
 /// </summary>
 public sealed class DebugController
 {
+	public const int PulsarSimulationUpdateRate = 60;
+	public const int PulsarPulseBaselineUpdates = 39;
+	public const int PulsarPulseMaximumUpdates = 180;
+	public const int PulsarCycleBaselineUpdates = 181;
+	public const int PulsarCycleCandidateBaselineUpdates = 120;
+	public const int PulsarHazardCandidateBaselineUpdates = 16;
+	public const double PulsarSourceWaveMilliseconds = 5880.0 / 22050.0 * 1000.0;
+	public const double PulsarMeaningfulWaveMilliseconds = 5680.0 / 22050.0 * 1000.0;
+
+	public static bool TryParsePulsarDiagnosticOptionCompatibility(
+		IReadOnlyList<string> arguments,
+		out string? error)
+	{
+		error = null;
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			if (arguments[index] == "--pulsar-pulse-duration-ms" ||
+				arguments[index].StartsWith("--pulsar-pulse-duration-ms=", StringComparison.Ordinal))
+			{
+				error = "--pulsar-pulse-duration-ms is obsolete and is no longer supported; " +
+					"use --pulsar-hazard-ms <value> for the destructive interval " +
+					"and --pulsar-cycle-ms <value> for the complete Level 200 global cycle.";
+				return false;
+			}
+		}
+		return true;
+	}
+
+	public static bool TryParsePulsarCycleMs(
+		IReadOnlyList<string> arguments,
+		out float? requestedMilliseconds,
+		out int? effectiveUpdates,
+		out string? error)
+	{
+		requestedMilliseconds = null;
+		effectiveUpdates = null;
+		error = null;
+
+		if (!TryParsePulsarDiagnosticOptionCompatibility(arguments, out error))
+			return false;
+
+		int optionIndex = -1;
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			if (arguments[index].StartsWith("--pulsar-cycle-ms=", StringComparison.Ordinal))
+			{
+				error = "--pulsar-cycle-ms requires a separate value argument.";
+				return false;
+			}
+			if (arguments[index] != "--pulsar-cycle-ms")
+				continue;
+			if (optionIndex >= 0)
+			{
+				error = "--pulsar-cycle-ms may be specified only once.";
+				return false;
+			}
+			optionIndex = index;
+		}
+
+		if (optionIndex < 0)
+			return true;
+		if (!TryParseStartingLevel(arguments, out int? startingLevel, out error) ||
+			startingLevel != 200)
+		{
+			error = "--pulsar-cycle-ms is only valid with --start-level 200.";
+			return false;
+		}
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--", StringComparison.Ordinal) ||
+			!float.TryParse(arguments[optionIndex + 1], NumberStyles.Float,
+				CultureInfo.InvariantCulture, out float requested) ||
+			!float.IsFinite(requested) ||
+			requested <= 0)
+		{
+			error = "--pulsar-cycle-ms requires a finite positive invariant-culture value.";
+			return false;
+		}
+
+		double unquantizedUpdates = requested * PulsarSimulationUpdateRate / 1000.0;
+		int roundedUpdates = (int)Math.Round(unquantizedUpdates,
+			MidpointRounding.AwayFromZero);
+		if (roundedUpdates < 1)
+			roundedUpdates = 1;
+
+		requestedMilliseconds = requested;
+		effectiveUpdates = roundedUpdates;
+		return true;
+	}
+
+	public static bool TryParsePulsarHazardMs(
+		IReadOnlyList<string> arguments,
+		out float? requestedMilliseconds,
+		out int? effectiveUpdates,
+		out string? error)
+	{
+		requestedMilliseconds = null;
+		effectiveUpdates = null;
+		error = null;
+
+		if (!TryParsePulsarDiagnosticOptionCompatibility(arguments, out error))
+			return false;
+
+		int optionIndex = -1;
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			if (arguments[index].StartsWith("--pulsar-hazard-ms=", StringComparison.Ordinal))
+			{
+				error = "--pulsar-hazard-ms requires a separate value argument.";
+				return false;
+			}
+			if (arguments[index] != "--pulsar-hazard-ms")
+				continue;
+			if (optionIndex >= 0)
+			{
+				error = "--pulsar-hazard-ms may be specified only once.";
+				return false;
+			}
+			optionIndex = index;
+		}
+
+		if (optionIndex < 0)
+			return true;
+		if (!TryParseStartingLevel(arguments, out int? startingLevel, out error) ||
+			startingLevel != 200)
+		{
+			error = "--pulsar-hazard-ms is only valid with --start-level 200.";
+			return false;
+		}
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--", StringComparison.Ordinal) ||
+			!float.TryParse(arguments[optionIndex + 1], NumberStyles.Float,
+				CultureInfo.InvariantCulture, out float requested) ||
+			!float.IsFinite(requested) ||
+			requested <= 0)
+		{
+			error = "--pulsar-hazard-ms requires a finite positive invariant-culture value.";
+			return false;
+		}
+
+		int roundedUpdates = (int)Math.Round(
+			requested * PulsarSimulationUpdateRate / 1000.0,
+			MidpointRounding.AwayFromZero);
+		if (roundedUpdates < 1)
+			roundedUpdates = 1;
+
+		requestedMilliseconds = requested;
+		effectiveUpdates = roundedUpdates;
+		return true;
+	}
+
+	public static bool TryParsePulsarPulseAudioRate(
+		IReadOnlyList<string> arguments,
+		out float? playbackRate,
+		out string? error)
+	{
+		playbackRate = null;
+		error = null;
+
+		int optionIndex = -1;
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			if (arguments[index].StartsWith("--pulsar-audio-rate=", StringComparison.Ordinal))
+			{
+				error = "--pulsar-audio-rate requires a separate value argument.";
+				return false;
+			}
+			if (arguments[index] != "--pulsar-audio-rate")
+				continue;
+			if (optionIndex >= 0)
+			{
+				error = "--pulsar-audio-rate may be specified only once.";
+				return false;
+			}
+			optionIndex = index;
+		}
+
+		if (optionIndex < 0)
+			return true;
+		if (!TryParseStartingLevel(arguments, out int? startingLevel, out error) ||
+			startingLevel != 200)
+		{
+			error = "--pulsar-audio-rate is only valid with --start-level 200.";
+			return false;
+		}
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--", StringComparison.Ordinal) ||
+			!float.TryParse(arguments[optionIndex + 1], NumberStyles.Float,
+				CultureInfo.InvariantCulture, out float rate) ||
+			!float.IsFinite(rate) ||
+			rate <= 0)
+		{
+			error = "--pulsar-audio-rate requires a finite positive invariant-culture value.";
+			return false;
+		}
+
+		playbackRate = rate;
+		return true;
+	}
 	public static bool TryParseInvincible(
 		IReadOnlyList<string> arguments,
 		out bool invincible,
@@ -227,8 +428,8 @@ public sealed class DebugController
 		if (!int.TryParse(arguments[optionIndex + 1], NumberStyles.Integer,
 			CultureInfo.InvariantCulture, out int parsed) ||
 			(selectedOption == "--start-level"
-				? LevelProgression.GetProductionLevel(parsed)
-				: LevelProgression.GetDirectStartLevel(parsed)) is null)
+				? LevelProgression.GetDirectStartLevel(parsed)
+				: LevelProgression.GetProductionLevel(parsed)) is null)
 		{
 			error = requirement;
 			return false;
@@ -1202,6 +1403,39 @@ public sealed class DebugController
 			return true;
 		if (!TryParseStartingLevel(arguments, out _, out error))
 			return false;
+		if (!TryParsePulsarDiagnosticOptionCompatibility(arguments, out error))
+			return false;
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			if (arguments[index] is "--pulsar-cycle-ms" or "--pulsar-hazard-ms" or
+				"--pulsar-audio-rate")
+			{
+				if (mode == GameplayFileMode.Playback)
+				{
+					error = "--playback-file restores Level 200 Pulsar calibration from recording metadata; " +
+						$"'{arguments[index]}' is not allowed.";
+					return false;
+				}
+			}
+		}
+		int? pulsarCycleUpdates = null;
+		int? pulsarHazardUpdates = null;
+		float? pulsarPulseAudioRate = null;
+		if (!TryParsePulsarCycleMs(arguments, out _, out pulsarCycleUpdates, out error))
+			return false;
+		if (!TryParsePulsarHazardMs(arguments, out _, out pulsarHazardUpdates, out error))
+			return false;
+		if (!TryParsePulsarPulseAudioRate(arguments, out pulsarPulseAudioRate, out error))
+			return false;
+		int effectiveCycleUpdates =
+			pulsarCycleUpdates ?? PulsarCycleCandidateBaselineUpdates;
+		int effectiveHazardUpdates =
+			pulsarHazardUpdates ?? PulsarHazardCandidateBaselineUpdates;
+		if (effectiveHazardUpdates >= effectiveCycleUpdates)
+		{
+			error = "Level 200 Pulsar destructive duration must be less than the total cycle duration.";
+			return false;
+		}
 		if (!TryParseBackgroundOpacityOptions(arguments, out _, out error))
 			return false;
 		if (!TryParseTubeYGainOptions(arguments, out _, out error))
@@ -1267,6 +1501,19 @@ public sealed class DebugController
 			}
 			if (option == "--level9-spiker-speed")
 			{
+				if (!TryReadOptionValue(arguments, ref index, option, out _, out error))
+					return false;
+				continue;
+			}
+			if (option is "--pulsar-cycle-ms" or "--pulsar-hazard-ms" or
+				"--pulsar-audio-rate")
+			{
+				if (mode == GameplayFileMode.Playback)
+				{
+					error = "--playback-file restores Level 200 Pulsar calibration from recording metadata; " +
+						$"'{option}' is not allowed.";
+					return false;
+				}
 				if (!TryReadOptionValue(arguments, ref index, option, out _, out error))
 					return false;
 				continue;
@@ -1449,7 +1696,8 @@ public sealed class DebugController
 
 		command = new GameplayFileCommand(mode, arguments[pathIndex], startingLevel,
 			startingLives, rimSpeedMultiplier, screenshotKeyDiagnostic,
-			level7SpikerSpeedOverride, level9SpikerSpeedOverride);
+			level7SpikerSpeedOverride, level9SpikerSpeedOverride,
+			pulsarCycleUpdates, pulsarHazardUpdates, pulsarPulseAudioRate);
 		return true;
 	}
 

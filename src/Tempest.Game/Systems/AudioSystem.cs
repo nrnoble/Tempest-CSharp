@@ -22,7 +22,13 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
     ];
 
     private readonly Dictionary<AudioEvent, Sound[]> sounds = [];
+    private double? cachedPulsarTargetMilliseconds;
+    private PulsarAudioPreparationInfo? pulsarPreparationInfo;
+    private Sound[]? originalPulsarVoices;
+    private Sound[]? preparedPulsarVoices;
     private bool disposed;
+
+    public PulsarAudioPreparationInfo? PulsarPreparationInfo => pulsarPreparationInfo;
 
     public AudioSystem()
     {
@@ -65,13 +71,80 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         }
     }
 
+    public void ConfigurePlaybackRate(AudioEvent audioEvent, float rate)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (!float.IsFinite(rate) || rate <= 0)
+            throw new ArgumentOutOfRangeException(nameof(rate),
+                "Audio playback rate must be finite and positive.");
+        if (!sounds.TryGetValue(audioEvent, out Sound[]? voices))
+            throw new ArgumentException("The audio event has no loaded playback voices.",
+                nameof(audioEvent));
+
+        foreach (Sound voice in voices)
+            Raylib.SetSoundPitch(voice, rate);
+    }
+
+    public void ConfigurePulsarPulse(
+        double effectiveHazardDurationMilliseconds,
+        float playbackRate)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (!double.IsFinite(effectiveHazardDurationMilliseconds) ||
+            effectiveHazardDurationMilliseconds <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(effectiveHazardDurationMilliseconds),
+                "The effective Pulsar hazard duration must be finite and positive.");
+        if (!float.IsFinite(playbackRate) || playbackRate <= 0)
+            throw new ArgumentOutOfRangeException(nameof(playbackRate),
+                "The Pulsar playback rate must be finite and positive.");
+
+        if (cachedPulsarTargetMilliseconds is double cached &&
+            Math.Abs(cached - effectiveHazardDurationMilliseconds) <= 0.000001 &&
+            pulsarPreparationInfo is not null)
+        {
+            ConfigurePlaybackRate(AudioEvent.PulsarPulse, playbackRate);
+            return;
+        }
+
+        string sourcePath = Path.Combine(
+            AppContext.BaseDirectory, "sfx", "pulse.wav");
+        PulsarAudioPreparation.PreparedPulsarPcm prepared =
+            PulsarAudioPreparation.Prepare(sourcePath, effectiveHazardDurationMilliseconds);
+
+        if (prepared.Info.Mode == PulsarPreparationMode.OriginalBaseline)
+        {
+            if (preparedPulsarVoices is not null)
+            {
+                UnloadVoices(preparedPulsarVoices);
+                preparedPulsarVoices = null;
+            }
+            if (originalPulsarVoices is not null)
+                sounds[AudioEvent.PulsarPulse] = originalPulsarVoices;
+            ConfigurePlaybackRate(AudioEvent.PulsarPulse, playbackRate);
+        }
+        else
+        {
+            ReplacePulsarVoices(prepared.Pcm);
+            ConfigurePlaybackRate(AudioEvent.PulsarPulse, playbackRate);
+        }
+
+        cachedPulsarTargetMilliseconds = effectiveHazardDurationMilliseconds;
+        pulsarPreparationInfo = prepared.Info;
+    }
+
     public void Dispose()
     {
         if (disposed)
             return;
 
         disposed = true;
-        foreach (Sound[] voices in sounds.Values)
+        List<Sound[]> ownedVoiceSets = [];
+        if (originalPulsarVoices is not null)
+            ownedVoiceSets.Add(originalPulsarVoices);
+        if (preparedPulsarVoices is not null)
+            ownedVoiceSets.Add(preparedPulsarVoices);
+        foreach (Sound[] voices in ownedVoiceSets)
         {
             for (int index = voices.Length - 1; index >= 0; index--)
             {
@@ -84,8 +157,76 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
                     Raylib.UnloadSoundAlias(voices[index]);
             }
         }
+        foreach ((AudioEvent audioEvent, Sound[] voices) in
+            sounds.Where(pair => pair.Key != AudioEvent.PulsarPulse))
+        {
+            for (int index = voices.Length - 1; index >= 0; index--)
+            {
+                if (!Raylib.IsSoundValid(voices[index]))
+                    continue;
+                if (index == 0)
+                    Raylib.UnloadSound(voices[index]);
+                else
+                    Raylib.UnloadSoundAlias(voices[index]);
+            }
+        }
 
         sounds.Clear();
+        originalPulsarVoices = null;
+        preparedPulsarVoices = null;
+    }
+
+    private void ReplacePulsarVoices(short[] pcm)
+    {
+        if (preparedPulsarVoices is not null)
+        {
+            UnloadVoices(preparedPulsarVoices);
+            preparedPulsarVoices = null;
+        }
+
+        byte[] wav = PulsarAudioPreparation.CreatePcm16Wav(pcm);
+        Wave wave = Raylib.LoadWaveFromMemory(".wav", wav);
+        if (!Raylib.IsWaveValid(wave))
+            throw new InvalidOperationException(
+                "Raylib could not create the prepared Pulsar PCM wave.");
+
+        Sound preparedSound;
+        try
+        {
+            preparedSound = Raylib.LoadSoundFromWave(wave);
+            if (!Raylib.IsSoundValid(preparedSound))
+                throw new InvalidOperationException(
+                    "Raylib could not create the prepared Pulsar sound.");
+        }
+        finally
+        {
+            Raylib.UnloadWave(wave);
+        }
+
+        Sound[] voices = new Sound[VoicesPerSound];
+        voices[0] = preparedSound;
+        for (int index = 1; index < voices.Length; index++)
+        {
+            voices[index] = Raylib.LoadSoundAlias(preparedSound);
+            if (!Raylib.IsSoundValid(voices[index]))
+                throw new InvalidOperationException(
+                    "Raylib could not create a prepared Pulsar playback voice.");
+        }
+        preparedPulsarVoices = voices;
+        sounds[AudioEvent.PulsarPulse] = voices;
+    }
+
+    private static void UnloadVoices(Sound[] voices)
+    {
+        for (int index = voices.Length - 1; index >= 0; index--)
+        {
+            if (!Raylib.IsSoundValid(voices[index]))
+                continue;
+            if (index == 0)
+                Raylib.UnloadSound(voices[index]);
+            else
+                Raylib.UnloadSoundAlias(voices[index]);
+        }
     }
 
     private void Load(AudioEvent audioEvent, string fileName)
@@ -100,6 +241,8 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
             throw new InvalidOperationException($"Raylib could not load sound asset: {path}");
 
         sounds.Add(audioEvent, voices);
+        if (audioEvent == AudioEvent.PulsarPulse)
+            originalPulsarVoices = voices;
         for (int index = 1; index < voices.Length; index++)
         {
             voices[index] = Raylib.LoadSoundAlias(voices[0]);

@@ -472,6 +472,66 @@ public sealed class DebugControllerTests
     }
 
     [Fact]
+    public void Level200PulsarDiagnosticOptionsComposeWithGameplayRecording()
+    {
+        string[] arguments =
+        [
+            "--start-level", "200",
+            "--lives", "20",
+            "--pulsar-cycle-ms", "1200",
+            "--pulsar-hazard-ms", "600",
+            "--pulsar-audio-rate", "1",
+            "--record-gameplay", ".\\Temp\\GameplayRecordings\\lvl-17.json"
+        ];
+
+        Assert.True(DebugController.TryParseGameplayFileCommand(arguments,
+            out GameplayFileCommand? recordCommand, out string? recordError),
+            recordError);
+        Assert.Null(recordError);
+        Assert.Equal(200, recordCommand!.StartingDisplayedLevel);
+        Assert.Equal(20, recordCommand.StartingLives);
+        Assert.Equal(72, recordCommand.PulsarCycleUpdates);
+        Assert.Equal(36, recordCommand.PulsarHazardUpdates);
+        Assert.Equal(1.0f, recordCommand.PulsarPulseAudioRate);
+
+        string[] reversed =
+        [
+            "--record-gameplay", ".\\Temp\\GameplayRecordings\\lvl-17.json",
+            "--start-level", "200",
+            "--lives", "20",
+            "--pulsar-cycle-ms", "1200",
+            "--pulsar-hazard-ms", "600",
+            "--pulsar-audio-rate", "1"
+        ];
+        Assert.True(DebugController.TryParseGameplayFileCommand(reversed,
+            out GameplayFileCommand? reversedCommand, out string? reversedError),
+            reversedError);
+        Assert.Equal(72, reversedCommand!.PulsarCycleUpdates);
+        Assert.Equal(36, reversedCommand.PulsarHazardUpdates);
+    }
+
+    [Fact]
+    public void PlaybackRejectsPulsarDiagnosticOverridesAndHazardCannotMeetCycle()
+    {
+        Assert.False(DebugController.TryParseGameplayFileCommand(
+            ["--playback-file", "recording.json", "--pulsar-cycle-ms", "1200"],
+            out _, out string? cycleError));
+        Assert.Contains("restores Level 200 Pulsar calibration", cycleError);
+
+        Assert.False(DebugController.TryParseGameplayFileCommand(
+            ["--start-level", "200", "--pulsar-cycle-ms", "120",
+                "--pulsar-hazard-ms", "120", "--record-gameplay", "recording.json"],
+            out _, out string? hazardError));
+        Assert.Contains("destructive duration must be less than", hazardError);
+
+        Assert.False(DebugController.TryParseGameplayFileCommand(
+            ["--start-level", "17", "--pulsar-cycle-ms", "120",
+                "--record-gameplay", "recording.json"],
+            out _, out string? levelError));
+        Assert.Contains("only valid with --start-level 200", levelError);
+    }
+
+    [Fact]
     public void Level9SpikerOverrideIsLevel9OnlyAndRestoredFromRecordingMetadata()
     {
         Assert.True(DebugController.TryParseGameplayFileCommand(

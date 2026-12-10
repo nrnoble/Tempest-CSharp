@@ -2715,6 +2715,44 @@ Production audio calls are attached to existing successful gameplay events
 and do not change simulation timing, RNG use, collision ordering, scoring,
 enemy accounting, lives, or progression.
 
+### Pulsar pitch-preserved preparation
+
+- **PROJECT IMPLEMENTATION** — `AudioSystem` owns loading, bounded Pulsar
+  preparation, reuse, voice aliases, and disposal. Gameplay supplies only the
+  effective fixed-step destructive duration and Raylib playback-rate diagnostic.
+- **PROJECT IMPLEMENTATION** — `pulse.wav` is the authoritative source:
+  mono PCM16 at 22050 Hz, 5880 frames, SHA-256
+  `7E9474741C68B457C76264B0360F9AFBD39D5A7DD35B0A7EF290D8A294AF1D16`.
+  The source file is not replaced or modified.
+- **PROJECT IMPLEMENTATION** — effective Level 200 hazard durations within
+  0.01 ms of the authoritative 266.666667 ms source duration use the exact
+  original `pulse.wav` bytes with no SoundTouch processing. The tolerance only
+  accounts for fixed-step/millisecond conversion precision.
+- **PROJECT IMPLEMENTATION** — non-baseline hazards prepare once in memory
+  with `SoundTouch.Net` 2.3.2 using mono 22050 Hz processing, `Rate = 1.0`,
+  `Pitch = 1.0`, and tempo equal to source frames divided by target frames.
+  The prepared sound is reused for all voices and pulses; no DSP runs per pulse.
+  Raylib receives an ordinary in-memory PCM16 WAV wave/sound.
+- **MANUALLY ACCEPTED / PROJECT CALIBRATION** — Neal passed integrated
+  production-level-200 play testing with the 2000-ms cycle and approximately
+  266.667-ms unsafe interval. The baseline and prepared-audio cases retain the
+  accepted recognizable Pulsar character/pitch; no blocking audio/runtime
+  regression was observed. SoundTouch.Net 2.3.2 is the accepted pitch-preserving
+  preparation implementation for this use case, not an arcade-exact waveform or
+  hardware-emulation claim.
+- **MANUALLY ACCEPTED WORKING CALIBRATION** — Level 200 uses 120/16/104
+  updates for 2000/266.667/1733.333 ms. This is not an arcade-exact claim.
+- **DEVELOPMENT-ONLY** — `--pulsar-cycle-ms` changes the complete cycle only;
+  `--pulsar-hazard-ms` changes the effective destructive interval and semantic
+  preparation target; `--pulsar-audio-rate` is a low-level coupled pitch/rate
+  A/B override applied after preparation.
+- **UNKNOWN** — future production-level Pulsar cycle, hazard, or preparation
+  durations remain pending MAME calibration. Production Levels 1-99 do not
+  activate this preparation path.
+- SoundTouch.Net package metadata reports `LGPL-2.1-or-later`; the project does
+  not add a separate dependency or licensing mechanism beyond the existing
+  package manifest without a repository policy requiring one.
+
 **REFERENCE VERIFIED** against Incitti:
 
 - `tick.wav` for Blaster lane movement; `shot.wav` when a player shot is

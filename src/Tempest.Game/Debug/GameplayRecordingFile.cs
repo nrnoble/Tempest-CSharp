@@ -60,6 +60,20 @@ public static class GameplayRecordingFile
 				recording.StartupConfiguration.Level9SpikerSpeedOverride,
 			Level7SpikerMatchesTankerSpeed =
 				recording.StartupConfiguration.Level7SpikerMatchesTankerSpeed,
+			PulsarCycleUpdates =
+				recording.StartupConfiguration.StartingDisplayedLevel == 200
+					? recording.StartupConfiguration.PulsarCycleUpdates ??
+						DebugController.PulsarCycleCandidateBaselineUpdates
+					: null,
+			PulsarHazardUpdates =
+				recording.StartupConfiguration.StartingDisplayedLevel == 200
+					? recording.StartupConfiguration.PulsarHazardUpdates ??
+						DebugController.PulsarHazardCandidateBaselineUpdates
+					: null,
+			PulsarPulseAudioRate =
+				recording.StartupConfiguration.StartingDisplayedLevel == 200
+					? recording.StartupConfiguration.PulsarPulseAudioRate
+					: null,
 			DurationTicks = recording.DurationTicks,
 			Frames = ToRecordedFrames(recording.Frames)
 		};
@@ -138,6 +152,12 @@ public static class GameplayRecordingFile
 		if (document.StartingScenario != ProductionScenario)
 			throw new InvalidDataException(
 				$"Unsupported version-2 gameplay recording starting scenario '{document.StartingScenario}'.");
+		if (document.StartingDisplayedLevel != 200 &&
+			(document.PulsarCycleUpdates is not null ||
+			 document.PulsarHazardUpdates is not null ||
+			 document.PulsarPulseAudioRate is not null))
+			throw new InvalidDataException(
+				"Level 200 Pulsar diagnostic metadata is invalid on a non-Level-200 recording.");
 
 		GameplayStartupConfiguration startup;
 		try
@@ -146,7 +166,10 @@ public static class GameplayRecordingFile
 				document.StartingLives, document.RimSpeedMultiplier, document.RandomSeed,
 				document.Level7SpikerSpeedOverride,
 				document.Level7SpikerMatchesTankerSpeed,
-				document.Level9SpikerSpeedOverride);
+				document.Level9SpikerSpeedOverride,
+				document.PulsarCycleUpdates,
+				document.PulsarHazardUpdates,
+				document.PulsarPulseAudioRate ?? 1.0f);
 		}
 		catch (ArgumentException exception)
 		{
@@ -249,6 +272,13 @@ public static class GameplayRecordingFile
 		public bool Level7SpikerMatchesTankerSpeed { get; init; }
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public float? Level9SpikerSpeedOverride { get; init; }
+		// DEVELOPMENT ONLY: exact fixed-step values for Level 200; absent on production recordings.
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public int? PulsarCycleUpdates { get; init; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public int? PulsarHazardUpdates { get; init; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public float? PulsarPulseAudioRate { get; init; }
 		public required int DurationTicks { get; init; }
 		public required RecordedFrame?[]? Frames { get; init; }
 	}

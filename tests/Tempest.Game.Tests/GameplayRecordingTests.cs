@@ -108,6 +108,104 @@ public sealed class GameplayRecordingTests
 	}
 
 	[Fact]
+	public void LevelTwoHundredPulsarDiagnosticMetadataRoundTripsWithEffectiveFixedStepValues()
+	{
+		GameplayStartupConfiguration startup = new(200, 20, 1.0, 1981,
+			pulsarCycleUpdates: 72,
+			pulsarHazardUpdates: 36,
+			pulsarPulseAudioRate: 1.0f);
+		PlayerInputRecorder recorder = new(startup);
+		recorder.CaptureTick(0, new PlayerInput(
+			Fire: true, MouseDeltaX: 1.0f, Left: false, Right: false,
+			ZapPressed: false, ControllerAxis: 0.0f));
+
+		WithTemporaryDirectory(directory =>
+		{
+			string path = Path.Combine(directory, "level200-pulsar.json");
+			GameplayRecordingFile.SaveNew(path, recorder);
+			using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+			JsonElement root = document.RootElement;
+
+			Assert.Equal(72, root.GetProperty("PulsarCycleUpdates").GetInt32());
+			Assert.Equal(36, root.GetProperty("PulsarHazardUpdates").GetInt32());
+			Assert.Equal(1.0f, root.GetProperty("PulsarPulseAudioRate").GetSingle());
+
+			GameplayRecording recording = GameplayRecordingFile.LoadRecording(path);
+			Assert.Equal(200, recording.StartupConfiguration.StartingDisplayedLevel);
+			Assert.Equal(20, recording.StartupConfiguration.StartingLives);
+			Assert.Equal(72, recording.StartupConfiguration.PulsarCycleUpdates);
+			Assert.Equal(36, recording.StartupConfiguration.PulsarHazardUpdates);
+			Assert.Equal(1.0f, recording.StartupConfiguration.PulsarPulseAudioRate);
+			Assert.Equal(1981, recording.Replay.RandomSeed);
+
+			GameplayPlaybackSession session = new(
+				recording.StartupConfiguration, recording.Replay);
+			Assert.Equal(200, session.Game.CurrentLevel.Configuration.DisplayedLevel);
+			Assert.Equal(72, session.Game.PulsarCycleUpdates);
+			Assert.Equal(36, session.Game.PulsarHazardUpdates);
+			Assert.Equal(1.0f, session.Game.PulsarPulseAudioRate);
+			Assert.Equal(20, session.Game.Player.Lives);
+		});
+	}
+
+	[Fact]
+	public void Level200LiveAndRecordedDeterministicSummariesMatchAcrossCycleBoundaries()
+	{
+		GameplayStartupConfiguration startup = new(200, 20, 1.0, 1981,
+			pulsarCycleUpdates: 72,
+			pulsarHazardUpdates: 36,
+			pulsarPulseAudioRate: 1.0f);
+		PlayerInputRecorder recorder = new(startup);
+		TempestGame liveGame = new(startup);
+		int[] boundaries = [0, 72, 108, 300];
+		List<(int Boundary, int Score, int Lives, int Pulsars, int Tankers, int Flippers)>
+			liveSummaries = [];
+
+		void CaptureLiveSummary(int boundary)
+		{
+			liveSummaries.Add((
+				boundary,
+				liveGame.Score.Score,
+				liveGame.Player.Lives,
+				liveGame.Pulsars.Count,
+				liveGame.Tankers.Count,
+				liveGame.Flippers.Count));
+		}
+
+		CaptureLiveSummary(0);
+		for (int tick = 0; tick < 300; tick++)
+		{
+			liveGame.RunOneStep();
+			recorder.CaptureTick(tick, default);
+			if (boundaries.Contains(tick + 1))
+				CaptureLiveSummary(tick + 1);
+		}
+
+		WithTemporaryDirectory(directory =>
+		{
+			string path = Path.Combine(directory, "level200-equivalence.json");
+			GameplayRecordingFile.SaveNew(path, recorder);
+			GameplayRecording recording = GameplayRecordingFile.LoadRecording(path);
+			GameplayPlaybackSession playback = new(
+				recording.StartupConfiguration, recording.Replay);
+			Assert.Equal(72, playback.Game.PulsarCycleUpdates);
+			Assert.Equal(36, playback.Game.PulsarHazardUpdates);
+
+			foreach ((int boundary, int score, int lives, int pulsars, int tankers, int flippers)
+				in liveSummaries)
+			{
+				GameplayStateSummary summary = playback.RunToBoundary(boundary);
+				Assert.Equal(boundary, summary.Boundary);
+				Assert.Equal(score, summary.Score);
+				Assert.Equal(lives, summary.RemainingLives);
+				Assert.Equal(pulsars, summary.ActivePulsarCount);
+				Assert.Equal(tankers, summary.ActiveTankerCount);
+				Assert.Equal(flippers, summary.ActiveFlipperCount);
+			}
+		});
+	}
+
+	[Fact]
 	public void DefaultVersionTwoRecordingStoresEffectiveProductionDefaults()
 	{
 		PlayerInputRecorder recorder = new(
@@ -129,6 +227,9 @@ public sealed class GameplayRecordingTests
 			Assert.False(root.TryGetProperty("Level7SpikerSpeedOverride", out _));
 			Assert.False(root.TryGetProperty("Level9SpikerSpeedOverride", out _));
 			Assert.False(root.TryGetProperty("Level7SpikerMatchesTankerSpeed", out _));
+			Assert.False(root.TryGetProperty("PulsarCycleUpdates", out _));
+			Assert.False(root.TryGetProperty("PulsarHazardUpdates", out _));
+			Assert.False(root.TryGetProperty("PulsarPulseAudioRate", out _));
 			Assert.Equal(0, root.GetProperty("DurationTicks").GetInt32());
 			Assert.Empty(root.GetProperty("Frames").EnumerateArray());
 		});
@@ -273,6 +374,16 @@ public sealed class GameplayRecordingTests
 	{
 		WithRecording(CreateJson(startingDisplayedLevel: 8,
 			level9SpikerSpeedOverride: 2.5f), exception =>
+			Assert.IsType<InvalidDataException>(exception));
+	}
+
+	[Fact]
+	public void VersionTwoRejectsPulsarMetadataOnAProductionRecording()
+	{
+		WithRecording(CreateJson(startingDisplayedLevel: 17,
+			pulsarCycleUpdates: 72,
+			pulsarHazardUpdates: 36,
+			pulsarPulseAudioRate: 1.0f), exception =>
 			Assert.IsType<InvalidDataException>(exception));
 	}
 
@@ -868,6 +979,9 @@ public sealed class GameplayRecordingTests
 		double rimSpeedMultiplier = 1.0,
 		float? level7SpikerSpeedOverride = null,
 		float? level9SpikerSpeedOverride = null,
+		int? pulsarCycleUpdates = null,
+		int? pulsarHazardUpdates = null,
+		float? pulsarPulseAudioRate = null,
 		bool includeUnknownMember = false)
 	{
 		object frame = new
@@ -912,6 +1026,15 @@ public sealed class GameplayRecordingTests
 		if (version == GameplayRecordingFile.CurrentFormatVersion &&
 			level9SpikerSpeedOverride is float fixedLevel9SpikerSpeed)
 			document["Level9SpikerSpeedOverride"] = fixedLevel9SpikerSpeed;
+		if (version == GameplayRecordingFile.CurrentFormatVersion &&
+			pulsarCycleUpdates is int cycleUpdates)
+			document["PulsarCycleUpdates"] = cycleUpdates;
+		if (version == GameplayRecordingFile.CurrentFormatVersion &&
+			pulsarHazardUpdates is int hazardUpdates)
+			document["PulsarHazardUpdates"] = hazardUpdates;
+		if (version == GameplayRecordingFile.CurrentFormatVersion &&
+			pulsarPulseAudioRate is float audioRate)
+			document["PulsarPulseAudioRate"] = audioRate;
 		if (includeUnknownMember)
 			document["UnknownMember"] = true;
 		return JsonSerializer.Serialize(document);

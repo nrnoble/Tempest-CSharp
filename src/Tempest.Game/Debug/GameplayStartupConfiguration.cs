@@ -16,6 +16,9 @@ public sealed record GameplayStartupConfiguration
 	public float? Level7SpikerSpeedOverride { get; }
 	// DEVELOPMENT ONLY: optional Level 9 calibration override, persisted for deterministic playback.
 	public float? Level9SpikerSpeedOverride { get; }
+	public int? PulsarCycleUpdates { get; }
+	public int? PulsarHazardUpdates { get; }
+	public float PulsarPulseAudioRate { get; }
 	// Legacy version-2 recording metadata; true now matches normal Level 7 behavior.
 	public bool Level7SpikerMatchesTankerSpeed { get; }
 
@@ -23,7 +26,10 @@ public sealed record GameplayStartupConfiguration
 		int startingDisplayedLevel, int startingLives, double rimSpeedMultiplier, int randomSeed,
 		float? level7SpikerSpeedOverride = null,
 		bool level7SpikerMatchesTankerSpeed = false,
-		float? level9SpikerSpeedOverride = null)
+		float? level9SpikerSpeedOverride = null,
+		int? pulsarCycleUpdates = null,
+		int? pulsarHazardUpdates = null,
+		float pulsarPulseAudioRate = 1.0f)
 	{
 		if (LevelProgression.GetDirectStartLevel(startingDisplayedLevel) is null)
 			throw new ArgumentOutOfRangeException(nameof(startingDisplayedLevel),
@@ -64,6 +70,28 @@ public sealed record GameplayStartupConfiguration
 			throw new ArgumentException(
 				"Level 7 and Level 9 Spiker speed overrides are mutually exclusive.",
 				nameof(level9SpikerSpeedOverride));
+		if (pulsarCycleUpdates is int cycleUpdates &&
+			(startingDisplayedLevel != 200 || cycleUpdates < 1))
+			throw new ArgumentOutOfRangeException(nameof(pulsarCycleUpdates),
+				"Level 200 Pulsar total-cycle duration must be positive.");
+		if (pulsarHazardUpdates is int hazardUpdates &&
+			(startingDisplayedLevel != 200 || hazardUpdates < 1))
+			throw new ArgumentOutOfRangeException(nameof(pulsarHazardUpdates),
+				"Level 200 Pulsar destructive duration must be positive.");
+		int effectiveCycleUpdates = pulsarCycleUpdates ??
+			DebugController.PulsarCycleCandidateBaselineUpdates;
+		int effectiveHazardUpdates = pulsarHazardUpdates ??
+			DebugController.PulsarHazardCandidateBaselineUpdates;
+		if (effectiveHazardUpdates >= effectiveCycleUpdates)
+			throw new ArgumentOutOfRangeException(nameof(pulsarHazardUpdates),
+				"Level 200 Pulsar destructive duration must be less than the total cycle duration.");
+		if (!float.IsFinite(pulsarPulseAudioRate) || pulsarPulseAudioRate <= 0)
+			throw new ArgumentOutOfRangeException(nameof(pulsarPulseAudioRate),
+				"The Pulsar pulse audio rate must be finite and positive.");
+		if (pulsarPulseAudioRate != 1.0f && startingDisplayedLevel != 200)
+			throw new ArgumentException(
+				"The Pulsar pulse audio-rate override is only valid for Level 200.",
+				nameof(pulsarPulseAudioRate));
 
 		StartingDisplayedLevel = startingDisplayedLevel;
 		StartingLives = startingLives;
@@ -72,6 +100,9 @@ public sealed record GameplayStartupConfiguration
 		Level7SpikerSpeedOverride = level7SpikerSpeedOverride;
 		Level9SpikerSpeedOverride = level9SpikerSpeedOverride;
 		Level7SpikerMatchesTankerSpeed = level7SpikerMatchesTankerSpeed;
+		PulsarCycleUpdates = pulsarCycleUpdates;
+		PulsarHazardUpdates = pulsarHazardUpdates;
+		PulsarPulseAudioRate = pulsarPulseAudioRate;
 	}
 
 	public LevelConfiguration ResolveStartingConfiguration() =>

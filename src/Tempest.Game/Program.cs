@@ -51,6 +51,10 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "  --atari-presentation is a redundant compatibility alias.\n" +
         "  --baseline-portrait-presentation selects the old portrait projection for development-only comparison.\n" +
         "  --legacy-presentation selects the separate legacy 4:3 presentation.\n" +
+        "  --capture-live-at-tick <N> captures the normal final Raylib frame and exits after live simulation tick N.\n" +
+        "  --pulsar-cycle-ms <value> sets the total Level 200 Pulsar global cycle duration.\n" +
+        "  --pulsar-hazard-ms <value> sets the destructive interval within that Level 200 cycle.\n" +
+        "  --pulsar-audio-rate <value> changes only complete pulse.wav playback for Level 200.\n" +
         "Development-only Atari presentation calibration:\n" +
         "  --tube-depth-y-gain <value> scales the depth-dependent vertical camera-origin\n" +
         "  contribution. 1 preserves it, 0 removes it, negative values reverse it.\n" +
@@ -264,6 +268,88 @@ if (!DebugController.TryParseStartingLevel(args,
     return 2;
 }
 
+if (!DebugController.TryParsePulsarDiagnosticOptionCompatibility(args,
+    out string? pulsarDiagnosticCompatibilityError))
+{
+    Console.Error.WriteLine(pulsarDiagnosticCompatibilityError);
+    return 2;
+}
+
+if (!DebugController.TryParsePulsarCycleMs(args,
+    out float? pulsarCycleRequestedMs,
+    out int? pulsarCycleUpdates,
+    out string? pulsarCycleError))
+{
+    Console.Error.WriteLine(pulsarCycleError);
+    return 2;
+}
+
+if (!DebugController.TryParsePulsarHazardMs(args,
+    out float? pulsarHazardRequestedMs,
+    out int? pulsarHazardUpdates,
+    out string? pulsarHazardError))
+{
+    Console.Error.WriteLine(pulsarHazardError);
+    return 2;
+}
+
+if (!DebugController.TryParsePulsarPulseAudioRate(args,
+    out float? pulsarPulseAudioRate,
+    out string? pulsarPulseAudioRateError))
+{
+    Console.Error.WriteLine(pulsarPulseAudioRateError);
+    return 2;
+}
+
+int captureLiveAtTick = -1;
+int captureOptionIndex = Array.FindIndex(args, argument =>
+    argument.Equals("--capture-live-at-tick", StringComparison.Ordinal));
+if (captureOptionIndex >= 0)
+{
+    if (Array.FindIndex(args, argument =>
+        argument.Equals("--capture-live-at-tick", StringComparison.Ordinal)) != captureOptionIndex ||
+        captureOptionIndex + 1 >= args.Length ||
+        !int.TryParse(args[captureOptionIndex + 1], NumberStyles.Integer,
+            CultureInfo.InvariantCulture, out captureLiveAtTick) ||
+        captureLiveAtTick < 0)
+    {
+        Console.Error.WriteLine(
+            "--capture-live-at-tick requires a non-negative invariant-culture integer tick.");
+        return 2;
+    }
+    if (args[captureOptionIndex + 1].StartsWith("-", StringComparison.Ordinal))
+    {
+        Console.Error.WriteLine(
+            "--capture-live-at-tick requires a non-negative invariant-culture integer tick.");
+        return 2;
+    }
+}
+
+if (startingProductionLevel == 200)
+{
+    int effectiveCycleUpdates =
+        pulsarCycleUpdates ?? DebugController.PulsarCycleCandidateBaselineUpdates;
+    int effectiveHazardUpdates =
+        pulsarHazardUpdates ?? DebugController.PulsarHazardCandidateBaselineUpdates;
+    if (effectiveHazardUpdates >= effectiveCycleUpdates)
+    {
+        Console.Error.WriteLine("Level 200 Pulsar destructive duration must be less than the total cycle duration.");
+        return 2;
+    }
+    int effectiveSafeUpdates = effectiveCycleUpdates - effectiveHazardUpdates;
+    float effectiveAudioRate = pulsarPulseAudioRate ?? 1.0f;
+    double effectiveCycleMilliseconds =
+        effectiveCycleUpdates * 1000.0 / DebugController.PulsarSimulationUpdateRate;
+    double effectiveHazardMilliseconds =
+        effectiveHazardUpdates * 1000.0 / DebugController.PulsarSimulationUpdateRate;
+    double effectiveSafeMilliseconds =
+        effectiveSafeUpdates * 1000.0 / DebugController.PulsarSimulationUpdateRate;
+    float requestedCycleMilliseconds =
+        pulsarCycleRequestedMs ?? (float)(DebugController.PulsarCycleCandidateBaselineUpdates * 1000.0 / 60.0);
+    float requestedHazardMilliseconds =
+        pulsarHazardRequestedMs ?? (float)(DebugController.PulsarHazardCandidateBaselineUpdates * 1000.0 / 60.0);
+}
+
 if (DebugController.UseInputDiagnostic(args) &&
     args.Contains("--start-level", StringComparer.Ordinal))
 {
@@ -379,7 +465,10 @@ try
             gameplayFileCommand.RimSpeedMultiplier ?? 1.0,
             randomSeed,
             gameplayFileCommand.Level7SpikerSpeedOverride,
-            level9SpikerSpeedOverride: gameplayFileCommand.Level9SpikerSpeedOverride);
+            level9SpikerSpeedOverride: gameplayFileCommand.Level9SpikerSpeedOverride,
+            pulsarCycleUpdates: pulsarCycleUpdates,
+            pulsarHazardUpdates: pulsarHazardUpdates,
+            pulsarPulseAudioRate: pulsarPulseAudioRate ?? 1.0f);
         recording = new PlayerInputRecorder(gameplayStartupConfiguration);
         Console.WriteLine(
             $"Gameplay recording active: {recordingPath} (Level {gameplayStartupConfiguration.StartingDisplayedLevel}, " +
@@ -480,7 +569,55 @@ try
                 startingProductionLevel: startingProductionLevel,
                 level7SpikerSpeedOverride: level7SpikerSpeedOverride,
                 level9SpikerSpeedOverride: level9SpikerSpeedOverride,
-                invincible: invincible));
+                invincible: invincible,
+                pulsarCycleUpdates: pulsarCycleUpdates,
+                pulsarHazardUpdates: pulsarHazardUpdates,
+                pulsarPulseAudioRate: pulsarPulseAudioRate ?? 1.0f));
+    if (game.CurrentLevel.Configuration.IsDevelopmentOnly &&
+        game.CurrentLevel.Configuration.DisplayedLevel == 200)
+    {
+        float requestedCycleMilliseconds =
+            pulsarCycleRequestedMs ??
+            (float)(DebugController.PulsarCycleCandidateBaselineUpdates * 1000.0 /
+                DebugController.PulsarSimulationUpdateRate);
+        float requestedHazardMilliseconds =
+            pulsarHazardRequestedMs ??
+            (float)(DebugController.PulsarHazardCandidateBaselineUpdates * 1000.0 /
+                DebugController.PulsarSimulationUpdateRate);
+        PulsarAudioPreparationInfo? preparationInfo =
+            audio.PulsarPreparationInfo;
+        string preparationMode = preparationInfo?.Mode switch
+        {
+            PulsarPreparationMode.OriginalBaseline =>
+                "original/baseline bypass",
+            PulsarPreparationMode.SoundTouchPrepared =>
+                "SoundTouch prepared",
+            _ => "original/baseline bypass"
+        };
+        double sourceDuration =
+            preparationInfo?.SourceDurationMilliseconds ??
+            PulsarAudioPreparation.SourceDurationMilliseconds;
+        double preparedDuration =
+            preparationInfo?.PreparedDurationMilliseconds ??
+            sourceDuration;
+        Console.WriteLine(
+            $"DEVELOPMENT ONLY — Level 200 Pulsar audio: " +
+            $"requested cycle={requestedCycleMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+            $"effective cycle={game.PulsarCycleUpdates} updates/{game.PulsarCycleEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+            $"requested hazard={requestedHazardMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+            $"effective hazard={game.PulsarHazardUpdates} updates/{game.PulsarHazardEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+            $"safe={game.PulsarSafeUpdates} updates/{(game.PulsarSafeUpdates * 1000.0 / DebugController.PulsarSimulationUpdateRate).ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+            $"audio={preparationMode}; " +
+            $"source={sourceDuration.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+            $"prepared={preparedDuration.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+            $"requested audio rate={game.PulsarPulseAudioRate.ToString("0.###", CultureInfo.InvariantCulture)}; " +
+            $"effective Raylib playback rate={game.PulsarPulseAudioRate.ToString("0.###", CultureInfo.InvariantCulture)}.");
+        if (game.PulsarPulseAudioRate != 1.0f)
+        {
+            Console.WriteLine(
+                "DEVELOPMENT-ONLY WARNING — Pulsar audio-rate override intentionally changes Raylib coupled pitch/rate after pitch-preserved preparation; simulation hazard end and physical playback may no longer align.");
+        }
+    }
     InputSystem input = new();
     VectorRenderer renderer = new(
         game, gameOverDensityMultiplier, atariPresentationEnabled,
@@ -506,6 +643,8 @@ try
     int simulationTick = 0;
     bool livePaused = false;
     bool playbackCompletionReported = false;
+    bool captureCompleted = false;
+    bool captureRequestedThisStep = false;
 
     while (true)
     {
@@ -579,6 +718,25 @@ try
                 game.RunOneStep(effectiveInput, effectiveRestartPressed);
                 recording?.CaptureTick(simulationTick, effectiveInput, effectiveRestartPressed);
                 simulationTick++;
+                if (captureLiveAtTick >= 0 &&
+                    simulationTick == captureLiveAtTick &&
+                    !captureCompleted)
+                {
+                    captureCompleted = true;
+                    string pulsarState = game.Pulsars.Count == 0
+                        ? "none"
+                        : string.Join("; ", game.Pulsars.Select(pulsar =>
+                            $"edge={pulsar.EdgeIndex},height={pulsar.Height:0.###},state={pulsar.State},lanePulsing={Pulsar.IsLanePulsing(pulsar.Height, game.Pulsing)}"));
+                    Console.WriteLine(
+                        $"LIVE-CAPTURE-TICK displayedLevel={game.CurrentLevel.Configuration.DisplayedLevel}; " +
+                        $"effectivePresentationLevel={game.CurrentLevel.Configuration.EffectivePresentationLevel}; " +
+                        $"developmentOnly={game.CurrentLevel.Configuration.IsDevelopmentOnly}; " +
+                        $"gameState={game.State}; tick={simulationTick}; Pulsing={game.Pulsing}; " +
+                        $"pulsePhase={game.PulsePhase}; cycleUpdates={game.PulsarCycleUpdates}; " +
+                        $"safeUpdates={game.PulsarSafeUpdates}; hazardUpdates={game.PulsarHazardUpdates}; " +
+                        $"pulsars=[{pulsarState}]");
+                    captureRequestedThisStep = true;
+                }
             }
         }
 
@@ -633,7 +791,7 @@ try
             }
         }
 
-        if (liveScreenshotRequested)
+        if (liveScreenshotRequested || captureRequestedThisStep)
         {
             screenshotCaptureAfterRender = () =>
                 screenshotCapture.TryCaptureLive(
@@ -641,6 +799,8 @@ try
         }
 
         renderer.Draw(overlayStatus, screenshotCaptureAfterRender, presentationMode);
+        if (captureCompleted)
+            break;
         }
 
     if (recording is not null)

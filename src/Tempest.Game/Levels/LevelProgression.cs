@@ -21,7 +21,9 @@ public static class LevelProgression
     }
 
     public static LevelConfiguration? GetDirectStartLevel(int displayedLevel) =>
-        GetProductionLevel(displayedLevel);
+        displayedLevel == 200
+            ? LevelConfiguration.Level200PulsarDiagnostic
+            : GetProductionLevel(displayedLevel);
 
     public static LevelConfiguration GetLastProductionLevel()
     {

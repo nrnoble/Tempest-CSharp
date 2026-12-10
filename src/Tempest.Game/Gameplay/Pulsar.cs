@@ -95,7 +95,8 @@ public sealed class Pulsar : Enemy
             cargoUnitId: cargoUnitId);
 
     public void Update(Level level, int playerEdge, Func<int, int, int> randomInclusive,
-        bool hurryUp = false, int? pendingGenericOriginalCount = null)
+        bool hurryUp = false, int? pendingGenericOriginalCount = null,
+        bool laneFlipInitiationBlocked = false)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(randomInclusive);
@@ -108,7 +109,8 @@ public sealed class Pulsar : Enemy
                 {
                     Height = MoveTowardRim(Height, Level.Depth);
                     // The counter is incremented first, so the strict >50 decision is update 51.
-                    if (TimeToFlip > level.Configuration.PulsarLaneFlipIntervalTicks)
+                    if (!laneFlipInitiationBlocked &&
+                        TimeToFlip > level.Configuration.PulsarLaneFlipIntervalTicks)
                     {
                         if (randomInclusive(0, 1) == 1)
                             BeginLanePause(PulsarState.Flipping);
@@ -120,9 +122,10 @@ public sealed class Pulsar : Enemy
                 {
                     Height = Level.Depth;
                     // Source rimit redirects only the top decision; Pulsars keep one-unit motion.
-                    if (randomInclusive(0, 1) == 1 || hurryUp)
+                    if (!laneFlipInitiationBlocked &&
+                        (randomInclusive(0, 1) == 1 || hurryUp))
                         BeginLanePause(PulsarState.Flipping);
-                    else
+                    else if (!laneFlipInitiationBlocked)
                         BeginRimPause(PulsarState.Descending);
                 }
                 if (Height >= Level.Depth && RimPursuitDirection.HasValue)
@@ -156,7 +159,8 @@ public sealed class Pulsar : Enemy
                     State = PulsarState.Climbing;
                 else if (Height > 0)
                 {
-                    if (TimeToFlip > level.Configuration.PulsarLaneFlipIntervalTicks)
+                    if (!laneFlipInitiationBlocked &&
+                        TimeToFlip > level.Configuration.PulsarLaneFlipIntervalTicks)
                     {
                         if (randomInclusive(0, 1) == 1)
                             BeginLanePause(PulsarState.Flipping);
@@ -167,9 +171,10 @@ public sealed class Pulsar : Enemy
                 else
                 {
                     Height = 0;
-                    if (randomInclusive(0, 1) == 1)
+                    if (!laneFlipInitiationBlocked &&
+                        randomInclusive(0, 1) == 1)
                         BeginLanePause(PulsarState.Flipping);
-                    else
+                    else if (!laneFlipInitiationBlocked)
                         BeginRimPause(PulsarState.Climbing);
                 }
                 Direction = level.FindReferenceShortestDirection(EdgeIndex, playerEdge, randomInclusive);
@@ -196,6 +201,8 @@ public sealed class Pulsar : Enemy
                 break;
 
             case PulsarState.LanePause:
+                if (laneFlipInitiationBlocked)
+                    break;
                 if (--PauseTicks <= 0)
                 {
                     TimeToFlip = 0;
