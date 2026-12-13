@@ -56,6 +56,7 @@ public sealed class TempestGame
     private readonly List<Tanker> tankers = [];
     private readonly List<Fuseball> fuseballs = [];
     private readonly List<Pulsar> pulsars = [];
+    private readonly Dictionary<int, Level3OriginalType> pendingPulsarAdmissions = [];
     private readonly List<FuseballScorePopup> fuseballScorePopups = [];
     private readonly EnemyDestructionEffectPool enemyDestructionEffects = new();
     // Incitti resolves shot collisions in object-creation order, not nearest depth, so development
@@ -96,11 +97,12 @@ public sealed class TempestGame
     private Level? currentLevel;
     private int pulsePhase;
     private bool pulsarCycleInitialized;
-    private bool level200SafeCycleStartsNow;
+    private bool pulsarSafeCycleStartsNow;
     private int productionPulseUpdatesRemaining;
-    private readonly int pulsarCycleUpdates;
-    private readonly int pulsarHazardUpdates;
+    private readonly int? pulsarCycleUpdatesOverride;
+    private readonly int? pulsarHazardUpdatesOverride;
     private readonly float pulsarPulseAudioRate;
+    private readonly bool pulsarDiagnosticSession;
     private float pulseZh;
     private int enemyShotAnimationSteps;
     private int fuseballAnimationTicks;
@@ -149,28 +151,34 @@ public sealed class TempestGame
     public LevelApproach? CurrentApproach { get; private set; }
     public bool HurryUp { get; private set; }
     public int PulsePhase => pulsePhase;
-    public int PulsarCycleUpdates => pulsarCycleUpdates;
-    public int PulsarHazardUpdates => pulsarHazardUpdates;
-    public int PulsarSafeUpdates => pulsarCycleUpdates - pulsarHazardUpdates;
+    public int PulsarCycleUpdates =>
+        CurrentLevel.Configuration.PulsarBehavior is PulsarBehaviorConfiguration behavior
+            ? pulsarCycleUpdatesOverride ?? behavior.CycleUpdates
+            : pulsarCycleUpdatesOverride ??
+                DebugController.PulsarCycleBaselineUpdates;
+    public int PulsarHazardUpdates =>
+        CurrentLevel.Configuration.PulsarBehavior is PulsarBehaviorConfiguration behavior
+            ? pulsarHazardUpdatesOverride ?? behavior.HazardUpdates
+            : pulsarHazardUpdatesOverride ??
+                DebugController.PulsarPulseBaselineUpdates;
+    public int PulsarSafeUpdates => PulsarCycleUpdates - PulsarHazardUpdates;
     public double PulsarCycleEffectiveMilliseconds =>
-        pulsarCycleUpdates * 1000.0 / 60.0;
+        PulsarCycleUpdates * 1000.0 / PulsarBehaviorConfiguration.SimulationUpdatesPerSecond;
     public double PulsarHazardEffectiveMilliseconds =>
-        pulsarHazardUpdates * 1000.0 / 60.0;
-    public float PulsarPulseAudioRate => pulsarPulseAudioRate;
+        PulsarHazardUpdates * 1000.0 / PulsarBehaviorConfiguration.SimulationUpdatesPerSecond;
+    public float PulsarPulseAudioRate =>
+        IsPulsarDiagnosticSession ? pulsarPulseAudioRate : 1.0f;
     public int PulsarCycleIndex =>
-        CurrentLevel.Configuration.IsDevelopmentOnly &&
-        CurrentLevel.Configuration.DisplayedLevel == 200
+        CurrentLevel.Configuration.PulsarBehavior is not null
             ? pulsePhase
             : 0;
     public float PulsarNormalizedCyclePosition =>
-        CurrentLevel.Configuration.IsDevelopmentOnly &&
-        CurrentLevel.Configuration.DisplayedLevel == 200 &&
-        pulsarCycleUpdates > 0
-            ? (float)pulsePhase / pulsarCycleUpdates
+        CurrentLevel.Configuration.PulsarBehavior is not null &&
+        PulsarCycleUpdates > 0
+            ? (float)pulsePhase / PulsarCycleUpdates
             : 0;
     public float PulsarDeformationAmount =>
-        CurrentLevel.Configuration.IsDevelopmentOnly &&
-        CurrentLevel.Configuration.DisplayedLevel == 200
+        CurrentLevel.Configuration.PulsarBehavior is not null
             ? pulseZh / 12f
             : 0;
     public int PulsarLaneColorHoldIndex =>
@@ -182,12 +190,11 @@ public sealed class TempestGame
     public int EnemyShotAnimationFrame =>
         enemyShotAnimationSteps / EnemyShotAnimationTicksPerFrame;
     public bool Pulsing { get; private set; }
-    // PROJECT TRANSLATION: explicit semantic event for new Level 200 Pulsar admission.
-    // It is derived only from the shared fixed-step pulse-cycle transition.
+    public bool PulsarSafeCycleStartsNow =>
+        pulsarSafeCycleStartsNow &&
+        CurrentLevel.Configuration.PulsarBehavior is not null;
     public bool Level200SafeCycleStartsNow =>
-        level200SafeCycleStartsNow &&
-        CurrentLevel.Configuration.IsDevelopmentOnly &&
-        CurrentLevel.Configuration.DisplayedLevel == 200;
+        IsLevel200PulsarDiagnostic && PulsarSafeCycleStartsNow;
     public float PulseZh => pulseZh;
     // PROJECT TRANSLATION: the shared visual clock uses four frames and changes every four ticks.
     // It is simulation-tick driven and intentionally independent of Fuseball gameplay state.
@@ -196,6 +203,29 @@ public sealed class TempestGame
     private bool SpikeExitEnabled =>
         CurrentLevel.SpikerDevelopmentWave ||
         CurrentLevel.Configuration.ExitPolicy == LevelExitPolicy.AvoidSpikes;
+    private bool IsLevel200PulsarDiagnostic =>
+        CurrentLevel.Configuration.IsDevelopmentOnly &&
+        CurrentLevel.Configuration.DisplayedLevel == 200;
+    private bool IsPulsarDiagnosticSession => pulsarDiagnosticSession;
+    private bool CanMaterializePulsar
+    {
+        get
+        {
+            if (CurrentLevel.Configuration.PulsarBehavior is not
+                PulsarBehaviorConfiguration behavior)
+                return true;
+
+            return behavior.MaterializationPolicy switch
+            {
+                PulsarMaterializationPolicy.SafeCycleStart =>
+                    PulsarSafeCycleStartsNow,
+                _ => throw new InvalidOperationException(
+                    $"Unsupported Pulsar materialization policy {behavior.MaterializationPolicy}.")
+            };
+        }
+    }
+    private int PulsarUnitsForWaveSelection =>
+        pulsars.Count + pendingPulsarAdmissions.Count;
     private bool HasProductionFlipperLimit =>
         naturalProgressionEnabled &&
         (ReferenceEquals(CurrentLevel.Configuration, LevelConfiguration.Level1) ||
@@ -308,36 +338,41 @@ public sealed class TempestGame
         LevelConfiguration? directConfiguration = startingProductionLevel is int displayedLevel
             ? LevelProgression.GetDirectStartLevel(displayedLevel)
             : null;
+        int? startingDisplayedLevel =
+            startingProductionLevel ?? directConfiguration?.DisplayedLevel;
         int effectiveDiagnosticCycleUpdates =
-            pulsarCycleUpdates ?? DebugController.PulsarCycleCandidateBaselineUpdates;
+            pulsarCycleUpdates ??
+            (startingDisplayedLevel is int cycleLevel
+                ? DebugController.PulsarDefaultCycleUpdates(cycleLevel)
+                : DebugController.PulsarCycleCandidateBaselineUpdates);
         int effectiveDiagnosticHazardUpdates =
-            pulsarHazardUpdates ?? DebugController.PulsarHazardCandidateBaselineUpdates;
+            pulsarHazardUpdates ??
+            (startingDisplayedLevel is int hazardLevel
+                ? DebugController.PulsarDefaultHazardUpdates(hazardLevel)
+                : DebugController.PulsarHazardCandidateBaselineUpdates);
         if ((pulsarCycleUpdates is int diagnosticCycleUpdates &&
-             (directConfiguration?.IsDevelopmentOnly != true ||
-              directConfiguration?.DisplayedLevel != 200 ||
+             (!DebugController.IsSupportedPulsarDiagnosticLevel(startingDisplayedLevel) ||
               diagnosticCycleUpdates < 1)) ||
             (pulsarHazardUpdates is int diagnosticHazardUpdates &&
-             (directConfiguration?.IsDevelopmentOnly != true ||
-              directConfiguration?.DisplayedLevel != 200 ||
+             (!DebugController.IsSupportedPulsarDiagnosticLevel(startingDisplayedLevel) ||
               diagnosticHazardUpdates < 1)))
             throw new ArgumentOutOfRangeException(
                 "PulsarCycleUpdates/PulsarHazardUpdates",
-                "Level 200 Pulsar cycle and destructive durations must be positive.");
+                "Pulsar cycle and destructive durations must be positive.");
         if (pulsarCycleUpdates is not null || pulsarHazardUpdates is not null)
         {
             if (effectiveDiagnosticHazardUpdates >= effectiveDiagnosticCycleUpdates)
                 throw new ArgumentOutOfRangeException(
                     nameof(pulsarHazardUpdates),
-                    "Level 200 Pulsar destructive duration must be less than the total cycle duration.");
+                    "Pulsar destructive duration must be less than the total cycle duration.");
         }
         if (!float.IsFinite(pulsarPulseAudioRate) || pulsarPulseAudioRate <= 0)
             throw new ArgumentOutOfRangeException(nameof(pulsarPulseAudioRate),
                 "Pulsar pulse audio rate must be finite and positive.");
         if (pulsarPulseAudioRate != 1.0f &&
-            (directConfiguration?.IsDevelopmentOnly != true ||
-             directConfiguration?.DisplayedLevel != 200))
+            !DebugController.IsSupportedPulsarDiagnosticLevel(startingDisplayedLevel))
             throw new ArgumentException(
-                "Pulsar pulse audio-rate override is only valid for Level 200.",
+                "Pulsar pulse audio-rate override is only valid for production Levels 17-99 or Level 200.",
                 nameof(pulsarPulseAudioRate));
         if (startingProductionLevel is not null && directConfiguration is null)
             throw new ArgumentOutOfRangeException(nameof(startingProductionLevel),
@@ -364,34 +399,11 @@ public sealed class TempestGame
         this.level9SpikerSpeedOverride = level9SpikerSpeedOverride;
         this.invincible = invincible;
         this.audioEvents = audioEvents ?? SilentAudioEvents.Instance;
-        this.pulsarCycleUpdates =
-            directConfiguration?.IsDevelopmentOnly == true &&
-            directConfiguration.DisplayedLevel == 200
-                ? effectiveDiagnosticCycleUpdates
-                : DebugController.PulsarCycleBaselineUpdates;
-        this.pulsarHazardUpdates =
-            directConfiguration?.IsDevelopmentOnly == true &&
-            directConfiguration.DisplayedLevel == 200
-                ? effectiveDiagnosticHazardUpdates
-                : DebugController.PulsarPulseBaselineUpdates;
-        this.pulsarPulseAudioRate =
-            directConfiguration?.IsDevelopmentOnly == true &&
-            directConfiguration.DisplayedLevel == 200
-                ? pulsarPulseAudioRate
-                : 1.0f;
-        if (directConfiguration?.IsDevelopmentOnly == true &&
-            directConfiguration.DisplayedLevel == 200)
-        {
-            this.audioEvents.ConfigurePulsarPulse(
-                effectiveDiagnosticHazardUpdates * 1000.0 /
-                    DebugController.PulsarSimulationUpdateRate,
-                this.pulsarPulseAudioRate);
-        }
-        else
-        {
-            this.audioEvents.ConfigurePlaybackRate(
-                AudioEvent.PulsarPulse, 1.0f);
-        }
+        pulsarCycleUpdatesOverride = pulsarCycleUpdates;
+        pulsarHazardUpdatesOverride = pulsarHazardUpdates;
+        this.pulsarPulseAudioRate = pulsarPulseAudioRate;
+        pulsarDiagnosticSession =
+            DebugController.IsSupportedPulsarDiagnosticLevel(startingDisplayedLevel);
         this.launchConfiguration = directConfiguration ?? startingConfiguration ?? (level2Test
             ? LevelConfiguration.Level2Square
             : level3Test
@@ -543,7 +555,7 @@ public sealed class TempestGame
 
     public void RunOneStep(PlayerInput input = default, bool restartPressed = false)
     {
-        level200SafeCycleStartsNow = false;
+        pulsarSafeCycleStartsNow = false;
         enemyShotAnimationSteps =
             (enemyShotAnimationSteps + 1) %
             (EnemyShotAnimationTicksPerFrame * EnemyShotAnimationFrameCount);
@@ -704,9 +716,12 @@ public sealed class TempestGame
         }
         pulsePhase = 0;
         pulsarCycleInitialized = false;
-        level200SafeCycleStartsNow = false;
+        // A fresh Pulsar family wave starts at a safe boundary; its first admitted actor then
+        // initializes the shared cycle and receives the complete safe interval.
+        pulsarSafeCycleStartsNow = configuration.PulsarBehavior is not null;
         productionPulseUpdatesRemaining = 0;
         Pulsing = false;
+        pendingPulsarAdmissions.Clear();
         enemyDestructionEffects.Clear();
         LevelApproach? approach = beginApproach
             ? new LevelApproach(CurrentLevel.Configuration.DisplayedLevel)
@@ -718,6 +733,7 @@ public sealed class TempestGame
         currentLevel = new Level(configuration, spikerDevelopmentWave, tankerTest,
             NextRandomInclusive, rimSpeedMultiplier);
         currentLevel.SpikeCreated += OnSpikeCreated;
+        ConfigurePulsarAudioForCurrentLevel();
         developmentCollisionOrder.AddRange(currentLevel.Spikes);
         CurrentLevel.State = beginApproach ? LevelState.Approach : LevelState.Playing;
         CurrentApproach = approach;
@@ -748,6 +764,19 @@ public sealed class TempestGame
         ResetTankerLedger();
         if (CurrentLevel.UsesProductionLedger)
             ValidateLevel3WaveRepresentation();
+    }
+
+    private void ConfigurePulsarAudioForCurrentLevel()
+    {
+        if (CurrentLevel.Configuration.PulsarBehavior is not null ||
+            (pulsarDiagnosticSession &&
+             (pulsarCycleUpdatesOverride is not null ||
+              pulsarHazardUpdatesOverride is not null ||
+              pulsarPulseAudioRate != 1.0f)))
+            audioEvents.ConfigurePulsarPulse(
+                PulsarHazardEffectiveMilliseconds, PulsarPulseAudioRate);
+        else
+            audioEvents.ConfigurePlaybackRate(AudioEvent.PulsarPulse, 1.0f);
     }
 
     private void OnSpikeCreated(Spike spike) => developmentCollisionOrder.Add(spike);
@@ -800,6 +829,9 @@ public sealed class TempestGame
         DeathPresentation.Reset();
         if (CurrentLevel.UsesProductionLedger)
         {
+            bool clearPendingPulsarSelections =
+                CurrentLevel.Configuration.UsesGenericRomDeathReconstruction &&
+                !CurrentLevel.Configuration.PreservesCargoIdentityOnDeath;
             ValidateLevel3WaveRepresentation();
             ResetPlayerPosition();
             shots.Clear();
@@ -819,6 +851,8 @@ public sealed class TempestGame
                 level7DeepCargoDirections.Clear();
             CurrentLevel.ResetAfterDeath(
                 CurrentLevel.Configuration.UsesGenericRomDeathReconstruction);
+            if (clearPendingPulsarSelections)
+                pendingPulsarAdmissions.Clear();
             CurrentLevel.State = LevelState.Playing;
             ValidateLevel3WaveRepresentation();
             return;
@@ -1386,7 +1420,13 @@ public sealed class TempestGame
         Level3OriginalType selectedType = ledger.GetOriginalType(originalId);
         if (selectedType == Level3OriginalType.Unselected)
         {
-            if (diagnosticType is Level3OriginalType admittedType)
+            if (CurrentLevel.Configuration.PulsarBehavior is not null &&
+                pendingPulsarAdmissions.TryGetValue(
+                    originalId, out Level3OriginalType pendingType))
+            {
+                selectedType = pendingType;
+            }
+            else if (diagnosticType is Level3OriginalType admittedType)
             {
                 selectedType = admittedType;
             }
@@ -1492,7 +1532,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     fuseballs.Count,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
@@ -1506,7 +1546,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     fuseballs.Count,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
@@ -1573,7 +1613,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     CountProductionActiveEnemyUnits(),
                     CountActiveAndLatentFlipperTypeUnits());
                 if (level17SelectedType is null)
@@ -1586,7 +1626,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
                 if (level18SelectedType is null)
@@ -1599,7 +1639,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
                 if (level19SelectedType is null)
@@ -1612,7 +1652,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
                 if (level20SelectedType is null)
@@ -1625,7 +1665,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
                 if (level21SelectedType is null)
@@ -1638,7 +1678,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     fuseballs.Count,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
@@ -1652,7 +1692,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     fuseballs.Count,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
@@ -1666,7 +1706,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     fuseballs.Count,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
@@ -1680,7 +1720,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     fuseballs.Count,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
@@ -1696,7 +1736,7 @@ public sealed class TempestGame
                             NextRandomInclusive,
                             tankers.Count,
                             spikers.Count,
-                            pulsars.Count,
+                            PulsarUnitsForWaveSelection,
                             fuseballs.Count,
                             CountProductionActiveEnemyUnitsIncludingPulsars(),
                             CountActiveAndLatentFlipperTypeUnits())
@@ -1704,7 +1744,7 @@ public sealed class TempestGame
                             NextRandomInclusive,
                             tankers.Count,
                             spikers.Count,
-                            pulsars.Count,
+                            PulsarUnitsForWaveSelection,
                             fuseballs.Count,
                             CountProductionActiveEnemyUnitsIncludingPulsars(),
                             CountActiveAndLatentFlipperTypeUnits());
@@ -1718,7 +1758,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
                 if (level26SelectedType is null)
@@ -1731,7 +1771,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     fuseballs.Count,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
@@ -1745,7 +1785,7 @@ public sealed class TempestGame
                     NextRandomInclusive,
                     tankers.Count,
                     spikers.Count,
-                    pulsars.Count,
+                    PulsarUnitsForWaveSelection,
                     fuseballs.Count,
                     CountProductionActiveEnemyUnitsIncludingPulsars(),
                     CountActiveAndLatentFlipperTypeUnits());
@@ -2383,10 +2423,12 @@ public sealed class TempestGame
 
         if (selectedType == Level3OriginalType.Pulsar)
         {
-            if (CurrentLevel.Configuration.IsDevelopmentOnly &&
-                CurrentLevel.Configuration.DisplayedLevel == 200 &&
-                !Level200SafeCycleStartsNow)
+            if (!CanMaterializePulsar)
+            {
+                if (CurrentLevel.Configuration.PulsarBehavior is not null)
+                    pendingPulsarAdmissions[originalId] = Level3OriginalType.Pulsar;
                 return null;
+            }
 
             int maximumPulsars = CurrentLevel.Configuration.MaximumPulsars ??
                 (CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy
@@ -2492,10 +2534,14 @@ public sealed class TempestGame
                         Level3OriginalType.Pulsar, CountProductionActiveEnemyUnitsIncludingPulsars())
                     : Level17WaveSelection.CanAdmitOriginalType(
                         Level3OriginalType.Pulsar, CountProductionActiveEnemyUnits());
-            if (pulsars.Count >= maximumPulsars || !pulsarSlotAvailable)
+            int pendingOtherPulsars = pendingPulsarAdmissions.Count -
+                (pendingPulsarAdmissions.ContainsKey(originalId) ? 1 : 0);
+            if (pulsars.Count + pendingOtherPulsars >= maximumPulsars ||
+                !pulsarSlotAvailable)
                 return null;
             if (ledger.GetOriginalState(originalId) == Level3OriginalState.Egg)
                 ledger.CommitOriginalAsPulsar(originalId);
+            pendingPulsarAdmissions.Remove(originalId);
             return new Pulsar(
                 egg.EdgeIndex, height: 0, originalSlotId: originalId,
                 movementConfiguration: CurrentLevel.Configuration.PulsarMovement);
@@ -3363,10 +3409,16 @@ public sealed class TempestGame
 
     private void AdvancePulseClock()
     {
-        if (CurrentLevel.Configuration.IsDevelopmentOnly &&
-            CurrentLevel.Configuration.DisplayedLevel == 200)
+        if (CurrentLevel.Configuration.PulsarBehavior is not null)
         {
-            AdvanceLevel200DiagnosticPulseClock();
+            AdvanceConfiguredPulsarPulseClock();
+            return;
+        }
+
+        if (pulsarCycleUpdatesOverride is not null ||
+            pulsarHazardUpdatesOverride is not null)
+        {
+            AdvanceConfiguredPulsarPulseClock();
             return;
         }
 
@@ -3378,7 +3430,7 @@ public sealed class TempestGame
         bool pulseStarted = !wasPulsing &&
             pulsePhase > 70 && pulsePhase < 110;
         if (pulseStarted)
-            productionPulseUpdatesRemaining = pulsarHazardUpdates;
+            productionPulseUpdatesRemaining = DebugController.PulsarPulseBaselineUpdates;
         else if (productionPulseUpdatesRemaining > 0)
             productionPulseUpdatesRemaining--;
         Pulsing = productionPulseUpdatesRemaining > 0;
@@ -3390,7 +3442,7 @@ public sealed class TempestGame
         pulseZh = amplitude < 2 ? 0 : MathF.Min(amplitude, 12);
     }
 
-    private void AdvanceLevel200DiagnosticPulseClock()
+    private void AdvanceConfiguredPulsarPulseClock()
     {
         if (pulsars.Count == 0)
         {
@@ -3398,7 +3450,7 @@ public sealed class TempestGame
             pulsarCycleInitialized = false;
             Pulsing = false;
             pulseZh = 0;
-            level200SafeCycleStartsNow = true;
+            pulsarSafeCycleStartsNow = true;
             return;
         }
 
@@ -3413,20 +3465,20 @@ public sealed class TempestGame
 
         bool wasPulsing = Pulsing;
         pulsePhase++;
-        if (pulsePhase >= pulsarCycleUpdates)
+        if (pulsePhase >= PulsarCycleUpdates)
             pulsePhase = 0;
 
         bool hazardActive = pulsePhase >= PulsarSafeUpdates;
         Pulsing = hazardActive;
         if (wasPulsing && !hazardActive)
-            level200SafeCycleStartsNow = true;
+            pulsarSafeCycleStartsNow = true;
         if (!wasPulsing && hazardActive)
             audioEvents.Play(AudioEvent.PulsarPulse);
 
-        pulseZh = ResolveLevel200Deformation(pulsePhase);
+        pulseZh = ResolveConfiguredPulsarDeformation(pulsePhase);
     }
 
-    private float ResolveLevel200Deformation(int cycleIndex)
+    private float ResolveConfiguredPulsarDeformation(int cycleIndex)
     {
         if (cycleIndex >= PulsarSafeUpdates)
             return 12f;
@@ -3486,8 +3538,10 @@ public sealed class TempestGame
                 CurrentLevel, Player.EdgeIndex, NextRandomInclusive, HurryUp,
                 pendingGenericOriginals,
                 laneFlipInitiationBlocked:
-                    CurrentLevel.Configuration.IsDevelopmentOnly &&
-                    CurrentLevel.Configuration.DisplayedLevel == 200 &&
+                    (CurrentLevel.Configuration.PulsarBehavior is
+                        { BlockLaneFlipInitiationDuringHazard: true } ||
+                     pulsarCycleUpdatesOverride is not null ||
+                     pulsarHazardUpdatesOverride is not null) &&
                     Pulsing);
         }
     }
@@ -3512,7 +3566,13 @@ public sealed class TempestGame
         {
             // This branch is lane-wide, not a point overlap: the source electrifies the Pulsar's
             // whole edge during the global pulse window.
-            PulsarCollision collision = pulsar.CheckPlayerCollision(Player, Pulsing);
+            PulsarCollision collision = pulsar.CheckPlayerCollision(
+                Player,
+                Pulsing,
+                useSharedPulseEligibility:
+                    CurrentLevel.Configuration.PulsarBehavior is not null ||
+                    pulsarCycleUpdatesOverride is not null ||
+                    pulsarHazardUpdatesOverride is not null);
             if (collision == PulsarCollision.None)
                 continue;
 
@@ -3926,16 +3986,23 @@ public sealed class TempestGame
             fuseballs.Add(fuseball);
             developmentCollisionOrder.Add(fuseball);
         }
-        foreach (Pulsar pulsar in shotReleasedPulsarCargoPendingActivation)
+        for (int index = 0; index < shotReleasedPulsarCargoPendingActivation.Count;)
         {
+            Pulsar pulsar = shotReleasedPulsarCargoPendingActivation[index];
+            if (!CanMaterializePulsar)
+            {
+                index++;
+                continue;
+            }
+
             if (CurrentLevel.UsesProductionLedger)
                 CurrentLevel.Level3Ledger!.ActivateShotCargo(pulsar.CargoUnitId);
             pulsars.Add(pulsar);
             developmentCollisionOrder.Add(pulsar);
+            shotReleasedPulsarCargoPendingActivation.RemoveAt(index);
         }
         shotReleasedCargoPendingActivation.Clear();
         shotReleasedFuseballCargoPendingActivation.Clear();
-        shotReleasedPulsarCargoPendingActivation.Clear();
     }
 
     private int NextRandomInclusive(int minimum, int maximum) =>

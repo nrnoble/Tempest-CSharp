@@ -8,28 +8,29 @@ public readonly record struct PulsarPresentationPolicy(
     Color DestructiveGlyphColor,
     Color LanePulseColor)
 {
-    public static PulsarPresentationPolicy Level200 { get; } = new(
+    public static PulsarPresentationPolicy ProductionLevels17To32 { get; } = new(
         Color.Yellow,
         Color.White,
         Color.White);
 
+    public static PulsarPresentationPolicy Level200 => ProductionLevels17To32;
+
     public Color ResolveGlyphColor(bool destructive) =>
         destructive ? DestructiveGlyphColor : SafeGlyphColor;
 
-    public Color ResolveLanePulseColor(int hazardPhaseIndex)
+    public Color ResolveLanePulseColor(
+        int hazardPhaseIndex,
+        int phaseUpdates = 2)
     {
         if (hazardPhaseIndex < 0)
             throw new ArgumentOutOfRangeException(nameof(hazardPhaseIndex));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(phaseUpdates);
 
-        // Development-only Level 200 candidate: alternate two-update phases against the
-        // shared destructive-hazard index, not wall clock or per-Pulsar state.
-        return (hazardPhaseIndex / 2) % 2 == 0
+        return (hazardPhaseIndex / phaseUpdates) % 2 == 0
             ? LanePulseColor
             : Color.Green;
     }
 
     public static bool IsSettledLaneEligible(Pulsar pulsar, bool destructiveActive) =>
-        Pulsar.IsLanePulsing(pulsar.Height, destructiveActive) &&
-        pulsar.State is PulsarState.Climbing or PulsarState.Descending or
-            PulsarState.RimPause;
+        Pulsar.IsDestructivelyEligible(pulsar, destructiveActive);
 }

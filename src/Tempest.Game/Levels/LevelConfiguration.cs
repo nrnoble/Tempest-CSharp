@@ -95,6 +95,12 @@ public sealed record LevelConfiguration(
     public bool IsTerminalDiagnostic { get; init; }
     public bool IsDevelopmentOnly { get; init; }
     public int? MaximumPulsars { get; init; }
+    // PROJECT TRANSLATION: share Level 200's accepted behavior with production Levels 17-32.
+    public PulsarBehaviorConfiguration? PulsarBehavior =>
+        DisplayedLevel is >= 17 and <= 32 ||
+        IsDevelopmentOnly && DisplayedLevel == 200
+            ? PulsarBehaviorConfiguration.ProductionLevels17To32
+            : null;
     public int? PresentationOwnerLevelOverride { get; init; }
     public int EffectivePresentationLevel =>
         PresentationOwnerLevelOverride ?? DisplayedLevel;

@@ -911,6 +911,12 @@ or UNRESOLVED.
   duration that varied with geometry rather than appearing constant. Pulsing
   and its hazard remained normal; no unrelated regression or crash was
   observed. This does not establish exact Pulsar rates, pauses or timer values.
+- **DEVELOPMENT ONLY** — `--pulsar-cycle-ms`, `--pulsar-hazard-ms`, and
+  `--pulsar-audio-rate` are optional runtime diagnostic overrides for direct
+  starts at production Levels 17-99 and Level 200. They do not alter normal
+  production defaults or enemy/wave configuration and remain attached to the
+  live session through natural progression. Playback restores them from
+  effective fixed-step recording metadata and rejects repeated CLI overrides.
 - **ARCADE VERIFIED** — In the Tanker diagnostic, ordinary Tanker destruction
   released two live cargo Flippers on distinct non-Tanker lanes. Their
   established outward lane route remained correct while their visible pivots
@@ -1381,11 +1387,13 @@ Pulsar behavior in that scenario, not an authentic all-Pulsar Atari wave.
   remains authoritative and never uses audio completion for collision or state.
 - **PROJECT IMPLEMENTATION** — the reusable audio-preparation architecture keeps
   total cycle, unsafe duration, safe interval, and prepared sample character
-  independent. Production Levels 1-99 retain their existing audio behavior.
-- **PROJECT IMPLEMENTATION** — only development Level 200 requests a semantic
-  hazard-duration preparation. A 16-update/266.666667 ms effective hazard uses
-  the original `pulse.wav` unchanged. Non-baseline hazards use pitch-preserved
-  in-memory PCM preparation once and reuse the resulting bounded voice pool.
+  independent. Production Levels outside 17-32 retain their existing audio
+  behavior.
+- **PROJECT IMPLEMENTATION** — production Levels 17-32 and diagnostic Level
+  200 use semantic hazard-duration preparation. Their 16-update/266.666667 ms
+  effective hazard uses the original `pulse.wav` unchanged. Non-baseline
+  hazards use pitch-preserved in-memory PCM preparation once and reuse the
+  resulting bounded voice pool.
 - **MANUALLY ACCEPTED / PROJECT CALIBRATION** — Neal passed integrated
   production Level 200 gameplay and listening with the 2000-ms cycle and
   approximately 266.667-ms unsafe interval. SoundTouch.Net 2.3.2 preparation
@@ -1395,6 +1403,17 @@ Pulsar behavior in that scenario, not an authentic all-Pulsar Atari wave.
 - **MANUALLY ACCEPTED WORKING CALIBRATION** — Level 200's 2000 ms cycle,
   266.667 ms destructive interval, and 1733.333 ms safe interval are working
   settings, not arcade-exact claims.
+- **MANUALLY ACCEPTED — LEVELS 17-32** —
+  production Levels 17-32 are wired to the same typed 120/16/104 fixed-update
+  Pulsar behavior family. They retain their existing per-level supply,
+  species selectors and limits, cargo policy, Spike state, movement
+  configuration, geometry, palette, and progression identity. The shared
+  policy promotes the safe-cycle admission boundary, yellow/white glyph,
+  white/green two-update warning phase, transition exclusion, and baseline
+  audio preparation. This is a promotion of the manually accepted Level 200
+  project calibration, not an arcade-exact timing claim. Neal manually
+  play-tested and reported `manual play is OK`. Automated validation is not
+  manual gameplay acceptance. Levels 33+ remain unchanged.
 - **DEVELOPMENT-ONLY** — `--pulsar-audio-rate` is a post-preparation Raylib
   coupled pitch/rate override. It may intentionally break audio/hazard physical
   alignment; the override never changes fixed-step timing.
@@ -4332,10 +4351,10 @@ deferred without gameplay or rendering changes. Future investigation is
 limited to shared entity rendering and Incitti engineering comparison, not ROM
 vector drawing or MAME vector-renderer research.
 
-**DEFERRED — PULSAR BEHAVIOR:** the broader Pulsar behavior investigation
-remains deferred until after Level 32 unless Neal reopens it earlier. Level
-27 Pulsars are accepted for this milestone. The visual aspect issue is separate
-from Pulsar gameplay behavior.
+**PULSAR BEHAVIOR STATUS:** the earlier deferral is superseded for Levels
+17-32 by the manually accepted shared-policy promotion documented above.
+Levels 33+ remain unchanged/deferred. The visual aspect issue is separate from
+the Pulsar gameplay behavior promotion.
 
 ## Level 28 final closeout
 
@@ -4408,8 +4427,9 @@ host units/update for effective Levels 21-32.
 **PULSAR BOUNDS / EVIDENCE CONFLICT:** accepted Level 29 bounds are 2-2 from
 the explicit Level 29 table bytes. An older prose summary says Levels 17-32
 maximum 3, while the frozen accepted Level 28 translation is 1-3. Preserve
-Level 28 and do not reopen this conflict during closeout. The broader Pulsar
-behavior question remains deferred until after Level 32.
+Level 28 and do not reopen this conflict during closeout. The candidate
+shared-behavior promotion for Levels 17-32 does not alter or resolve this
+per-level bounds conflict; Levels 33+ remain unchanged/deferred.
 
 **PROJECT DECISION — FLIPPER AND PRESENTATION REUSE:** Level 29 reuses
 accepted Level 13 `BelowRimFlipperProgram.Level9SpikeSensitive` semantics and
@@ -4432,9 +4452,10 @@ terminal; direct startup for Level 30 and later production levels remains
 unsupported. Global `--invincible` remains DEVELOPMENT-ONLY and uses shared
 supported-level handling.
 
-**DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
-The shared Level 11/27 rim-entity rendering discrepancy remains
-deferred/non-blocking.
+**PULSAR BEHAVIOR STATUS:** the earlier deferral is superseded for Levels
+17-32 by the manually accepted shared-policy promotion documented above.
+Levels 33+ remain unchanged/deferred. The shared Level 11/27 rim-entity
+rendering discrepancy remains deferred/non-blocking.
 
 ## Level 30 final closeout
 
@@ -4479,9 +4500,10 @@ terminal; direct startup for Level 31 and later production levels remains
 unsupported. Global `--invincible` remains DEVELOPMENT-ONLY and uses shared
 supported-level handling.
 
-**DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
-The shared Level 11/27 rim-entity rendering discrepancy remains
-deferred/non-blocking.
+**PULSAR BEHAVIOR STATUS:** the earlier deferral is superseded for Levels
+17-32 by the manually accepted shared-policy promotion documented above.
+Levels 33+ remain unchanged/deferred. The shared Level 11/27 rim-entity
+rendering discrepancy remains deferred/non-blocking.
 
 ## Level 31 final closeout
 

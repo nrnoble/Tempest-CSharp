@@ -184,7 +184,7 @@ public static class HeadlessGameplayPlaybackCli
 			if (option is "--pulsar-cycle-ms" or "--pulsar-hazard-ms" or
 				"--pulsar-audio-rate")
 			{
-				error = "--headless-playback restores Level 200 Pulsar calibration from recording metadata; " +
+				error = "--headless-playback restores Pulsar calibration from recording metadata; " +
 					$"'{option}' is not allowed.";
 				return false;
 			}

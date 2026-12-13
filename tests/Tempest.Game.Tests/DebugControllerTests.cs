@@ -516,7 +516,7 @@ public sealed class DebugControllerTests
         Assert.False(DebugController.TryParseGameplayFileCommand(
             ["--playback-file", "recording.json", "--pulsar-cycle-ms", "1200"],
             out _, out string? cycleError));
-        Assert.Contains("restores Level 200 Pulsar calibration", cycleError);
+        Assert.Contains("restores Pulsar calibration", cycleError);
 
         Assert.False(DebugController.TryParseGameplayFileCommand(
             ["--start-level", "200", "--pulsar-cycle-ms", "120",
@@ -524,11 +524,13 @@ public sealed class DebugControllerTests
             out _, out string? hazardError));
         Assert.Contains("destructive duration must be less than", hazardError);
 
-        Assert.False(DebugController.TryParseGameplayFileCommand(
-            ["--start-level", "17", "--pulsar-cycle-ms", "120",
+        Assert.True(DebugController.TryParseGameplayFileCommand(
+            ["--start-level", "17", "--pulsar-cycle-ms", "300",
                 "--record-gameplay", "recording.json"],
-            out _, out string? levelError));
-        Assert.Contains("only valid with --start-level 200", levelError);
+            out GameplayFileCommand? levelCommand, out string? levelError),
+            levelError);
+        Assert.Equal(17, levelCommand!.StartingDisplayedLevel);
+        Assert.Equal(18, levelCommand.PulsarCycleUpdates);
     }
 
     [Fact]

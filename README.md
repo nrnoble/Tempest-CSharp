@@ -1216,6 +1216,30 @@ is rerolled each update. Surviving units return as fresh Eggs after life loss.
 Normal Level 1 remains unchanged. This scenario does not add Tanker cargo,
 audio or progression.
 
+## Pulsar runtime calibration diagnostics
+
+These DEVELOPMENT-ONLY options apply to direct production starts at Levels
+17-99 and to development Level 200:
+
+- `--pulsar-cycle-ms <value>` overrides the effective global Pulsar cycle.
+- `--pulsar-hazard-ms <value>` overrides the destructive interval.
+- `--pulsar-audio-rate <value>` changes post-preparation playback rate only.
+
+Cycle and hazard are independently quantized to deterministic fixed updates.
+The hazard must remain shorter than the effective cycle. A supplied override
+remains active through natural progression in the same live session. Normal
+production defaults are used when no option is supplied. Playback restores
+effective recording metadata and rejects the same CLI overrides.
+
+```powershell
+dotnet run --project src\Tempest.Game -- --start-level 17 --lives 20 --pulsar-cycle-ms 1500
+dotnet run --project src\Tempest.Game -- --start-level 17 --lives 20 --pulsar-hazard-ms 400
+dotnet run --project src\Tempest.Game -- --start-level 33 --lives 20 --pulsar-cycle-ms 1500 --pulsar-hazard-ms 266.667 --pulsar-audio-rate 1.2
+dotnet run --project src\Tempest.Game -- --start-level 200 --lives 20 --pulsar-cycle-ms 2000 --pulsar-hazard-ms 266.667 --pulsar-audio-rate 1
+```
+
+These values are diagnostic examples, not arcade timing targets.
+
 ## Pulsar development wave
 
 ```powershell

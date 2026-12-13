@@ -2724,10 +2724,11 @@ enemy accounting, lives, or progression.
   mono PCM16 at 22050 Hz, 5880 frames, SHA-256
   `7E9474741C68B457C76264B0360F9AFBD39D5A7DD35B0A7EF290D8A294AF1D16`.
   The source file is not replaced or modified.
-- **PROJECT IMPLEMENTATION** — effective Level 200 hazard durations within
-  0.01 ms of the authoritative 266.666667 ms source duration use the exact
-  original `pulse.wav` bytes with no SoundTouch processing. The tolerance only
-  accounts for fixed-step/millisecond conversion precision.
+- **PROJECT IMPLEMENTATION** — production Levels 17-32 and diagnostic Level
+  200 use semantic hazard-duration preparation. Effective hazard durations
+  within 0.01 ms of the authoritative 266.666667 ms source duration use the
+  exact original `pulse.wav` bytes with no SoundTouch processing. The tolerance
+  only accounts for fixed-step/millisecond conversion precision.
 - **PROJECT IMPLEMENTATION** — non-baseline hazards prepare once in memory
   with `SoundTouch.Net` 2.3.2 using mono 22050 Hz processing, `Rate = 1.0`,
   `Pitch = 1.0`, and tempo equal to source frames divided by target frames.
@@ -2742,13 +2743,29 @@ enemy accounting, lives, or progression.
   hardware-emulation claim.
 - **MANUALLY ACCEPTED WORKING CALIBRATION** — Level 200 uses 120/16/104
   updates for 2000/266.667/1733.333 ms. This is not an arcade-exact claim.
+- **MANUALLY ACCEPTED — LEVELS 17-32** —
+  production Levels 17-32 select the same typed shared Pulsar policy as Level
+  200: 120 cycle updates, 16 destructive updates, and 104 safe updates. This
+  promotes the manually accepted Level 200 project calibration, not an
+  arcade-exact timing claim. Existing per-level supply, species selection and
+  maxima, cargo policy, Spike state, movement configuration, geometry,
+  palette, and progression identity remain in place. The candidate also
+  promotes the shared safe-cycle admission gate, accepted glyph/warning
+  presentation, transition eligibility, and baseline pulse-audio path.
+  Neal manually play-tested the production Levels 17-32 promotion and reported
+  `manual play is OK`. Automated validation remains independent of this manual
+  acceptance. Levels 33+ remain unchanged.
 - **DEVELOPMENT-ONLY** — `--pulsar-cycle-ms` changes the complete cycle only;
   `--pulsar-hazard-ms` changes the effective destructive interval and semantic
   preparation target; `--pulsar-audio-rate` is a low-level coupled pitch/rate
-  A/B override applied after preparation.
-- **UNKNOWN** — future production-level Pulsar cycle, hazard, or preparation
-  durations remain pending MAME calibration. Production Levels 1-99 do not
-  activate this preparation path.
+  A/B override applied after preparation. These runtime diagnostics are
+  accepted for direct starts at production Levels 17-99 and development Level
+  200; omitted options preserve each level's current typed or legacy defaults.
+  Overrides remain with the live production session through natural progression.
+- **PROJECT DIAGNOSTIC** — Level 33+ diagnostic overrides use the existing
+  legacy 181-update cycle/39-update pulse baseline unless cycle or hazard is
+  supplied. This does not promote arcade timing or retune production defaults.
+  Levels 1-16 reject the options.
 - SoundTouch.Net package metadata reports `LGPL-2.1-or-later`; the project does
   not add a separate dependency or licensing mechanism beyond the existing
   package manifest without a repository policy requiring one.
@@ -5515,8 +5532,9 @@ units/update.
 **PULSAR BOUNDS:** accepted Level 29 bounds are 2-2, following the explicit
 Level 29 table bytes. The older prose summary says 17-32 maximum 3 and the
 accepted Level 28 translation remains 1-3. This evidence conflict is not
-reopened by Level 29 acceptance; Level 28 remains frozen. Broader Pulsar
-behavior remains deferred until after Level 32.
+reopened by Level 29 acceptance; Level 28 remains frozen. The candidate
+shared-behavior promotion for Levels 17-32 does not alter or resolve this
+per-level bounds conflict; Levels 33+ remain unchanged/deferred.
 
 **FLIPPER AND PRESENTATION REUSE:** Level 29 reuses accepted Level 13
 `BelowRimFlipperProgram.Level9SpikeSensitive` semantics and canonical Level 13
@@ -5537,9 +5555,10 @@ acceptance authority; investigate only concrete discrepancies.
 terminal; Level 30+ remains unsupported. Global `--invincible` remains
 DEVELOPMENT-ONLY and works through shared supported-level handling.
 
-**DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
-The shared Level 11/27 rim-entity rendering discrepancy remains
-deferred/non-blocking.
+**PULSAR BEHAVIOR STATUS:** the earlier deferral is superseded for Levels
+17-32 by the manually accepted shared-policy promotion documented above.
+Levels 33+ remain unchanged/deferred. The shared Level 11/27 rim-entity
+rendering discrepancy remains deferred/non-blocking.
 
 ## Accepted production Level 30
 
@@ -5579,9 +5598,10 @@ terminal; direct startup and progression to Level 31+ remain unsupported.
 Global `--invincible` remains DEVELOPMENT-ONLY and uses the shared
 supported-level path.
 
-**DEFERRED:** broader Pulsar behavior remains deferred until after Level 32.
-The shared Level 11/27 rim-entity rendering discrepancy remains
-deferred/non-blocking.
+**PULSAR BEHAVIOR STATUS:** the earlier deferral is superseded for Levels
+17-32 by the manually accepted shared-policy promotion documented above.
+Levels 33+ remain unchanged/deferred. The shared Level 11/27 rim-entity
+rendering discrepancy remains deferred/non-blocking.
 
 ## Accepted production Level 31 (2026-12-03)
 

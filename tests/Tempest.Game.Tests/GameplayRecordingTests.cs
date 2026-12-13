@@ -380,7 +380,7 @@ public sealed class GameplayRecordingTests
 	[Fact]
 	public void VersionTwoRejectsPulsarMetadataOnAProductionRecording()
 	{
-		WithRecording(CreateJson(startingDisplayedLevel: 17,
+		WithRecording(CreateJson(startingDisplayedLevel: 16,
 			pulsarCycleUpdates: 72,
 			pulsarHazardUpdates: 36,
 			pulsarPulseAudioRate: 1.0f), exception =>

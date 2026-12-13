@@ -996,9 +996,8 @@ public sealed class VectorRenderer
 			];
 			Color pulsarColor = CyclePaletteResolver.ResolvePulsarColor(
 				game.CurrentLevel.Configuration.EffectivePresentationLevel);
-			Color color = game.CurrentLevel.Configuration.IsDevelopmentOnly &&
-				game.CurrentLevel.Configuration.DisplayedLevel == 200
-				? PulsarPresentationPolicy.Level200.ResolveGlyphColor(game.Pulsing)
+			Color color = game.CurrentLevel.Configuration.PulsarBehavior is not null
+				? PulsarPresentationPolicy.ProductionLevels17To32.ResolveGlyphColor(game.Pulsing)
 				: game.Pulsing ? Color.White : pulsarColor;
 			for (int index = 0; index < vertices.Length - 1; index++)
 				drawLine(vertices[index], vertices[index + 1], color);
@@ -1007,18 +1006,19 @@ public sealed class VectorRenderer
 
 	public void DrawPulsingLaneBoundaries(Action<Vector2, Vector2, Color> drawLine)
 	{
-		bool level200 = game.CurrentLevel.Configuration.IsDevelopmentOnly &&
-			game.CurrentLevel.Configuration.DisplayedLevel == 200;
+		PulsarBehaviorConfiguration? pulsarBehavior =
+			game.CurrentLevel.Configuration.PulsarBehavior;
 		if (!game.Pulsing)
 			return;
 
 		IReadOnlyList<Vector2> points = game.CurrentLevel.Definition.Points;
 		HashSet<int> drawnEdges = [];
-		int hazardPhaseIndex = level200
+		int hazardPhaseIndex = pulsarBehavior is not null
 			? Math.Max(0, game.PulsePhase - game.PulsarSafeUpdates)
 			: 0;
-		Color color = level200
-			? PulsarPresentationPolicy.Level200.ResolveLanePulseColor(hazardPhaseIndex)
+		Color color = pulsarBehavior is PulsarBehaviorConfiguration behavior
+			? PulsarPresentationPolicy.ProductionLevels17To32.ResolveLanePulseColor(
+				hazardPhaseIndex, behavior.LaneWarningPhaseUpdates)
 			: game.PulsePhase % 8 > 3
 				? CyclePaletteResolver.ResolvePulsarColor(
 					game.CurrentLevel.Configuration.EffectivePresentationLevel)
@@ -1433,8 +1433,7 @@ public sealed class VectorRenderer
 	private bool IsPulsingLane(int edge) => game.Pulsars.Any(pulsar =>
 		pulsar.EdgeIndex == edge &&
 		Pulsar.IsLanePulsing(pulsar.Height, game.Pulsing) &&
-		(!game.CurrentLevel.Configuration.IsDevelopmentOnly ||
-		 game.CurrentLevel.Configuration.DisplayedLevel != 200 ||
+		(game.CurrentLevel.Configuration.PulsarBehavior is null ||
 		 PulsarPresentationPolicy.IsSettledLaneEligible(pulsar, game.Pulsing)));
 
 	private bool ShouldHighlightPlayerLane => game.State is

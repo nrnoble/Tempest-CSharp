@@ -109,6 +109,19 @@ public sealed class DebugController
 	public const double PulsarSourceWaveMilliseconds = 5880.0 / 22050.0 * 1000.0;
 	public const double PulsarMeaningfulWaveMilliseconds = 5680.0 / 22050.0 * 1000.0;
 
+	public static bool IsSupportedPulsarDiagnosticLevel(int? startingLevel) =>
+		startingLevel is 200 or >= 17 and <= 99;
+
+	public static int PulsarDefaultCycleUpdates(int startingLevel) =>
+		startingLevel is 200 or >= 17 and <= 32
+			? PulsarCycleCandidateBaselineUpdates
+			: PulsarCycleBaselineUpdates;
+
+	public static int PulsarDefaultHazardUpdates(int startingLevel) =>
+		startingLevel is 200 or >= 17 and <= 32
+			? PulsarHazardCandidateBaselineUpdates
+			: PulsarPulseBaselineUpdates;
+
 	public static bool TryParsePulsarDiagnosticOptionCompatibility(
 		IReadOnlyList<string> arguments,
 		out string? error)
@@ -121,7 +134,7 @@ public sealed class DebugController
 			{
 				error = "--pulsar-pulse-duration-ms is obsolete and is no longer supported; " +
 					"use --pulsar-hazard-ms <value> for the destructive interval " +
-					"and --pulsar-cycle-ms <value> for the complete Level 200 global cycle.";
+					"and --pulsar-cycle-ms <value> for the complete Pulsar global cycle.";
 				return false;
 			}
 		}
@@ -162,9 +175,9 @@ public sealed class DebugController
 		if (optionIndex < 0)
 			return true;
 		if (!TryParseStartingLevel(arguments, out int? startingLevel, out error) ||
-			startingLevel != 200)
+			!IsSupportedPulsarDiagnosticLevel(startingLevel))
 		{
-			error = "--pulsar-cycle-ms is only valid with --start-level 200.";
+			error = "--pulsar-cycle-ms is only valid with --start-level 17-99 or --start-level 200, or with --level 17-99.";
 			return false;
 		}
 		if (optionIndex + 1 >= arguments.Count ||
@@ -223,9 +236,9 @@ public sealed class DebugController
 		if (optionIndex < 0)
 			return true;
 		if (!TryParseStartingLevel(arguments, out int? startingLevel, out error) ||
-			startingLevel != 200)
+			!IsSupportedPulsarDiagnosticLevel(startingLevel))
 		{
-			error = "--pulsar-hazard-ms is only valid with --start-level 200.";
+			error = "--pulsar-hazard-ms is only valid with --start-level 17-99 or --start-level 200, or with --level 17-99.";
 			return false;
 		}
 		if (optionIndex + 1 >= arguments.Count ||
@@ -278,10 +291,12 @@ public sealed class DebugController
 
 		if (optionIndex < 0)
 			return true;
+		if (!TryParsePulsarDiagnosticOptionCompatibility(arguments, out error))
+			return false;
 		if (!TryParseStartingLevel(arguments, out int? startingLevel, out error) ||
-			startingLevel != 200)
+			!IsSupportedPulsarDiagnosticLevel(startingLevel))
 		{
-			error = "--pulsar-audio-rate is only valid with --start-level 200.";
+			error = "--pulsar-audio-rate is only valid with --start-level 17-99 or --start-level 200, or with --level 17-99.";
 			return false;
 		}
 		if (optionIndex + 1 >= arguments.Count ||
@@ -1401,7 +1416,7 @@ public sealed class DebugController
 
 		if (optionIndex < 0)
 			return true;
-		if (!TryParseStartingLevel(arguments, out _, out error))
+		if (!TryParseStartingLevel(arguments, out int? startingLevel, out error))
 			return false;
 		if (!TryParsePulsarDiagnosticOptionCompatibility(arguments, out error))
 			return false;
@@ -1412,7 +1427,7 @@ public sealed class DebugController
 			{
 				if (mode == GameplayFileMode.Playback)
 				{
-					error = "--playback-file restores Level 200 Pulsar calibration from recording metadata; " +
+					error = "--playback-file restores Pulsar calibration from recording metadata; " +
 						$"'{arguments[index]}' is not allowed.";
 					return false;
 				}
@@ -1428,12 +1443,18 @@ public sealed class DebugController
 		if (!TryParsePulsarPulseAudioRate(arguments, out pulsarPulseAudioRate, out error))
 			return false;
 		int effectiveCycleUpdates =
-			pulsarCycleUpdates ?? PulsarCycleCandidateBaselineUpdates;
+			pulsarCycleUpdates ??
+			(startingLevel is int cycleLevel
+				? PulsarDefaultCycleUpdates(cycleLevel)
+				: PulsarCycleCandidateBaselineUpdates);
 		int effectiveHazardUpdates =
-			pulsarHazardUpdates ?? PulsarHazardCandidateBaselineUpdates;
+			pulsarHazardUpdates ??
+			(startingLevel is int hazardLevel
+				? PulsarDefaultHazardUpdates(hazardLevel)
+				: PulsarHazardCandidateBaselineUpdates);
 		if (effectiveHazardUpdates >= effectiveCycleUpdates)
 		{
-			error = "Level 200 Pulsar destructive duration must be less than the total cycle duration.";
+			error = "Pulsar destructive duration must be less than the total cycle duration.";
 			return false;
 		}
 		if (!TryParseBackgroundOpacityOptions(arguments, out _, out error))
@@ -1479,7 +1500,6 @@ public sealed class DebugController
 			return false;
 		}
 
-		int? startingLevel = null;
 		int? startingLives = null;
 		double? rimSpeedMultiplier = null;
 		bool densitySeen = false;
@@ -1510,7 +1530,7 @@ public sealed class DebugController
 			{
 				if (mode == GameplayFileMode.Playback)
 				{
-					error = "--playback-file restores Level 200 Pulsar calibration from recording metadata; " +
+					error = "--playback-file restores Pulsar calibration from recording metadata; " +
 						$"'{option}' is not allowed.";
 					return false;
 				}
@@ -1531,8 +1551,7 @@ public sealed class DebugController
 					error = $"--playback-file restores simulation startup values from the recording; '{option}' is not allowed.";
 					return false;
 				}
-				if (((option is "--level" or "--start-level") && startingLevel is not null) ||
-					(option == "--lives" && startingLives is not null) ||
+				if ((option == "--lives" && startingLives is not null) ||
 					(option == "--rim-speed" && rimSpeedMultiplier is not null))
 				{
 					error = $"{option} may be specified only once.";

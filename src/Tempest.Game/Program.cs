@@ -52,9 +52,9 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "  --baseline-portrait-presentation selects the old portrait projection for development-only comparison.\n" +
         "  --legacy-presentation selects the separate legacy 4:3 presentation.\n" +
         "  --capture-live-at-tick <N> captures the normal final Raylib frame and exits after live simulation tick N.\n" +
-        "  --pulsar-cycle-ms <value> sets the total Level 200 Pulsar global cycle duration.\n" +
-        "  --pulsar-hazard-ms <value> sets the destructive interval within that Level 200 cycle.\n" +
-        "  --pulsar-audio-rate <value> changes only complete pulse.wav playback for Level 200.\n" +
+        "  --pulsar-cycle-ms <value> sets the total Pulsar global cycle for production Levels 17-99 or Level 200.\n" +
+        "  --pulsar-hazard-ms <value> sets the destructive interval for that production/session cycle.\n" +
+        "  --pulsar-audio-rate <value> changes only complete pulse.wav playback for Levels 17-99 or 200.\n" +
         "Development-only Atari presentation calibration:\n" +
         "  --tube-depth-y-gain <value> scales the depth-dependent vertical camera-origin\n" +
         "  contribution. 1 preserves it, 0 removes it, negative values reverse it.\n" +
@@ -325,15 +325,16 @@ if (captureOptionIndex >= 0)
     }
 }
 
-if (startingProductionLevel == 200)
+if (startingProductionLevel is int diagnosticLevel &&
+    DebugController.IsSupportedPulsarDiagnosticLevel(diagnosticLevel))
 {
     int effectiveCycleUpdates =
-        pulsarCycleUpdates ?? DebugController.PulsarCycleCandidateBaselineUpdates;
+        pulsarCycleUpdates ?? DebugController.PulsarDefaultCycleUpdates(diagnosticLevel);
     int effectiveHazardUpdates =
-        pulsarHazardUpdates ?? DebugController.PulsarHazardCandidateBaselineUpdates;
+        pulsarHazardUpdates ?? DebugController.PulsarDefaultHazardUpdates(diagnosticLevel);
     if (effectiveHazardUpdates >= effectiveCycleUpdates)
     {
-        Console.Error.WriteLine("Level 200 Pulsar destructive duration must be less than the total cycle duration.");
+        Console.Error.WriteLine("Pulsar destructive duration must be less than the total cycle duration.");
         return 2;
     }
     int effectiveSafeUpdates = effectiveCycleUpdates - effectiveHazardUpdates;
@@ -345,9 +346,11 @@ if (startingProductionLevel == 200)
     double effectiveSafeMilliseconds =
         effectiveSafeUpdates * 1000.0 / DebugController.PulsarSimulationUpdateRate;
     float requestedCycleMilliseconds =
-        pulsarCycleRequestedMs ?? (float)(DebugController.PulsarCycleCandidateBaselineUpdates * 1000.0 / 60.0);
+        pulsarCycleRequestedMs ??
+        (float)(DebugController.PulsarDefaultCycleUpdates(diagnosticLevel) * 1000.0 / 60.0);
     float requestedHazardMilliseconds =
-        pulsarHazardRequestedMs ?? (float)(DebugController.PulsarHazardCandidateBaselineUpdates * 1000.0 / 60.0);
+        pulsarHazardRequestedMs ??
+        (float)(DebugController.PulsarDefaultHazardUpdates(diagnosticLevel) * 1000.0 / 60.0);
 }
 
 if (DebugController.UseInputDiagnostic(args) &&
@@ -573,16 +576,15 @@ try
                 pulsarCycleUpdates: pulsarCycleUpdates,
                 pulsarHazardUpdates: pulsarHazardUpdates,
                 pulsarPulseAudioRate: pulsarPulseAudioRate ?? 1.0f));
-    if (game.CurrentLevel.Configuration.IsDevelopmentOnly &&
-        game.CurrentLevel.Configuration.DisplayedLevel == 200)
+    if (DebugController.IsSupportedPulsarDiagnosticLevel(game.CurrentLevel.Configuration.DisplayedLevel))
     {
         float requestedCycleMilliseconds =
             pulsarCycleRequestedMs ??
-            (float)(DebugController.PulsarCycleCandidateBaselineUpdates * 1000.0 /
+            (float)(DebugController.PulsarDefaultCycleUpdates(game.CurrentLevel.Configuration.DisplayedLevel) * 1000.0 /
                 DebugController.PulsarSimulationUpdateRate);
         float requestedHazardMilliseconds =
             pulsarHazardRequestedMs ??
-            (float)(DebugController.PulsarHazardCandidateBaselineUpdates * 1000.0 /
+            (float)(DebugController.PulsarDefaultHazardUpdates(game.CurrentLevel.Configuration.DisplayedLevel) * 1000.0 /
                 DebugController.PulsarSimulationUpdateRate);
         PulsarAudioPreparationInfo? preparationInfo =
             audio.PulsarPreparationInfo;
@@ -601,7 +603,7 @@ try
             preparationInfo?.PreparedDurationMilliseconds ??
             sourceDuration;
         Console.WriteLine(
-            $"DEVELOPMENT ONLY — Level 200 Pulsar audio: " +
+            $"DEVELOPMENT ONLY — Level {game.CurrentLevel.Configuration.DisplayedLevel} Pulsar audio: " +
             $"requested cycle={requestedCycleMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
             $"effective cycle={game.PulsarCycleUpdates} updates/{game.PulsarCycleEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
             $"requested hazard={requestedHazardMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +

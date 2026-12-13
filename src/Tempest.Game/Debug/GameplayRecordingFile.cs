@@ -64,16 +64,18 @@ public static class GameplayRecordingFile
 				recording.StartupConfiguration.StartingDisplayedLevel == 200
 					? recording.StartupConfiguration.PulsarCycleUpdates ??
 						DebugController.PulsarCycleCandidateBaselineUpdates
-					: null,
+					: recording.StartupConfiguration.PulsarCycleUpdates,
 			PulsarHazardUpdates =
 				recording.StartupConfiguration.StartingDisplayedLevel == 200
 					? recording.StartupConfiguration.PulsarHazardUpdates ??
 						DebugController.PulsarHazardCandidateBaselineUpdates
-					: null,
+					: recording.StartupConfiguration.PulsarHazardUpdates,
 			PulsarPulseAudioRate =
 				recording.StartupConfiguration.StartingDisplayedLevel == 200
 					? recording.StartupConfiguration.PulsarPulseAudioRate
-					: null,
+					: recording.StartupConfiguration.PulsarPulseAudioRate != 1.0f
+						? recording.StartupConfiguration.PulsarPulseAudioRate
+						: null,
 			DurationTicks = recording.DurationTicks,
 			Frames = ToRecordedFrames(recording.Frames)
 		};
@@ -152,12 +154,12 @@ public static class GameplayRecordingFile
 		if (document.StartingScenario != ProductionScenario)
 			throw new InvalidDataException(
 				$"Unsupported version-2 gameplay recording starting scenario '{document.StartingScenario}'.");
-		if (document.StartingDisplayedLevel != 200 &&
+		if (!DebugController.IsSupportedPulsarDiagnosticLevel(document.StartingDisplayedLevel) &&
 			(document.PulsarCycleUpdates is not null ||
 			 document.PulsarHazardUpdates is not null ||
 			 document.PulsarPulseAudioRate is not null))
 			throw new InvalidDataException(
-				"Level 200 Pulsar diagnostic metadata is invalid on a non-Level-200 recording.");
+				"Pulsar diagnostic metadata is invalid outside production Levels 17-99 or Level 200.");
 
 		GameplayStartupConfiguration startup;
 		try

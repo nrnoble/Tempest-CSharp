@@ -530,20 +530,23 @@ public sealed class Level200PulsarDiagnosticTests
     }
 
     [Fact]
-    public void CorrectedControlsAreLevel200OnlyAndObsoleteOptionIsRejected()
+    public void DiagnosticControlsAreAcceptedForProductionAndLevel200AndObsoleteOptionIsRejected()
     {
-        Assert.False(DebugController.TryParsePulsarCycleMs(
+        Assert.True(DebugController.TryParsePulsarCycleMs(
             ["--start-level", "17", "--pulsar-cycle-ms", "300"],
-            out _, out _, out string? cycleLevelError));
-        Assert.Contains("only valid", cycleLevelError);
-        Assert.False(DebugController.TryParsePulsarHazardMs(
+            out _, out int? cycleUpdates, out string? cycleLevelError),
+            cycleLevelError);
+        Assert.Equal(18, cycleUpdates);
+        Assert.True(DebugController.TryParsePulsarHazardMs(
             ["--start-level", "17", "--pulsar-hazard-ms", "300"],
-            out _, out _, out string? hazardLevelError));
-        Assert.Contains("only valid", hazardLevelError);
-        Assert.False(DebugController.TryParsePulsarPulseAudioRate(
+            out _, out int? hazardUpdates, out string? hazardLevelError),
+            hazardLevelError);
+        Assert.Equal(18, hazardUpdates);
+        Assert.True(DebugController.TryParsePulsarPulseAudioRate(
             ["--start-level", "17", "--pulsar-audio-rate", "1.2"],
-            out _, out string? rateLevelError));
-        Assert.Contains("only valid", rateLevelError);
+            out float? audioRate, out string? rateLevelError),
+            rateLevelError);
+        Assert.Equal(1.2f, audioRate);
         Assert.False(DebugController.TryParsePulsarDiagnosticOptionCompatibility(
             ["--start-level", "200", "--pulsar-pulse-duration-ms", "300"],
             out string? obsoleteError));
@@ -556,6 +559,36 @@ public sealed class Level200PulsarDiagnosticTests
         Assert.False(DebugController.TryParsePulsarHazardMs(
             ["--start-level", "200", "--pulsar-hazard-ms", "Infinity"],
             out _, out _, out _));
+    }
+
+    [Theory]
+    [InlineData(17)]
+    [InlineData(32)]
+    [InlineData(33)]
+    [InlineData(64)]
+    [InlineData(65)]
+    [InlineData(81)]
+    [InlineData(99)]
+    [InlineData(200)]
+    public void DiagnosticOptionsAcceptRepresentativeProductionAndLevel200Starts(int level)
+    {
+        string[] arguments = ["--start-level", level.ToString(), "--pulsar-cycle-ms", "1500",
+            "--pulsar-hazard-ms", "266.667", "--pulsar-audio-rate", "1.2"];
+
+        Assert.True(DebugController.TryParsePulsarCycleMs(arguments,
+            out _, out int? cycleUpdates, out string? cycleError), cycleError);
+        Assert.True(DebugController.TryParsePulsarHazardMs(arguments,
+            out _, out int? hazardUpdates, out string? hazardError), hazardError);
+        Assert.True(DebugController.TryParsePulsarPulseAudioRate(arguments,
+            out float? audioRate, out string? audioError), audioError);
+        Assert.True(cycleUpdates > hazardUpdates);
+        Assert.Equal(1.2f, audioRate);
+
+        Assert.True(DebugController.TryParseGameplayFileCommand(
+            [.. arguments, "--record-gameplay", "recording.json"],
+            out GameplayFileCommand? command, out string? commandError),
+            commandError);
+        Assert.Equal(level, command!.StartingDisplayedLevel);
     }
 
     [Fact]

@@ -20,9 +20,32 @@ public enum PulsarCollision
     PulsingLane
 }
 
+public enum PulsarMaterializationPolicy
+{
+    SafeCycleStart
+}
+
+public readonly record struct PulsarBehaviorConfiguration(
+    int CycleUpdates,
+    int HazardUpdates,
+    int LaneWarningPhaseUpdates,
+    PulsarMaterializationPolicy MaterializationPolicy,
+    bool BlockLaneFlipInitiationDuringHazard)
+{
+    public const int SimulationUpdatesPerSecond = 60;
+
+    public static PulsarBehaviorConfiguration ProductionLevels17To32 { get; } =
+        new(120, 16, 2, PulsarMaterializationPolicy.SafeCycleStart, true);
+
+    public int SafeUpdates => CycleUpdates - HazardUpdates;
+
+    public double AudioTargetDurationMilliseconds =>
+        HazardUpdates * 1000.0 / SimulationUpdatesPerSecond;
+}
+
 /// <summary>
-/// Direct-hatched Incitti Pulsar for the isolated development wave. Its state machine keeps the
-/// source's numeric states and literal thresholds; the shared pulse clock belongs to TempestGame.
+/// Shared production and diagnostic Pulsar actor. Its state machine keeps the source's numeric
+/// states and literal thresholds; the shared pulse clock belongs to TempestGame.
 /// </summary>
 public sealed class Pulsar : Enemy
 {
@@ -234,7 +257,10 @@ public sealed class Pulsar : Enemy
         return shot.EdgeIndex == EdgeIndex && separation > 0 && separation < 16;
     }
 
-    public PulsarCollision CheckPlayerCollision(Player player, bool pulsing)
+    public PulsarCollision CheckPlayerCollision(
+        Player player,
+        bool pulsing,
+        bool useSharedPulseEligibility = false)
     {
         if (player.EdgeIndex != EdgeIndex)
             return PulsarCollision.None;
@@ -248,8 +274,10 @@ public sealed class Pulsar : Enemy
             return PulsarCollision.None;
         }
 
-        bool inPulseRegion = MovementConfiguration.ThresholdHeight is not float threshold ||
-            Height > threshold;
+        bool inPulseRegion = useSharedPulseEligibility
+            ? IsLanePulsing(Height, pulsing)
+            : MovementConfiguration.ThresholdHeight is not float threshold ||
+                Height > threshold;
         return pulsing && inPulseRegion &&
             State is PulsarState.Climbing or PulsarState.Descending
             ? PulsarCollision.PulsingLane
@@ -264,6 +292,11 @@ public sealed class Pulsar : Enemy
         MathF.Abs(totalAngle - angle) < 30;
 
     public static bool IsLanePulsing(float height, bool pulsing) => height > 16 && pulsing;
+
+    public static bool IsDestructivelyEligible(Pulsar pulsar, bool pulsing) =>
+        IsLanePulsing(pulsar.Height, pulsing) &&
+        pulsar.State is PulsarState.Climbing or PulsarState.Descending or
+            PulsarState.RimPause;
 
     public override void Update() { }
 

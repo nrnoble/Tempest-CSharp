@@ -552,6 +552,7 @@ public sealed class Level18ProductionTests
         for (int tick = 0; tick < TempestGame.PlayerDeathTicks; tick++)
             game.RunOneStep();
 
+        game.RunOneStep();
         Assert.Empty(game.Pulsars);
         Egg reconstructedEgg = game.Eggs.Single(egg => egg.OriginalSlotId == 0);
         Assert.Equal(Level3OriginalState.Egg, ledger.GetOriginalState(0));

@@ -71,26 +71,29 @@ public sealed record GameplayStartupConfiguration
 				"Level 7 and Level 9 Spiker speed overrides are mutually exclusive.",
 				nameof(level9SpikerSpeedOverride));
 		if (pulsarCycleUpdates is int cycleUpdates &&
-			(startingDisplayedLevel != 200 || cycleUpdates < 1))
+			(!DebugController.IsSupportedPulsarDiagnosticLevel(startingDisplayedLevel) ||
+			 cycleUpdates < 1))
 			throw new ArgumentOutOfRangeException(nameof(pulsarCycleUpdates),
-				"Level 200 Pulsar total-cycle duration must be positive.");
+				"The Pulsar total-cycle duration must be positive.");
 		if (pulsarHazardUpdates is int hazardUpdates &&
-			(startingDisplayedLevel != 200 || hazardUpdates < 1))
+			(!DebugController.IsSupportedPulsarDiagnosticLevel(startingDisplayedLevel) ||
+			 hazardUpdates < 1))
 			throw new ArgumentOutOfRangeException(nameof(pulsarHazardUpdates),
-				"Level 200 Pulsar destructive duration must be positive.");
+				"The Pulsar destructive duration must be positive.");
 		int effectiveCycleUpdates = pulsarCycleUpdates ??
-			DebugController.PulsarCycleCandidateBaselineUpdates;
+			DebugController.PulsarDefaultCycleUpdates(startingDisplayedLevel);
 		int effectiveHazardUpdates = pulsarHazardUpdates ??
-			DebugController.PulsarHazardCandidateBaselineUpdates;
+			DebugController.PulsarDefaultHazardUpdates(startingDisplayedLevel);
 		if (effectiveHazardUpdates >= effectiveCycleUpdates)
 			throw new ArgumentOutOfRangeException(nameof(pulsarHazardUpdates),
-				"Level 200 Pulsar destructive duration must be less than the total cycle duration.");
+				"Pulsar destructive duration must be less than the total cycle duration.");
 		if (!float.IsFinite(pulsarPulseAudioRate) || pulsarPulseAudioRate <= 0)
 			throw new ArgumentOutOfRangeException(nameof(pulsarPulseAudioRate),
 				"The Pulsar pulse audio rate must be finite and positive.");
-		if (pulsarPulseAudioRate != 1.0f && startingDisplayedLevel != 200)
+		if (pulsarPulseAudioRate != 1.0f &&
+			!DebugController.IsSupportedPulsarDiagnosticLevel(startingDisplayedLevel))
 			throw new ArgumentException(
-				"The Pulsar pulse audio-rate override is only valid for Level 200.",
+				"The Pulsar pulse audio-rate override is only valid for production Levels 17-99 or Level 200.",
 				nameof(pulsarPulseAudioRate));
 
 		StartingDisplayedLevel = startingDisplayedLevel;
