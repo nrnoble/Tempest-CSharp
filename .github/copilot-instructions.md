@@ -180,6 +180,31 @@ Failed, blocked, timed-out, canceled, stalled, or otherwise incomplete required
 validation blocks normal commit/push unless an explicitly authorized partial
 checkpoint applies.
 
+### Commit/push closeout verification gate
+
+After any explicitly requested commit and push, execute a post-push verification
+block before declaring the closeout COMPLETE. Obtain and record:
+
+1. final full commit hash and subject;
+2. current branch and configured upstream;
+3. the exact push command result;
+4. local HEAD compared with the upstream/remote-tracking ref;
+5. `git status --short --branch`;
+6. staged/index state;
+7. tracked-worktree state; and
+8. intentionally remaining untracked or unrelated files.
+
+Issuing `git push` is not success evidence by itself. Do not fabricate remote
+success or infer it from a matching remote-tracking ref unless the available
+evidence supports that conclusion. Where useful and safe, use a bounded normal
+fetch, but distinguish it from an external GitHub verification.
+
+Before the final response, compare the closeout report against this checklist.
+If any required fact is missing or unavailable, classify the closeout as
+PARTIAL or BLOCKED, name the missing fact and cause, preserve the repository,
+and do not state or imply COMPLETE. Retrospective verification must be labeled
+retrospective and must not be presented as contemporaneous post-push evidence.
+
 ## 6. Validation and manual acceptance
 
 - Run the smallest relevant automated validation for the task; do not build or

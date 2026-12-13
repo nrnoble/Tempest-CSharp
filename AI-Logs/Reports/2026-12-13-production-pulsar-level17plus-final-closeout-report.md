@@ -52,3 +52,29 @@ behavior. Recording serialization/playback restoration remains intact.
   focused tests, durable documentation, and paired implementation/closeout
   AI-Logs.
 - **Push:** normal push to the configured `origin/master` upstream.
+
+### Retrospective Git closeout verification
+
+- **Verification type:** retrospective repair performed 2026-12-13; these facts
+  were not recorded contemporaneously in the original closeout report.
+- **Closeout commit:** `c85ef7a330bdb52cb666e223abbb4c619375607e`.
+- **Commit subject:** `Promote Pulsar behavior and diagnostics to production`.
+- **Closeout ancestry:** this commit is the amended final closeout commit whose
+  parent is the starting closeout-base commit recorded in the original report
+  `153f362fc46d66b072dd5ee564416c482fd39eb9`.
+- **Pushed branch/upstream:** `master` / `origin/master`.
+- **Present remote relationship:** after a bounded normal fetch,
+  `HEAD == origin/master == c85ef7a330bdb52cb666e223abbb4c619375607e`.
+- **Original push evidence:** the repository previously recorded a normal push
+  in this report, but no contemporaneous push command transcript or final
+  post-push status was preserved in the report. The present remote relationship
+  is retrospective local remote-tracking evidence, not proof that the original
+  post-push commands were executed.
+- **Final Git status:** `## master...origin/master`.
+- **Index/staged state:** no staged changes.
+- **Tracked-worktree state:** `.gitignore` is locally modified.
+- **Remaining unrelated/untracked content:** `.cursor/`; historical
+  2026-12-04/2026-12-08 AI-Log prompt/report files; five root screenshots
+  `screenshot000.png` through `screenshot004.png`; and test hang/dump/XML
+  artifacts under `tests/Tempest.Game.Tests/TestResults/`. These files remain
+  intentionally unrelated and outside this closeout repair.
