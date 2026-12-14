@@ -55,6 +55,11 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "  --pulsar-cycle-ms <value> sets the total Pulsar global cycle for production Levels 17-99 or Level 200.\n" +
         "  --pulsar-hazard-ms <value> sets the destructive interval for that production/session cycle.\n" +
         "  --pulsar-audio-rate <value> changes only complete pulse.wav playback for Levels 17-99 or 200.\n" +
+        "  --enemy-firing-hz <value> sets the candidate fixed-step Tanker/Spiker firing-opportunity cadence; default 27.34375 Hz is PROJECT TRANSLATION, not an arcade/MAME measurement.\n" +
+        "  --level14-rom-enemy-firing enables the DEVELOPMENT-ONLY Level 14 ROM-shaped Tanker firing governor; requires --level 14 or --start-level 14.\n" +
+        "  --level14-enemy-shot-holdoff-ms <value> quantizes the successful-shot recharge for that diagnostic (default 683.333 ms / 41 updates).\n" +
+        "  Ready comparisons: --start-level 14 --level14-rom-enemy-firing --level14-enemy-shot-holdoff-ms 683.333\n" +
+        "  Nominal Atari-gate candidate: --start-level 14 --level14-rom-enemy-firing --level14-enemy-shot-holdoff-ms 1536\n" +
         "Development-only Atari presentation calibration:\n" +
         "  --tube-depth-y-gain <value> scales the depth-dependent vertical camera-origin\n" +
         "  contribution. 1 preserves it, 0 removes it, negative values reverse it.\n" +
@@ -268,6 +273,23 @@ if (!DebugController.TryParseStartingLevel(args,
     return 2;
 }
 
+if (!DebugController.TryParseEnemyFiringOpportunityHz(args,
+    out double enemyFiringOpportunityHz, out string? enemyFiringOpportunityError))
+{
+    Console.Error.WriteLine(enemyFiringOpportunityError);
+    return 2;
+}
+
+if (!DebugController.TryParseLevel14RomEnemyFiringDiagnostic(args,
+    out bool level14RomEnemyFiring,
+    out float? level14EnemyShotHoldoffRequestedMilliseconds,
+    out int? level14EnemyShotHoldoffUpdates,
+    out string? level14EnemyFiringError))
+{
+    Console.Error.WriteLine(level14EnemyFiringError);
+    return 2;
+}
+
 if (!DebugController.TryParsePulsarDiagnosticOptionCompatibility(args,
     out string? pulsarDiagnosticCompatibilityError))
 {
@@ -471,7 +493,12 @@ try
             level9SpikerSpeedOverride: gameplayFileCommand.Level9SpikerSpeedOverride,
             pulsarCycleUpdates: pulsarCycleUpdates,
             pulsarHazardUpdates: pulsarHazardUpdates,
-            pulsarPulseAudioRate: pulsarPulseAudioRate ?? 1.0f);
+            pulsarPulseAudioRate: pulsarPulseAudioRate ?? 1.0f,
+            level14RomEnemyFiring: level14RomEnemyFiring,
+            level14EnemyShotHoldoffRequestedMilliseconds:
+                level14EnemyShotHoldoffRequestedMilliseconds,
+            level14EnemyShotHoldoffUpdates: level14EnemyShotHoldoffUpdates,
+            enemyFiringOpportunityHz: enemyFiringOpportunityHz);
         recording = new PlayerInputRecorder(gameplayStartupConfiguration);
         Console.WriteLine(
             $"Gameplay recording active: {recordingPath} (Level {gameplayStartupConfiguration.StartingDisplayedLevel}, " +
@@ -483,7 +510,9 @@ try
         string playbackPath = Path.GetFullPath(
             ApplicationPaths.Current.ResolveGameplayRecordingPath(gameplayFileCommand.Path));
         GameplayRecording file = GameplayRecordingFile.LoadRecording(playbackPath);
-        gameplayStartupConfiguration = file.StartupConfiguration;
+        gameplayStartupConfiguration = file.StartupConfiguration with {
+            EnemyFiringOpportunityHz = enemyFiringOpportunityHz
+        };
         playback = file.Replay;
         loadedPlaybackPath = playbackPath;
         Console.WriteLine($"Gameplay file playback active: {playbackPath}");
@@ -575,7 +604,20 @@ try
                 invincible: invincible,
                 pulsarCycleUpdates: pulsarCycleUpdates,
                 pulsarHazardUpdates: pulsarHazardUpdates,
-                pulsarPulseAudioRate: pulsarPulseAudioRate ?? 1.0f));
+                pulsarPulseAudioRate: pulsarPulseAudioRate ?? 1.0f,
+                level14RomEnemyFiring: level14RomEnemyFiring,
+                level14EnemyShotHoldoffRequestedMilliseconds:
+                    level14EnemyShotHoldoffRequestedMilliseconds,
+                level14EnemyShotHoldoffUpdates: level14EnemyShotHoldoffUpdates,
+                enemyFiringOpportunityHz: enemyFiringOpportunityHz));
+    if (game.Level14RomEnemyFiring)
+    {
+        Console.WriteLine(
+            "DEVELOPMENT-ONLY Level 14 ROM enemy-firing diagnostic: " +
+            $"requested holdoff={game.Level14EnemyShotHoldoffRequestedMilliseconds?.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+            $"effective={game.Level14EnemyShotHoldoffUpdates} fixed updates/" +
+            $"{(game.Level14EnemyShotHoldoffUpdates * 1000.0 / DebugController.Level14RomEnemyFiringSimulationUpdateRate).ToString("0.###", CultureInfo.InvariantCulture)} ms.");
+    }
     if (DebugController.IsSupportedPulsarDiagnosticLevel(game.CurrentLevel.Configuration.DisplayedLevel))
     {
         float requestedCycleMilliseconds =

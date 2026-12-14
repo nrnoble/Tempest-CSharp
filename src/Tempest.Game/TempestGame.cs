@@ -6,6 +6,21 @@ using Tempest.Game.Debug;
 
 namespace Tempest.Game;
 
+public sealed record Level14TankerFiringDecision(
+    int SimulationUpdate,
+    int ActorIdentity,
+    int Lane,
+    float Height,
+    int ActiveEnemyShotCount,
+    float? RequestedHoldoffMilliseconds,
+    int EffectiveHoldoffUpdates,
+    int RemainingRecharge,
+    int Threshold,
+    int RandomValue,
+    bool ProbabilityPass,
+    bool CapacityPass,
+    bool ShotCreated);
+
 /// <summary>
 /// Owns the fixed 60 Hz gameplay simulation: player, shots, enemies, collision order,
 /// death/reset handling and wave accounting. It has no rendering dependencies; the
@@ -43,8 +58,7 @@ public sealed class TempestGame
         GameplayStartupConfiguration.MaximumLevel9SpikerSpeedOverride;
     // $30 maps to Height 342.86 when arcade $F0/$10 map to project entry/rim 0/400; 343 is the
     // nearest integer C# shooter cutoff, not an exact conversion of the ROM's along coordinate.
-    private const int MaximumEnemyFiringHeight = 343;
-    private static readonly int[] EnemyShotPressureThresholds = [0x00, 0xE0, 0xF0, 0xFA, 0xFF];
+    private const int MaximumEnemyFiringHeight = EnemyFiringGovernor.MaximumFiringHeight;
     private readonly List<Shot> shots = [];
     private readonly List<EnemyBullet> enemyBullets = [];
     private readonly List<Flipper> flippers = [];
@@ -103,11 +117,18 @@ public sealed class TempestGame
     private readonly int? pulsarHazardUpdatesOverride;
     private readonly float pulsarPulseAudioRate;
     private readonly bool pulsarDiagnosticSession;
+    private readonly bool level14RomEnemyFiring;
+    private readonly int level14EnemyShotHoldoffUpdates;
+    private readonly float? level14EnemyShotHoldoffRequestedMilliseconds;
+    private readonly Queue<Level14TankerFiringDecision> level14TankerFiringTelemetry = new();
+    private readonly EnemyFiringOpportunityScheduler enemyFiringOpportunityScheduler;
+    private bool enemyFiringOpportunityReady;
     private float pulseZh;
     private int enemyShotAnimationSteps;
     private int fuseballAnimationTicks;
     private int nextCargoUnitId;
     private int shotTimer = 4;
+    private int simulationUpdate;
     private int exitDelayTicks;
     private int gameOverPresentationElapsedTicks;
     private int gameOverDisplayTimeCounter;
@@ -147,6 +168,14 @@ public sealed class TempestGame
     public bool Level3GeometryTest => level3GeometryTest;
     // DEVELOPMENT ONLY: suppresses enemy destruction consequences without changing enemy detection.
     public bool Invincible => invincible;
+    // DEVELOPMENT ONLY: opt-in Level 14 ROM-shaped Tanker firing governor.
+    public bool Level14RomEnemyFiring => level14RomEnemyFiring;
+    public float? Level14EnemyShotHoldoffRequestedMilliseconds =>
+        level14EnemyShotHoldoffRequestedMilliseconds;
+    public int Level14EnemyShotHoldoffUpdates => level14EnemyShotHoldoffUpdates;
+    public double EnemyFiringOpportunityHz => enemyFiringOpportunityScheduler.OpportunityHz;
+    public IReadOnlyCollection<Level14TankerFiringDecision>
+        Level14TankerFiringTelemetry => level14TankerFiringTelemetry;
     public bool NaturalProgressionEnabled => naturalProgressionEnabled;
     public LevelApproach? CurrentApproach { get; private set; }
     public bool HurryUp { get; private set; }
@@ -304,7 +333,12 @@ public sealed class TempestGame
         bool invincible = false,
         int? pulsarCycleUpdates = null,
         int? pulsarHazardUpdates = null,
-        float pulsarPulseAudioRate = 1.0f)
+        float pulsarPulseAudioRate = 1.0f,
+        bool level14RomEnemyFiring = false,
+        float? level14EnemyShotHoldoffRequestedMilliseconds = null,
+        int? level14EnemyShotHoldoffUpdates = null,
+        double enemyFiringOpportunityHz =
+            EnemyFiringOpportunityScheduler.DefaultOpportunityHz)
     {
         if (!double.IsFinite(rimSpeedMultiplier) || rimSpeedMultiplier <= 0)
             throw new ArgumentOutOfRangeException(nameof(rimSpeedMultiplier),
@@ -374,6 +408,29 @@ public sealed class TempestGame
             throw new ArgumentException(
                 "Pulsar pulse audio-rate override is only valid for production Levels 17-99 or Level 200.",
                 nameof(pulsarPulseAudioRate));
+        if (level14RomEnemyFiring &&
+            (startingDisplayedLevel != 14 && startingConfiguration?.DisplayedLevel != 14))
+            throw new ArgumentException(
+                "The Level 14 ROM enemy-firing diagnostic requires direct Level 14 startup.",
+                nameof(level14RomEnemyFiring));
+        if (!level14RomEnemyFiring &&
+            (level14EnemyShotHoldoffRequestedMilliseconds is not null ||
+             level14EnemyShotHoldoffUpdates is not null))
+            throw new ArgumentException(
+                "Level 14 enemy-shot holdoff metadata requires the ROM enemy-firing diagnostic.",
+                nameof(level14EnemyShotHoldoffUpdates));
+        if (level14EnemyShotHoldoffRequestedMilliseconds is float requested &&
+            (!float.IsFinite(requested) || requested <= 0))
+            throw new ArgumentOutOfRangeException(
+                nameof(level14EnemyShotHoldoffRequestedMilliseconds),
+                "The requested Level 14 enemy-shot holdoff must be finite and positive.");
+        if (level14EnemyShotHoldoffUpdates is int requestedUpdates && requestedUpdates < 1)
+            throw new ArgumentOutOfRangeException(
+                nameof(level14EnemyShotHoldoffUpdates),
+                "The effective Level 14 enemy-shot holdoff must contain at least one update.");
+        if (!double.IsFinite(enemyFiringOpportunityHz) || enemyFiringOpportunityHz <= 0)
+            throw new ArgumentOutOfRangeException(nameof(enemyFiringOpportunityHz),
+                "The enemy-firing opportunity cadence must be finite and positive.");
         if (startingProductionLevel is not null && directConfiguration is null)
             throw new ArgumentOutOfRangeException(nameof(startingProductionLevel),
                 "The selected direct-start level is not implemented.");
@@ -404,6 +461,17 @@ public sealed class TempestGame
         this.pulsarPulseAudioRate = pulsarPulseAudioRate;
         pulsarDiagnosticSession =
             DebugController.IsSupportedPulsarDiagnosticLevel(startingDisplayedLevel);
+        this.level14RomEnemyFiring = level14RomEnemyFiring;
+        this.level14EnemyShotHoldoffUpdates =
+            level14EnemyShotHoldoffUpdates ??
+            DebugController.Level14RomEnemyFiringDefaultHoldoffUpdates;
+        this.level14EnemyShotHoldoffRequestedMilliseconds =
+            level14EnemyShotHoldoffRequestedMilliseconds ??
+            (level14RomEnemyFiring
+                ? (float)DebugController.Level14RomEnemyFiringRequested683Milliseconds
+                : null);
+        enemyFiringOpportunityScheduler =
+            new EnemyFiringOpportunityScheduler(enemyFiringOpportunityHz);
         this.launchConfiguration = directConfiguration ?? startingConfiguration ?? (level2Test
             ? LevelConfiguration.Level2Square
             : level3Test
@@ -441,68 +509,39 @@ public sealed class TempestGame
         InitializeFreshWave(launchConfiguration);
     }
 
-    private void UpdateLevel9SpikerFiring()
+    private void UpdateProductionSpikerFiring()
     {
         LevelConfiguration configuration = CurrentLevel.Configuration;
-        if (!configuration.UsesLevel9SpikerFiringPolicy)
+        if (!CurrentLevel.UsesProductionLedger ||
+            configuration.NormalEnemyComposition !=
+                LevelEnemyComposition.FlippersTankersAndSpikers)
             return;
-
-        int shotCapacity = configuration.MaximumActiveEnemyShots;
-        foreach (Spiker spiker in spikers)
-        {
-            // PROJECT APPROXIMATION: reuse the shared seeded firing phase on each ascent.
-            if (spiker.State != SpikerState.Building ||
-                spiker.Height <= 0 ||
-                spiker.Height > MaximumEnemyFiringHeight ||
-                !spiker.AdvanceShotDelay())
-                continue;
-
-            int activeShots = enemyBullets.Count;
-            if (activeShots >= shotCapacity)
-                continue;
-
-            int threshold = EnemyShotPressureThresholds[
-                Math.Min(activeShots, EnemyShotPressureThresholds.Length - 1)];
-            if (random.Next(0, 256) < threshold)
-                continue;
-
-            EnemyBullet bullet = new(
-                spiker.EdgeIndex, spiker.Height, configuration.EnemyBulletMovementSpeed);
-            enemyBullets.Add(bullet);
-            developmentCollisionOrder.Add(bullet);
-            spiker.ReloadShotDelay(configuration.Level9SpikerShotHoldoffTicks);
-            audioEvents.Play(AudioEvent.EnemyBullet);
-        }
-    }
-
-    private void UpdateLevel16SpikerFiring()
-    {
-        LevelConfiguration configuration = CurrentLevel.Configuration;
-        if (!configuration.UsesLevel16RomWavePolicy)
+        if (!enemyFiringOpportunityReady)
             return;
 
         foreach (Spiker spiker in spikers)
         {
-            // PROJECT TRANSLATION: reuse the shared seeded, ascending-Spiker shot phase.
-            if (spiker.State != SpikerState.Building ||
-                spiker.Height <= 0 ||
-                spiker.Height > MaximumEnemyFiringHeight ||
-                !spiker.AdvanceShotDelay())
+            // PROJECT TRANSLATION: climbing and retreating actors remain live; reserve actors do not.
+            bool lifecycleEligible = spiker.State is
+                SpikerState.Building or SpikerState.Retreating;
+            if (!EnemyFiringGovernor.TryFire(
+                    lifecycleEligible,
+                    spiker.Height,
+                    spiker.EdgeIndex,
+                    spiker.AdvanceShotDelay,
+                    spiker.ReloadShotDelay,
+                    enemyBullets.Count,
+                    configuration.MaximumActiveEnemyShots,
+                    configuration.FlipperShotHoldoffTicks,
+                    configuration.EnemyBulletMovementSpeed,
+                    random.Next,
+                    out EnemyBullet? bullet))
                 continue;
 
-            int activeShots = enemyBullets.Count;
-            if (activeShots >= configuration.MaximumActiveEnemyShots)
-                continue;
-
-            int threshold = EnemyShotPressureThresholds[
-                Math.Min(activeShots, EnemyShotPressureThresholds.Length - 1)];
-            if (random.Next(0, 256) < threshold)
-                continue;
-
-            enemyBullets.Add(new EnemyBullet(
-                spiker.EdgeIndex, spiker.Height, configuration.EnemyBulletMovementSpeed));
-            developmentCollisionOrder.Add(enemyBullets[^1]);
-            spiker.ReloadShotDelay(configuration.FlipperShotHoldoffTicks);
+            EnemyBullet createdBullet = bullet
+                ?? throw new InvalidOperationException("The firing governor reported a shot without a projectile.");
+            enemyBullets.Add(createdBullet);
+            developmentCollisionOrder.Add(createdBullet);
             audioEvents.Play(AudioEvent.EnemyBullet);
         }
     }
@@ -514,13 +553,16 @@ public sealed class TempestGame
         IAudioEvents? audioEvents = null,
         double rimSpeedMultiplier = 1.0,
         float? level9SpikerSpeedOverride = null,
-        bool invincible = false)
+        bool invincible = false,
+        double enemyFiringOpportunityHz =
+            EnemyFiringOpportunityScheduler.DefaultOpportunityHz)
         : this(spikerDevelopmentWave: false, random: random, startingLives: startingLives,
             startingConfiguration: startingConfiguration ??
                 throw new ArgumentNullException(nameof(startingConfiguration)),
             audioEvents: audioEvents, rimSpeedMultiplier: rimSpeedMultiplier,
             level9SpikerSpeedOverride: level9SpikerSpeedOverride,
-            invincible: invincible)
+            invincible: invincible,
+            enemyFiringOpportunityHz: enemyFiringOpportunityHz)
     {
     }
 
@@ -537,7 +579,14 @@ public sealed class TempestGame
             invincible: invincible,
             pulsarCycleUpdates: startupConfiguration.PulsarCycleUpdates,
             pulsarHazardUpdates: startupConfiguration.PulsarHazardUpdates,
-            pulsarPulseAudioRate: startupConfiguration.PulsarPulseAudioRate)
+            pulsarPulseAudioRate: startupConfiguration.PulsarPulseAudioRate,
+            level14RomEnemyFiring: startupConfiguration.Level14RomEnemyFiring,
+            level14EnemyShotHoldoffRequestedMilliseconds:
+                startupConfiguration.Level14EnemyShotHoldoffRequestedMilliseconds,
+            level14EnemyShotHoldoffUpdates:
+                startupConfiguration.Level14EnemyShotHoldoffUpdates,
+            enemyFiringOpportunityHz:
+                startupConfiguration.EnemyFiringOpportunityHz)
     {
     }
 
@@ -555,6 +604,7 @@ public sealed class TempestGame
 
     public void RunOneStep(PlayerInput input = default, bool restartPressed = false)
     {
+        simulationUpdate++;
         pulsarSafeCycleStartsNow = false;
         enemyShotAnimationSteps =
             (enemyShotAnimationSteps + 1) %
@@ -629,6 +679,10 @@ public sealed class TempestGame
             // The one shared pulse clock advances only during active play. Like the current C#
             // entity simulation, it freezes for the full PlayerDying interval.
             AdvancePulseClock();
+            // PROJECT TRANSLATION: Tanker/Spiker firing opportunities use a fixed-step
+            // fractional cadence separate from the global 60-Hz entity simulation.
+            enemyFiringOpportunityReady =
+                enemyFiringOpportunityScheduler.AdvanceOneSimulationUpdate();
             // Order matters. Player firing and shot-versus-enemy collision run before enemy updates
             // and zap expiry, so an ordinary shot preempts a pending zap and a last-safe-tick kill
             // saves the player. Do not move the player-collision checks earlier.
@@ -667,9 +721,7 @@ public sealed class TempestGame
             UpdateFuseballs();
             UpdatePulsars();
             UpdateFlipperFiring();
-            UpdateLevel7SpikerFiring();
-            UpdateLevel9SpikerFiring();
-            UpdateLevel16SpikerFiring();
+            UpdateProductionSpikerFiring();
             // Once a collision starts death, stop active gameplay before later collisions,
             // all-rim completion or Hurry-Up can process on the same tick.
             CheckFlippersAgainstPlayer();
@@ -698,6 +750,7 @@ public sealed class TempestGame
 
     private void ResetGame()
     {
+        simulationUpdate = 0;
         Score.Reset();
         Player.Lives = startingLives;
         InitializeFreshWave(naturalProgressionEnabled
@@ -709,6 +762,8 @@ public sealed class TempestGame
     // Detaching and rebinding the one SpikeCreated handler keeps old hazards out of the new wave.
     private void InitializeFreshWave(LevelConfiguration configuration, bool beginApproach = false)
     {
+        enemyFiringOpportunityScheduler.Reset();
+        enemyFiringOpportunityReady = true;
         if (configuration.IsTerminalLevel99)
         {
             configuration =
@@ -3133,6 +3188,7 @@ public sealed class TempestGame
                     ? levelSpecificShotCapacityAvailable ? NextRandomInclusive : null
                     : null,
                 allowGrowthRetreatShot:
+                    !CurrentLevel.UsesProductionLedger &&
                     !CurrentLevel.Configuration.UsesLevel7SpikerFiringPolicy &&
                     !CurrentLevel.Configuration.UsesLevel9SpikerFiringPolicy &&
                     !CurrentLevel.Configuration.UsesLevel16RomWavePolicy,
@@ -3622,42 +3678,143 @@ public sealed class TempestGame
                 continue;
             }
 
-            // Level 14's recovered two-shot limit includes Tanker bullets.
+            LevelConfiguration configuration = CurrentLevel.Configuration;
             bool levelSpecificShotCapacityAvailable =
-                (!CurrentLevel.Configuration.UsesLevel9RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel14RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel16RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel32RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel33RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel34RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel35RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel17RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel18Through25RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel26RomWavePolicy &&
-                 !CurrentLevel.Configuration.UsesLevel27RomWavePolicy) ||
-                enemyBullets.Count < CurrentLevel.Configuration.MaximumActiveEnemyShots;
+                (!configuration.UsesLevel9RomWavePolicy &&
+                 !configuration.UsesLevel14RomWavePolicy &&
+                 !configuration.UsesLevel16RomWavePolicy &&
+                 !configuration.UsesLevel32RomWavePolicy &&
+                 !configuration.UsesLevel33RomWavePolicy &&
+                 !configuration.UsesLevel34RomWavePolicy &&
+                 !configuration.UsesLevel35RomWavePolicy &&
+                 !configuration.UsesLevel36Through38RomWavePolicy &&
+                 !configuration.UsesLevel17RomWavePolicy &&
+                 !configuration.UsesLevel18Through25RomWavePolicy &&
+                 !configuration.UsesLevel26RomWavePolicy &&
+                 !configuration.UsesLevel27RomWavePolicy) ||
+                enemyBullets.Count < configuration.MaximumActiveEnemyShots;
             bool tankerFiringEnabled =
                 (enemyBulletsTest || CurrentLevel.UsesProductionLedger) &&
                 levelSpecificShotCapacityAvailable;
-            int shotHoldoff = CurrentLevel.Configuration.UsesLevel9RomWavePolicy ||
-                CurrentLevel.Configuration.UsesLevel16RomWavePolicy ||
-                CurrentLevel.Configuration.UsesLevel32RomWavePolicy ||
-                CurrentLevel.Configuration.UsesLevel17RomWavePolicy ||
-                CurrentLevel.Configuration.UsesLevel33RomWavePolicy ||
-                CurrentLevel.Configuration.UsesLevel34RomWavePolicy ||
-                CurrentLevel.Configuration.UsesLevel35RomWavePolicy ||
-                CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy ||
-                (CurrentLevel.Configuration.UsesLevel18Through23RomWavePolicy ||
-                 CurrentLevel.Configuration.UsesLevel25RomWavePolicy ||
-                 CurrentLevel.Configuration.UsesLevel26RomWavePolicy ||
-                 CurrentLevel.Configuration.UsesLevel27RomWavePolicy)
-                ? CurrentLevel.Configuration.FlipperShotHoldoffTicks
+            int shotHoldoff = configuration.UsesLevel9RomWavePolicy ||
+                configuration.UsesLevel16RomWavePolicy ||
+                configuration.UsesLevel32RomWavePolicy ||
+                configuration.UsesLevel17RomWavePolicy ||
+                configuration.UsesLevel33RomWavePolicy ||
+                configuration.UsesLevel34RomWavePolicy ||
+                configuration.UsesLevel35RomWavePolicy ||
+                configuration.UsesLevel36Through38RomWavePolicy ||
+                (configuration.UsesLevel18Through23RomWavePolicy ||
+                 configuration.UsesLevel25RomWavePolicy ||
+                 configuration.UsesLevel26RomWavePolicy ||
+                 configuration.UsesLevel27RomWavePolicy)
+                ? configuration.FlipperShotHoldoffTicks
                 : Tanker.BulletTimerResetTicks;
-            TankerUpdateResult result = tanker.UpdateForDevelopment(
-                tankerFiringEnabled ? NextRandomInclusive : null,
-                out EnemyBullet? bullet, shotHoldoff,
-                CurrentLevel.Configuration.EnemyBulletMovementSpeed);
+            TankerUpdateResult result;
+            EnemyBullet? bullet;
+            bool level14Diagnostic = level14RomEnemyFiring &&
+                configuration.DisplayedLevel == 14;
+            if (level14Diagnostic)
+            {
+                result = tanker.UpdateForDevelopment(
+                    null,
+                    out bullet,
+                    shotHoldoff,
+                    configuration.EnemyBulletMovementSpeed);
+                if (tanker.State == TankerState.Climbing &&
+                    tanker.Height >= MaximumEnemyFiringHeight &&
+                    tanker.Height < Tanker.BulletFiringCeiling)
+                {
+                    int remainingBeforeAttempt = tanker.RomShotRechargeRemaining;
+                    bool rechargeReady = tanker.TryAdvanceRomShotRecharge();
+                    if (rechargeReady)
+                    {
+                        int activeShots = enemyBullets.Count;
+                        int threshold = EnemyFiringGovernor.PressureThresholdFor(activeShots);
+                        int randomValue = random.Next(0, 256);
+                        bool probabilityPass = randomValue >= threshold;
+                        bool capacityPass = activeShots < 3;
+                        bool shotCreated = false;
+                        if (probabilityPass && capacityPass)
+                        {
+                            bullet = new EnemyBullet(
+                                tanker.EdgeIndex,
+                                tanker.Height,
+                                configuration.EnemyBulletMovementSpeed);
+                            tanker.ReloadRomShotRecharge(level14EnemyShotHoldoffUpdates);
+                            shotCreated = true;
+                        }
+
+                        level14TankerFiringTelemetry.Enqueue(new Level14TankerFiringDecision(
+                            simulationUpdate,
+                            tanker.OriginalSlotId,
+                            tanker.EdgeIndex,
+                            tanker.Height,
+                            activeShots,
+                            level14EnemyShotHoldoffRequestedMilliseconds,
+                            level14EnemyShotHoldoffUpdates,
+                            remainingBeforeAttempt,
+                            threshold,
+                            randomValue,
+                            probabilityPass,
+                            capacityPass,
+                            shotCreated));
+                        while (level14TankerFiringTelemetry.Count > 4096)
+                            level14TankerFiringTelemetry.Dequeue();
+                    }
+                    else
+                    {
+                        level14TankerFiringTelemetry.Enqueue(new Level14TankerFiringDecision(
+                            simulationUpdate,
+                            tanker.OriginalSlotId,
+                            tanker.EdgeIndex,
+                            tanker.Height,
+                            enemyBullets.Count,
+                            level14EnemyShotHoldoffRequestedMilliseconds,
+                            level14EnemyShotHoldoffUpdates,
+                            remainingBeforeAttempt,
+                            EnemyFiringGovernor.PressureThresholdFor(enemyBullets.Count),
+                            0,
+                            false,
+                            enemyBullets.Count < 3,
+                            false));
+                        while (level14TankerFiringTelemetry.Count > 4096)
+                            level14TankerFiringTelemetry.Dequeue();
+                    }
+                }
+            }
+            else if (CurrentLevel.UsesProductionLedger)
+            {
+                result = tanker.UpdateForDevelopment(
+                    null,
+                    out bullet,
+                    configuration.FlipperShotHoldoffTicks,
+                    configuration.EnemyBulletMovementSpeed);
+                if (enemyFiringOpportunityReady)
+                {
+                    bool lifecycleEligible = tanker.State == TankerState.Climbing &&
+                        tanker.Height < Tanker.BulletFiringCeiling;
+                    EnemyFiringGovernor.TryFire(
+                        lifecycleEligible,
+                        tanker.Height,
+                        tanker.EdgeIndex,
+                        tanker.AdvanceShotDelay,
+                        tanker.ReloadShotDelay,
+                        enemyBullets.Count,
+                        configuration.MaximumActiveEnemyShots,
+                        configuration.FlipperShotHoldoffTicks,
+                        configuration.EnemyBulletMovementSpeed,
+                        random.Next,
+                        out bullet);
+                }
+            }
+            else
+            {
+                result = tanker.UpdateForDevelopment(
+                    tankerFiringEnabled ? NextRandomInclusive : null,
+                    out bullet, shotHoldoff,
+                    configuration.EnemyBulletMovementSpeed);
+            }
             if (bullet is not null)
             {
                 // UpdateEnemyBullets already ran this tick, so a bullet created here first moves
@@ -4026,8 +4183,7 @@ public sealed class TempestGame
                 continue;
 
             int activeShots = enemyBullets.Count;
-            int threshold = EnemyShotPressureThresholds[
-                Math.Min(activeShots, EnemyShotPressureThresholds.Length - 1)];
+            int threshold = EnemyFiringGovernor.PressureThresholdFor(activeShots);
             if (random.Next(0, 256) < threshold)
                 continue;
 
@@ -4040,42 +4196,6 @@ public sealed class TempestGame
             enemyBullets.Add(bullet);
             developmentCollisionOrder.Add(bullet);
             flipper.ReloadShotDelay(shotHoldoff);
-            audioEvents.Play(AudioEvent.EnemyBullet);
-        }
-    }
-
-    private void UpdateLevel7SpikerFiring()
-    {
-        LevelConfiguration configuration = CurrentLevel.Configuration;
-        if (!configuration.UsesLevel7SpikerFiringPolicy)
-            return;
-
-        int shotCapacity = configuration.MaximumActiveEnemyShots;
-        foreach (Spiker spiker in spikers)
-        {
-            // PROJECT TRANSLATION: keep firing to the ascending phase. The ROM checks live
-            // shooter flags/position without this phase distinction, but later ascents must qualify.
-            if (spiker.State != SpikerState.Building ||
-                spiker.Height <= 0 ||
-                spiker.Height > MaximumEnemyFiringHeight ||
-                !spiker.AdvanceShotDelay())
-                continue;
-
-            int activeShots = enemyBullets.Count;
-            // Keep a ready Spiker ready, and avoid spending randomness, while all shared slots are full.
-            if (activeShots >= shotCapacity)
-                continue;
-
-            int threshold = EnemyShotPressureThresholds[
-                Math.Min(activeShots, EnemyShotPressureThresholds.Length - 1)];
-            if (random.Next(0, 256) < threshold)
-                continue;
-
-            EnemyBullet bullet = new(
-                spiker.EdgeIndex, spiker.Height, configuration.EnemyBulletMovementSpeed);
-            enemyBullets.Add(bullet);
-            developmentCollisionOrder.Add(bullet);
-            spiker.ReloadShotDelay(configuration.Level7SpikerShotHoldoffTicks);
             audioEvents.Play(AudioEvent.EnemyBullet);
         }
     }

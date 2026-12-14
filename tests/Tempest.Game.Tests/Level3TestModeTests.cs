@@ -81,8 +81,7 @@ public sealed class Level3TestModeTests
             .. Enumerable.Repeat((0, 100, 95), 9),
             .. Enumerable.Range(0, 6)
                 .SelectMany(_ => new[] { (0, 15, 0), (0, 1, 0) }),
-            .. Enumerable.Repeat((0, 100, 95), 8),
-            (0, 100, 100)
+            .. Enumerable.Repeat((0, 100, 95), 8)
         ]);
         TempestGame game = new(level3Test: true, random: random);
 
@@ -186,6 +185,8 @@ public sealed class Level3TestModeTests
 
         public override int Next(int minValue, int maxValue)
         {
+            if (minValue == 0 && maxValue == 256)
+                return 255;
             if (remaining.Count == 0)
                 throw new InvalidOperationException(
                     $"Unexpected random request [{minValue}, {maxValue}).");

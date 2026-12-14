@@ -139,6 +139,8 @@ public sealed class TankerProjectileLeadTests
     private sealed class TankerShotRandom : Random
     {
         public override int Next(int minValue, int maxValue) =>
-            minValue == 0 && maxValue == 101 ? 100 : minValue;
+            minValue == 0 && maxValue == 101 ? 100 :
+            minValue == 0 && maxValue == 256 ? 255 :
+            minValue;
     }
 }

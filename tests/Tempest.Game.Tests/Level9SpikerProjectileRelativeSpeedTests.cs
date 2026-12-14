@@ -16,7 +16,10 @@ public sealed class Level9SpikerProjectileRelativeSpeedTests
     public void NormalProductionUsesExplicitSpeedWithoutConsumingRandomSpeedSelection()
     {
         CountingRandom random = new(0.5);
-        TempestGame game = new(random: random, startingProductionLevel: 9);
+        TempestGame game = new(
+            random: random,
+            startingProductionLevel: 9,
+            enemyFiringOpportunityHz: 60);
 
         Spiker spiker = CreateSelectedSpiker(game);
 
@@ -35,7 +38,8 @@ public sealed class Level9SpikerProjectileRelativeSpeedTests
     {
         CountingRandom random = new(0.5);
         TempestGame game = new(random: random, startingProductionLevel: 9,
-            level9SpikerSpeedOverride: requestedSpeed);
+            level9SpikerSpeedOverride: requestedSpeed,
+            enemyFiringOpportunityHz: 60);
 
         Spiker spiker = CreateSelectedSpiker(game);
         spiker.Update(game.CurrentLevel, static () => false, allowGrowthRetreatShot: false);
@@ -70,7 +74,10 @@ public sealed class Level9SpikerProjectileRelativeSpeedTests
     [Fact]
     public void NormalLevelNineSpikerAndProjectileSeparateOverTenMatchedMovementSteps()
     {
-        TempestGame game = new(startingProductionLevel: 9, random: new CountingRandom(0.5));
+        TempestGame game = new(
+            startingProductionLevel: 9,
+            random: new CountingRandom(0.5),
+            enemyFiringOpportunityHz: 60);
         Spiker spiker = CreateSelectedSpiker(game);
 
         spiker.Update(game.CurrentLevel, static () => false, allowGrowthRetreatShot: false);
@@ -131,7 +138,8 @@ public sealed class Level9SpikerProjectileRelativeSpeedTests
                 ReserveReleaseIntervalTicks = 1000
             };
         TempestGame game = new(testConfiguration, random: new MinimumRandom(),
-            level9SpikerSpeedOverride: requestedSpeed);
+            level9SpikerSpeedOverride: requestedSpeed,
+            enemyFiringOpportunityHz: 60);
         MakeReady(Assert.Single(game.Eggs), game.CurrentLevel);
 
         game.RunOneStep();

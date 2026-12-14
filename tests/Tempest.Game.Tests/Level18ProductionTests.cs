@@ -256,23 +256,26 @@ public sealed class Level18ProductionTests
             bullet => Assert.Equal(20, bullet.Height),
             bullet => Assert.Equal(20, bullet.Height));
         Assert.Equal(0, tanker.BulletTimer);
+        Assert.Equal(0, tanker.ShotDelayTicks);
 
         bullets.Clear();
         InvokePrivate(game, "UpdateTankers");
         Assert.Single(bullets);
-        Assert.Equal(29, tanker.BulletTimer);
+        Assert.Equal(29, tanker.ShotDelayTicks);
+        Assert.Equal(0, tanker.BulletTimer);
         Assert.Equal(tanker.Height, bullets[0].Height);
         float firstShotHeight = bullets[0].Height;
 
         for (int tick = 0; tick < 29; tick++)
             InvokePrivate(game, "UpdateTankers");
         Assert.Single(bullets);
-        Assert.Equal(0, tanker.BulletTimer);
+        Assert.Equal(0, tanker.ShotDelayTicks);
         InvokePrivate(game, "UpdateTankers");
         Assert.Collection(bullets,
             bullet => Assert.Equal(firstShotHeight, bullet.Height),
             bullet => Assert.Equal(tanker.Height, bullet.Height));
-        Assert.Equal(29, tanker.BulletTimer);
+        Assert.Equal(29, tanker.ShotDelayTicks);
+        Assert.Equal(0, tanker.BulletTimer);
     }
 
     [Theory]

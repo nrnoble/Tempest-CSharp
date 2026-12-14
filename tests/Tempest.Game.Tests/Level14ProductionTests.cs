@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Reflection;
 using Raylib_cs;
 using Tempest.Game;
+using Tempest.Game.Debug;
 using Tempest.Game.Gameplay;
 using Tempest.Game.Levels;
 using Tempest.Game.Rendering;
@@ -433,6 +434,199 @@ public sealed class Level14ProductionTests
         Assert.Empty(game.Pulsars);
     }
 
+    [Fact]
+    public void Level14RomFiringParserQuantizesDefaultAndNominalCandidate()
+    {
+        Assert.True(DebugController.TryParseLevel14RomEnemyFiringDiagnostic(
+            ["--start-level", "14", "--level14-rom-enemy-firing"],
+            out bool enabled,
+            out float? requested,
+            out int? updates,
+            out string? error),
+            error);
+        Assert.True(enabled);
+        Assert.Equal(683.333f, requested);
+        Assert.Equal(41, updates);
+
+        Assert.True(DebugController.TryParseLevel14RomEnemyFiringDiagnostic(
+            ["--level", "14", "--level14-rom-enemy-firing",
+             "--level14-enemy-shot-holdoff-ms", "1536"],
+            out _,
+            out _,
+            out int? nominalUpdates,
+            out error),
+            error);
+        Assert.Equal(92, nominalUpdates);
+    }
+
+    [Fact]
+    public void Level14RomFiringParserRejectsOtherLevelsAndInvalidHoldoffs()
+    {
+        Assert.False(DebugController.TryParseLevel14RomEnemyFiringDiagnostic(
+            ["--start-level", "13", "--level14-rom-enemy-firing"],
+            out _, out _, out _, out _));
+        Assert.False(DebugController.TryParseLevel14RomEnemyFiringDiagnostic(
+            ["--start-level", "14", "--level14-enemy-shot-holdoff-ms", "0"],
+            out _, out _, out _, out _));
+        Assert.False(DebugController.TryParseLevel14RomEnemyFiringDiagnostic(
+            ["--start-level", "14", "--level14-rom-enemy-firing",
+             "--level14-enemy-shot-holdoff-ms", "NaN"],
+            out _, out _, out _, out _));
+    }
+
+    [Fact]
+    public void Level14RomTankerDiagnosticUsesFirstShotReadyAndFortyTwoPassRecharge()
+    {
+        TempestGame game = new(
+            startingConfiguration: LevelConfiguration.Level14Production,
+            random: new AlwaysSuccessfulShotRandom(),
+            level14RomEnemyFiring: true,
+            level14EnemyShotHoldoffUpdates: 41,
+            level14EnemyShotHoldoffRequestedMilliseconds: 683.333f);
+        List<EnemyBullet> bullets = GetPrivateList<EnemyBullet>(game, "enemyBullets");
+        List<Tanker> tankers = GetPrivateList<Tanker>(game, "tankers");
+        Tanker tanker = new(7, 0, bulletAmmunition: 2, bulletTimer: 0);
+        typeof(Enemy).GetProperty("Height")!.SetValue(tanker, 343f);
+        tankers.Add(tanker);
+        MethodInfo updateTankers = typeof(TempestGame).GetMethod(
+            "UpdateTankers", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        updateTankers.Invoke(game, null);
+        Assert.Single(bullets);
+        Assert.Equal(41, tanker.RomShotRechargeRemaining);
+
+        for (int pass = 1; pass <= 41; pass++)
+        {
+            typeof(Enemy).GetProperty("Height")!.SetValue(tanker, 343f);
+            updateTankers.Invoke(game, null);
+        }
+        Assert.Single(bullets);
+
+        typeof(Enemy).GetProperty("Height")!.SetValue(tanker, 343f);
+        updateTankers.Invoke(game, null);
+        Assert.Equal(2, bullets.Count);
+    }
+
+    [Fact]
+    public void Level14RomTankerDiagnosticUsesThreeShotCapacityAndNoFailedRechargeReload()
+    {
+        TempestGame game = new(
+            startingConfiguration: LevelConfiguration.Level14Production,
+            random: new AlwaysSuccessfulShotRandom(),
+            level14RomEnemyFiring: true,
+            level14EnemyShotHoldoffUpdates: 41,
+            level14EnemyShotHoldoffRequestedMilliseconds: 683.333f);
+        List<EnemyBullet> bullets = GetPrivateList<EnemyBullet>(game, "enemyBullets");
+        List<Tanker> tankers = GetPrivateList<Tanker>(game, "tankers");
+        bullets.Add(new EnemyBullet(1, 10));
+        bullets.Add(new EnemyBullet(2, 10));
+        bullets.Add(new EnemyBullet(3, 10));
+        Tanker tanker = new(7, 0, bulletAmmunition: 2, bulletTimer: 0);
+        typeof(Enemy).GetProperty("Height")!.SetValue(tanker, 343f);
+        tankers.Add(tanker);
+
+        typeof(TempestGame).GetMethod(
+            "UpdateTankers", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(game, null);
+
+        Assert.Equal(3, bullets.Count);
+        Assert.Single(game.Level14TankerFiringTelemetry);
+        Assert.False(game.Level14TankerFiringTelemetry.Single().CapacityPass);
+        Assert.False(game.Level14TankerFiringTelemetry.Single().ShotCreated);
+        Assert.Equal(0, tanker.RomShotRechargeRemaining);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 224)]
+    [InlineData(2, 240)]
+    [InlineData(3, 250)]
+    public void Level14RomTankerDiagnosticUsesExactActiveShotThresholds(
+        int activeShots, int expectedThreshold)
+    {
+        TempestGame game = new(
+            startingConfiguration: LevelConfiguration.Level14Production,
+            random: new AlwaysSuccessfulShotRandom(),
+            level14RomEnemyFiring: true,
+            level14EnemyShotHoldoffUpdates: 41,
+            level14EnemyShotHoldoffRequestedMilliseconds: 683.333f);
+        List<EnemyBullet> bullets = GetPrivateList<EnemyBullet>(game, "enemyBullets");
+        for (int index = 0; index < activeShots; index++)
+            bullets.Add(new EnemyBullet(index, 10));
+        List<Tanker> tankers = GetPrivateList<Tanker>(game, "tankers");
+        Tanker tanker = new(7, 0, bulletAmmunition: 2, bulletTimer: 0);
+        typeof(Enemy).GetProperty("Height")!.SetValue(tanker, 343f);
+        tankers.Add(tanker);
+
+        typeof(TempestGame).GetMethod(
+            "UpdateTankers", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(game, null);
+
+        Level14TankerFiringDecision decision =
+            Assert.Single(game.Level14TankerFiringTelemetry);
+        Assert.Equal(expectedThreshold, decision.Threshold);
+        Assert.True(decision.ProbabilityPass);
+        Assert.Equal(activeShots < 3, decision.CapacityPass);
+    }
+
+    [Fact]
+    public void Level14RomTankerFailedRandomDoesNotReloadRecharge()
+    {
+        ScriptedByteRandom random = new([223, 255]);
+        TempestGame game = new(
+            startingConfiguration: LevelConfiguration.Level14Production,
+            random: random,
+            level14RomEnemyFiring: true,
+            level14EnemyShotHoldoffUpdates: 41,
+            level14EnemyShotHoldoffRequestedMilliseconds: 683.333f);
+        List<EnemyBullet> bullets = GetPrivateList<EnemyBullet>(game, "enemyBullets");
+        bullets.Add(new EnemyBullet(1, 10));
+        List<Tanker> tankers = GetPrivateList<Tanker>(game, "tankers");
+        Tanker tanker = new(7, 0, bulletAmmunition: 2, bulletTimer: 0);
+        typeof(Enemy).GetProperty("Height")!.SetValue(tanker, 343f);
+        tankers.Add(tanker);
+        MethodInfo updateTankers = typeof(TempestGame).GetMethod(
+            "UpdateTankers", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        random.Enabled = true;
+
+        updateTankers.Invoke(game, null);
+        Assert.Single(bullets);
+        Assert.Equal(0, tanker.RomShotRechargeRemaining);
+
+        typeof(Enemy).GetProperty("Height")!.SetValue(tanker, 343f);
+        updateTankers.Invoke(game, null);
+        Assert.Equal(2, bullets.Count);
+        Assert.Equal(41, tanker.RomShotRechargeRemaining);
+    }
+
+    [Fact]
+    public void Level14RecordingRoundTripsRomFiringMetadata()
+    {
+        GameplayStartupConfiguration startup = new(
+            14, 3, 1.0, 1981,
+            level14RomEnemyFiring: true,
+            level14EnemyShotHoldoffRequestedMilliseconds: 1536,
+            level14EnemyShotHoldoffUpdates: 92);
+        PlayerInputRecorder recorder = new(startup);
+        recorder.CaptureTick(0, default);
+
+        string directory = Path.Combine(Path.GetTempPath(), $"TempestLevel14-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string path = Path.Combine(directory, "level14-rom-firing.json");
+            GameplayRecordingFile.SaveNew(path, recorder);
+            GameplayRecording recording = GameplayRecordingFile.LoadRecording(path);
+
+            Assert.True(recording.StartupConfiguration.Level14RomEnemyFiring);
+            Assert.Equal(1536, recording.StartupConfiguration.Level14EnemyShotHoldoffRequestedMilliseconds);
+            Assert.Equal(92, recording.StartupConfiguration.Level14EnemyShotHoldoffUpdates);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static List<T> GetPrivateList<T>(TempestGame game, string fieldName)
     {
         FieldInfo field = typeof(TempestGame).GetField(
@@ -445,5 +639,24 @@ public sealed class Level14ProductionTests
     private sealed class AlwaysSuccessfulShotRandom : Random
     {
         public override int Next(int minValue, int maxValue) => maxValue - 1;
+    }
+
+    private sealed class ScriptedByteRandom(IEnumerable<int> values) : Random
+    {
+        private readonly Queue<int> values = new(values);
+        public bool Enabled { get; set; }
+
+        public override int Next(int minValue, int maxValue)
+        {
+            if (Enabled && minValue == 0 && maxValue == 256)
+            {
+                int byteValue = values.Dequeue();
+                if (byteValue is < 0 or > 255)
+                    throw new InvalidOperationException(
+                        $"Scripted random byte {byteValue} is outside [0, 256).");
+                return byteValue;
+            }
+            return minValue;
+        }
     }
 }

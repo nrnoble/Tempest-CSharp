@@ -225,30 +225,32 @@ public sealed class Level7SpikerFiringTests
 
         Assert.Equal(3, game.EnemyBullets.Count);
         Assert.Equal(0, spiker.ShotDelayTicks);
-        Assert.Equal(0, random.FiringRolls);
+        Assert.Equal(1, random.FiringRolls);
 
         RemoveEnemyBullet(game, pressureBullets[0]);
         game.RunOneStep();
 
         Assert.Equal(3, game.EnemyBullets.Count);
         Assert.Equal(62, spiker.ShotDelayTicks);
-        Assert.Equal(1, random.FiringRolls);
+        Assert.Equal(2, random.FiringRolls);
     }
 
     [Fact]
-    public void RetreatingSpikerDoesNotUseTheAscendingPhaseFiringTranslation()
+    public void RetreatingProductionSpikerRemainsEligibleWhileLive()
     {
-        SpikerFiringRandom random = new([]);
+        SpikerFiringRandom random = new([255]);
         TempestGame game = CreateGame(random, out Spiker spiker);
 
         while (spiker.State == SpikerState.Initializing || spiker.State == SpikerState.Building)
             spiker.Update(game.CurrentLevel, () => true, allowGrowthRetreatShot: false);
 
         Assert.Equal(SpikerState.Retreating, spiker.State);
+        typeof(Enemy).GetProperty(nameof(Enemy.Height))!.SetValue(spiker, 100f);
         game.RunOneStep();
 
-        Assert.Empty(game.EnemyBullets);
-        Assert.Equal(0, random.FiringRolls);
+        Assert.Single(game.EnemyBullets);
+        Assert.Equal(1, random.FiringRolls);
+        Assert.Equal(62, spiker.ShotDelayTicks);
     }
 
     [Fact]
@@ -262,7 +264,10 @@ public sealed class Level7SpikerFiringTests
 
     private static TempestGame CreateGame(SpikerFiringRandom random, out Spiker spiker)
     {
-        TempestGame game = new(LevelConfiguration.Level7Production, random: random);
+        TempestGame game = new(
+            startingProductionLevel: 7,
+            random: random,
+            enemyFiringOpportunityHz: 60);
         Level3WaveLedger ledger = game.CurrentLevel.Level3Ledger!;
         int originalId = ledger.OriginalIdsInReserve().Last();
         ledger.MarkOriginalEgg(originalId);
@@ -277,7 +282,8 @@ public sealed class Level7SpikerFiringTests
         SpikerFiringRandom random, float speed, out Spiker spiker)
     {
         TempestGame game = new(startingProductionLevel: 7, random: random,
-            level7SpikerSpeedOverride: speed);
+            level7SpikerSpeedOverride: speed,
+            enemyFiringOpportunityHz: 60);
         Egg egg = game.Eggs[0];
         game.CurrentLevel.Level3Ledger!.CommitOriginalAsSpiker(egg.OriginalSlotId);
         MethodInfo factory = typeof(TempestGame).GetMethod(
@@ -296,7 +302,10 @@ public sealed class Level7SpikerFiringTests
     private static TempestGame CreateDefaultProductionGame(
         SpikerFiringRandom random, out Spiker spiker)
     {
-        TempestGame game = new(startingProductionLevel: 7, random: random);
+        TempestGame game = new(
+            startingProductionLevel: 7,
+            random: random,
+            enemyFiringOpportunityHz: 60);
         Egg egg = game.Eggs[0];
         game.CurrentLevel.Level3Ledger!.CommitOriginalAsSpiker(egg.OriginalSlotId);
         MethodInfo factory = typeof(TempestGame).GetMethod(

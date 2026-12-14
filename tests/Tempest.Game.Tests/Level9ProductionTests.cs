@@ -463,7 +463,10 @@ public sealed class Level9ProductionTests
     [Fact]
     public void LevelNineProductionPickerKeepsOrdinaryFlippersAndAbsentSpeciesOut()
     {
-        TempestGame game = new(startingProductionLevel: 9, random: new MinimumRandom());
+        TempestGame game = new(
+            startingProductionLevel: 9,
+            random: new MinimumRandom(),
+            enemyFiringOpportunityHz: 60);
         foreach (Egg egg in game.Eggs)
             MakeReady(egg, game.CurrentLevel);
 
@@ -490,7 +493,10 @@ public sealed class Level9ProductionTests
             MaximumApproachingEggs = 1,
             ReserveReleaseIntervalTicks = 1000
         };
-        TempestGame game = new(slowSupply, random: new MinimumRandom());
+        TempestGame game = new(
+            slowSupply,
+            random: new MinimumRandom(),
+            enemyFiringOpportunityHz: 60);
         MakeReady(Assert.Single(game.Eggs), game.CurrentLevel);
 
         game.RunOneStep();

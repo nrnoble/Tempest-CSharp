@@ -76,6 +76,17 @@ public static class GameplayRecordingFile
 					: recording.StartupConfiguration.PulsarPulseAudioRate != 1.0f
 						? recording.StartupConfiguration.PulsarPulseAudioRate
 						: null,
+			Level14RomEnemyFiring =
+				recording.StartupConfiguration.Level14RomEnemyFiring,
+			Level14EnemyShotHoldoffRequestedMilliseconds =
+				recording.StartupConfiguration.Level14EnemyShotHoldoffRequestedMilliseconds,
+			Level14EnemyShotHoldoffUpdates =
+				recording.StartupConfiguration.Level14EnemyShotHoldoffUpdates,
+			EnemyFiringOpportunityHz =
+				recording.StartupConfiguration.EnemyFiringOpportunityHz ==
+				GameplayStartupConfiguration.DefaultEnemyFiringOpportunityHz
+					? null
+					: recording.StartupConfiguration.EnemyFiringOpportunityHz,
 			DurationTicks = recording.DurationTicks,
 			Frames = ToRecordedFrames(recording.Frames)
 		};
@@ -160,6 +171,12 @@ public static class GameplayRecordingFile
 			 document.PulsarPulseAudioRate is not null))
 			throw new InvalidDataException(
 				"Pulsar diagnostic metadata is invalid outside production Levels 17-99 or Level 200.");
+		if (document.StartingDisplayedLevel != 14 &&
+			(document.Level14RomEnemyFiring ||
+			 document.Level14EnemyShotHoldoffRequestedMilliseconds is not null ||
+			 document.Level14EnemyShotHoldoffUpdates is not null))
+			throw new InvalidDataException(
+				"Level 14 ROM enemy-firing diagnostic metadata is invalid outside direct Level 14 startup.");
 
 		GameplayStartupConfiguration startup;
 		try
@@ -171,7 +188,12 @@ public static class GameplayRecordingFile
 				document.Level9SpikerSpeedOverride,
 				document.PulsarCycleUpdates,
 				document.PulsarHazardUpdates,
-				document.PulsarPulseAudioRate ?? 1.0f);
+				document.PulsarPulseAudioRate ?? 1.0f,
+				document.Level14RomEnemyFiring,
+				document.Level14EnemyShotHoldoffRequestedMilliseconds,
+				document.Level14EnemyShotHoldoffUpdates,
+				document.EnemyFiringOpportunityHz ??
+					GameplayStartupConfiguration.DefaultEnemyFiringOpportunityHz);
 		}
 		catch (ArgumentException exception)
 		{
@@ -281,6 +303,16 @@ public static class GameplayRecordingFile
 		public int? PulsarHazardUpdates { get; init; }
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public float? PulsarPulseAudioRate { get; init; }
+		// DEVELOPMENT ONLY: Level 14 ROM-shaped Tanker firing diagnostic metadata.
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+		public bool Level14RomEnemyFiring { get; init; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public float? Level14EnemyShotHoldoffRequestedMilliseconds { get; init; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public int? Level14EnemyShotHoldoffUpdates { get; init; }
+		// DEVELOPMENT ONLY: candidate firing-opportunity cadence override.
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public double? EnemyFiringOpportunityHz { get; init; }
 		public required int DurationTicks { get; init; }
 		public required RecordedFrame?[]? Frames { get; init; }
 	}

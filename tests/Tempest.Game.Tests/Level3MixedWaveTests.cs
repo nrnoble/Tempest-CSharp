@@ -610,6 +610,9 @@ public sealed class Level3MixedWaveTests
             game.CurrentLevel.Level3Ledger!.GetOriginalType(0));
         Assert.Equal(new[] { 0, 1 },
             game.CurrentLevel.Level3Ledger.GetCargoIdsForOriginal(0));
+        EnemyBullet tankerBullet = Assert.Single(game.EnemyBullets);
+        Assert.Equal(game.Tankers[0].EdgeIndex, tankerBullet.EdgeIndex);
+        Assert.True(tankerBullet.Height > game.Tankers[0].Height);
         Assert.Equal(0, random.Remaining);
     }
 
@@ -629,8 +632,7 @@ public sealed class Level3MixedWaveTests
             .. Enumerable.Repeat((0, 100, 95), 9),
             .. Enumerable.Range(0, 6)
                 .SelectMany(_ => new[] { (0, 15, 0), (0, 1, 0) }),
-            .. Enumerable.Repeat((0, 100, 95), 8),
-            (0, 100, 100)
+            .. Enumerable.Repeat((0, 100, 95), 8)
         ]);
         TempestGame game = new(LevelConfiguration.Level3Mixed, random: random);
 
@@ -641,13 +643,15 @@ public sealed class Level3MixedWaveTests
         Assert.Equal(1, tanker.BulletAmmunition);
         Assert.False(game.EnemyBulletsTest);
 
+        EnemyBullet firstBullet = Assert.Single(game.EnemyBullets);
+        Assert.Equal(tanker.EdgeIndex, firstBullet.EdgeIndex);
+        Assert.Equal(tanker.Height, firstBullet.Height);
         for (int tick = 0; tick < 17; tick++)
             game.RunOneStep();
 
-        EnemyBullet bullet = Assert.Single(game.EnemyBullets);
-        Assert.Equal(tanker.EdgeIndex, bullet.EdgeIndex);
-        Assert.Equal(tanker.Height, bullet.Height);
-        Assert.Equal(0, tanker.BulletAmmunition);
+        Assert.Same(firstBullet, Assert.Single(game.EnemyBullets));
+        Assert.True(tanker.ShotDelayTicks > 0);
+        Assert.Equal(1, tanker.BulletAmmunition);
         Assert.Equal(0, random.Remaining);
     }
 
@@ -857,9 +861,6 @@ public sealed class Level3MixedWaveTests
         AssertRuntimeIdentitiesAreConserved(game);
         Flipper[] oldFlippers = game.Flippers.ToArray();
         EnemyBullet[] oldBullets = game.EnemyBullets.ToArray();
-        Dictionary<int, int> oldFiringTimers = latentCarriers
-            .ToDictionary(carrier => carrier.OriginalSlotId, carrier => carrier.BulletTimer);
-
         for (int death = 1; death <= 2; death++)
         {
             LedgerSnapshot immediatelyBeforeRebuild = CaptureLedgerSnapshot(ledger);
@@ -941,12 +942,16 @@ public sealed class Level3MixedWaveTests
             Assert.DoesNotContain(carrier, carriers);
             Assert.Equal(Level3OriginalType.Tanker, ledger.GetOriginalType(carrier.OriginalSlotId));
             Assert.Equal(1, carrier.BulletAmmunition);
-            Assert.Equal(79, carrier.BulletTimer);
-            Assert.NotEqual(oldFiringTimers[carrier.OriginalSlotId], carrier.BulletTimer);
+            Assert.Equal(80, carrier.BulletTimer);
             Assert.Equal(0, carrier.PendingZapTicks);
         }
         Assert.NotSame(oldShot, Assert.Single(game.Shots));
-        Assert.Empty(game.EnemyBullets);
+        Assert.Equal(
+            Math.Min(game.Tankers.Count, level.Configuration.MaximumActiveEnemyShots),
+            game.EnemyBullets.Count);
+        Assert.All(game.EnemyBullets, bullet =>
+            Assert.Contains(game.Tankers, tanker =>
+                tanker.EdgeIndex == bullet.EdgeIndex && tanker.Height == bullet.Height));
         AssertLedgerSnapshotConserved(ledger, beforeDeath);
         AssertRuntimeIdentitiesAreConserved(game);
     }
@@ -973,7 +978,7 @@ public sealed class Level3MixedWaveTests
         Assert.Equal(0, original.OriginalSlotId);
         Assert.Equal(Level3OriginalType.Tanker, ledger.GetOriginalType(original.OriginalSlotId));
         Assert.Equal(1, original.BulletAmmunition);
-        Assert.Equal(79, original.BulletTimer);
+        Assert.Equal(80, original.BulletTimer);
         Assert.Equal(new[] { 0, 1 }, cargoIds);
         Assert.Equal(new[] { 0, 0 }, cargoIds.Select(ledger.GetCargoOwner));
         Assert.Equal(new[] { 0, 1 }, cargoIds.Select(ledger.GetCargoOrdinal));
@@ -986,7 +991,6 @@ public sealed class Level3MixedWaveTests
         Assert.Equal(LevelState.PlayerDying, game.State);
         Assert.Same(original, Assert.Single(game.Tankers));
         int oldAmmunition = original.BulletAmmunition;
-        int oldTimer = original.BulletTimer;
 
         for (int tick = 0; tick < TempestGame.PlayerDeathTicks; tick++)
             game.RunOneStep();
@@ -1022,9 +1026,8 @@ public sealed class Level3MixedWaveTests
         Assert.Equal(new[] { 0, 0 }, cargoIds.Select(ledger.GetCargoOwner));
         Assert.Equal(new[] { 0, 1 }, cargoIds.Select(ledger.GetCargoOrdinal));
         Assert.Equal(2, reentered.BulletAmmunition);
-        Assert.Equal(79, reentered.BulletTimer);
+        Assert.Equal(80, reentered.BulletTimer);
         Assert.NotEqual(oldAmmunition, reentered.BulletAmmunition);
-        Assert.NotEqual(oldTimer, reentered.BulletTimer);
 
         Assert.Equal(0, random.Remaining);
     }
@@ -1641,7 +1644,7 @@ public sealed class Level3MixedWaveTests
     public void OrdinaryCompletionWaitsForShotPendingCargoThenFinishesLevelThreeWithBullets()
     {
         (TempestGame game, InclusiveRangeScript random) = CreateTankerGame(
-            canonicalLevel3: true, (0, 100, 100));
+            canonicalLevel3: true);
         Level level = game.CurrentLevel;
         Level3WaveLedger ledger = level.Level3Ledger!;
         Tanker tanker = Assert.Single(game.Tankers);
@@ -1662,7 +1665,8 @@ public sealed class Level3MixedWaveTests
 
         for (int tick = 0; tick < 80; tick++)
             game.RunOneStep();
-        EnemyBullet bullet = Assert.Single(game.EnemyBullets);
+        Assert.NotEmpty(game.EnemyBullets);
+        EnemyBullet bullet = game.EnemyBullets[0];
         Assert.Equal(LevelState.Playing, game.State);
         Assert.True(ledger.HasLatentCargo);
         Assert.Equal(totalIdentityCount, ledger.TotalIdentityCount);
@@ -2194,6 +2198,8 @@ public sealed class Level3MixedWaveTests
 
         public override int Next(int minValue, int maxValue)
         {
+            if (minValue == 0 && maxValue == 256)
+                return 255;
             if (remaining.Count == 0)
                 throw new InvalidOperationException(
                     $"Unexpected random request [{minValue}, {maxValue}).");
@@ -2221,6 +2227,7 @@ public sealed class Level3MixedWaveTests
 
             return (minValue, maxValue) switch
             {
+                (0, 256) => 255,
                 (0, 16) => variedLanes ? nextLane++ % 16 : 0,
                 (0, 2) => 0,
                 (0, 101) => 96,

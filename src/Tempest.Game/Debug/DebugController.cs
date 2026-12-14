@@ -101,6 +101,10 @@ public readonly record struct TubeVerticalOffsetOptions(
 public sealed class DebugController
 {
 	public const int PulsarSimulationUpdateRate = 60;
+	public const int Level14RomEnemyFiringSimulationUpdateRate = 60;
+	public const int Level14RomEnemyFiringDefaultHoldoffUpdates = 41;
+	public const double Level14RomEnemyFiringRequested683Milliseconds = 683.333;
+	public const double Level14RomEnemyFiringRequested1536Milliseconds = 1536.0;
 	public const int PulsarPulseBaselineUpdates = 39;
 	public const int PulsarPulseMaximumUpdates = 180;
 	public const int PulsarCycleBaselineUpdates = 181;
@@ -121,6 +125,91 @@ public sealed class DebugController
 		startingLevel is 200 or >= 17 and <= 32
 			? PulsarHazardCandidateBaselineUpdates
 			: PulsarPulseBaselineUpdates;
+
+	public static bool TryParseLevel14RomEnemyFiringDiagnostic(
+		IReadOnlyList<string> arguments,
+		out bool enabled,
+		out float? requestedMilliseconds,
+		out int? effectiveUpdates,
+		out string? error)
+	{
+		enabled = false;
+		requestedMilliseconds = null;
+		effectiveUpdates = null;
+		error = null;
+
+		int flagCount = arguments.Count(argument =>
+			argument == "--level14-rom-enemy-firing");
+		if (flagCount > 1)
+		{
+			error = "--level14-rom-enemy-firing may be specified only once.";
+			return false;
+		}
+		enabled = flagCount == 1;
+
+		int holdoffCount = arguments.Count(argument =>
+			argument == "--level14-enemy-shot-holdoff-ms");
+		int inlineHoldoffCount = arguments.Count(argument =>
+			argument.StartsWith("--level14-enemy-shot-holdoff-ms=", StringComparison.Ordinal));
+		if (holdoffCount > 1)
+		{
+			error = "--level14-enemy-shot-holdoff-ms may be specified only once.";
+			return false;
+		}
+		if (inlineHoldoffCount > 0)
+		{
+			error = "--level14-enemy-shot-holdoff-ms requires a separate value argument.";
+			return false;
+		}
+
+		if (!enabled && holdoffCount == 1)
+		{
+			error = "--level14-enemy-shot-holdoff-ms requires --level14-rom-enemy-firing.";
+			return false;
+		}
+
+		if (enabled)
+		{
+			if (!TryParseStartingLevel(arguments, out int? startingLevel, out error) ||
+				startingLevel != 14)
+			{
+				error = "--level14-rom-enemy-firing requires direct Level 14 startup with --level 14 or --start-level 14.";
+				return false;
+			}
+
+			float requested = (float)Level14RomEnemyFiringRequested683Milliseconds;
+			if (holdoffCount == 1)
+			{
+				int optionIndex = Array.FindIndex(
+					arguments.ToArray(),
+					argument => argument == "--level14-enemy-shot-holdoff-ms");
+				if (optionIndex + 1 >= arguments.Count ||
+					arguments[optionIndex + 1].StartsWith("--", StringComparison.Ordinal) ||
+					!float.TryParse(arguments[optionIndex + 1], NumberStyles.Float,
+						CultureInfo.InvariantCulture, out requested) ||
+					!float.IsFinite(requested) ||
+					requested <= 0 ||
+					requested > 86_400_000)
+				{
+					error = "--level14-enemy-shot-holdoff-ms requires a finite positive invariant-culture value no greater than 86400000 ms.";
+					return false;
+				}
+			}
+
+			double unquantizedUpdates =
+				requested * Level14RomEnemyFiringSimulationUpdateRate / 1000.0;
+			int roundedUpdates = (int)Math.Round(unquantizedUpdates,
+				MidpointRounding.AwayFromZero);
+			if (roundedUpdates < 1)
+				roundedUpdates = 1;
+
+			requestedMilliseconds = holdoffCount == 1
+				? requested
+				: (float)Level14RomEnemyFiringRequested683Milliseconds;
+			effectiveUpdates = roundedUpdates;
+		}
+		return true;
+	}
 
 	public static bool TryParsePulsarDiagnosticOptionCompatibility(
 		IReadOnlyList<string> arguments,
@@ -1288,6 +1377,47 @@ public sealed class DebugController
 		$"{GameplayStartupConfiguration.MinimumLevel9SpikerSpeedOverride.ToString("0.000", CultureInfo.InvariantCulture)} through " +
 		$"{GameplayStartupConfiguration.MaximumLevel9SpikerSpeedOverride.ToString("0.000", CultureInfo.InvariantCulture)}.";
 
+	public static bool TryParseEnemyFiringOpportunityHz(
+		IReadOnlyList<string> arguments,
+		out double opportunityHz,
+		out string? error)
+	{
+		opportunityHz = GameplayStartupConfiguration.DefaultEnemyFiringOpportunityHz;
+		error = null;
+		int optionIndex = -1;
+
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			if (arguments[index] != "--enemy-firing-hz")
+				continue;
+			if (optionIndex >= 0)
+			{
+				error = "--enemy-firing-hz may be specified only once.";
+				return false;
+			}
+			optionIndex = index;
+		}
+
+		if (optionIndex < 0)
+			return true;
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--", StringComparison.Ordinal))
+		{
+			error = "--enemy-firing-hz requires a finite positive firing-opportunity rate in Hz.";
+			return false;
+		}
+		if (!double.TryParse(arguments[optionIndex + 1], NumberStyles.Float,
+				CultureInfo.InvariantCulture, out opportunityHz) ||
+			!double.IsFinite(opportunityHz) ||
+			opportunityHz <= 0)
+		{
+			error = "--enemy-firing-hz requires a finite positive firing-opportunity rate in Hz.";
+			return false;
+		}
+
+		return true;
+	}
+
 	public static bool TryParseInteractiveSpeedOptions(
 		IReadOnlyList<string> arguments,
 		out InteractiveSpeedOptions options,
@@ -1428,6 +1558,16 @@ public sealed class DebugController
 				if (mode == GameplayFileMode.Playback)
 				{
 					error = "--playback-file restores Pulsar calibration from recording metadata; " +
+						$"'{arguments[index]}' is not allowed.";
+					return false;
+				}
+			}
+			if (arguments[index] is "--level14-rom-enemy-firing" or
+				"--level14-enemy-shot-holdoff-ms")
+			{
+				if (mode == GameplayFileMode.Playback)
+				{
+					error = "--playback-file restores Level 14 diagnostic calibration from recording metadata; " +
 						$"'{arguments[index]}' is not allowed.";
 					return false;
 				}

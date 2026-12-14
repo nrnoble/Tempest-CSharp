@@ -312,7 +312,9 @@ public sealed class ArcadeFlipperFiringTests
         game.RunOneStep();
 
         Assert.Empty(game.Flippers);
-        Assert.Empty(game.EnemyBullets);
+        EnemyBullet tankerBullet = Assert.Single(game.EnemyBullets);
+        Assert.Equal(game.Tankers[0].EdgeIndex, tankerBullet.EdgeIndex);
+        Assert.Equal(game.Tankers[0].Height, tankerBullet.Height);
         Assert.Equal(3, game.Spikers.Count);
         Assert.Single(game.Tankers);
         Assert.True(DebugController.HasConflictingScenarios(["--level6-test", "--level4-test"]));
@@ -384,7 +386,9 @@ public sealed class ArcadeFlipperFiringTests
         game.RunOneStep();
 
         Assert.Empty(game.Flippers);
-        Assert.Empty(game.EnemyBullets);
+        EnemyBullet tankerBullet = Assert.Single(game.EnemyBullets);
+        Assert.Equal(game.Tankers[0].EdgeIndex, tankerBullet.EdgeIndex);
+        Assert.Equal(game.Tankers[0].Height, tankerBullet.Height);
         Assert.Equal(3, game.Spikers.Count);
         Assert.Single(game.Tankers);
         Assert.Equal(65, game.CurrentLevel.Configuration.FlipperShotHoldoffTicks);

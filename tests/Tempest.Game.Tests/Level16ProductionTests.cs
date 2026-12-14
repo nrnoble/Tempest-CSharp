@@ -244,8 +244,8 @@ public sealed class Level16ProductionTests
         GetGameList<object>(game, "developmentCollisionOrder").Add(spiker);
 
         MethodInfo updateFiring = typeof(TempestGame).GetMethod(
-            "UpdateLevel16SpikerFiring", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("The Level 16 Spiker firing phase was not found.");
+            "UpdateProductionSpikerFiring", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("The shared production Spiker firing phase was not found.");
         updateFiring.Invoke(game, null);
 
         Assert.Single(game.EnemyBullets);
