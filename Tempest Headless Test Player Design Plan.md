@@ -269,6 +269,23 @@ The Headless Test Player infrastructure and firing-measurement implementation ar
 - Deterministic fixed seed banks, paired A/B execution, randomized seed sampling, and per-run provenance.
 - Passive enemy-firing telemetry with physical actor and lifetime identity, cargo/origin classification, exposure and censoring records, eligible firing decisions, successful projectile allocation, and firing-stage outcomes.
 - Firing-specific shot-distribution, repeat-fire, paired-seed, and deterministic bootstrap aggregation support.
+- The first 20-pair 20 Hz versus 27.34375 Hz pilot completed for Level 1 and
+  Level 7. A consistency audit identified unsorted bootstrap means and
+  variant-direction reporting defects. The accepted correction sorts replicate
+  means before percentile lookup and preserves an explicit
+  `VariantB-Minus-VariantA` difference direction. It also supports arbitrary
+  variant ordering without silently reversing results.
+- Corrected descriptive 27.34375-Hz-minus-20-Hz seed-pair bootstrap intervals
+  are Tankers `+9.2424044705` to `+18.0065566378` percentage points and
+  Spikers `+3.4232825407` to `+24.5121210392` percentage points. The fixed
+  pilot seed is `0x5EED`, 10,000 replicates, and each gameplay seed pair is
+  the resampling unit.
+- The original 247 successful Level 1 shots at each frequency do not establish
+  that ordinary Flippers bypass or are independent of the shared firing
+  scheduler. The 20-Hz run retained 2,284 eligible decisions and the
+  27.34375-Hz run retained 2,729; opportunity scheduling, random checks,
+  projectile allocation, trajectories, and distributions remain distinct
+  measurements even when final successful-shot totals coincide.
 - Focused passivity, identity, lifetime, cargo, Tanker, Spiker, and shared
   opportunity/telemetry passivity validation.
 - The accepted 2026-12-15 shared enemy-firing integration, which evaluates
@@ -303,6 +320,12 @@ documented for future regression work.
 - Visible adaptive gameplay remains deferred; no second player policy should be used.
 - Machine-learning attract-mode exploration remains deferred.
 - The real firing-frequency experiment, 20 Hz versus 27.34375 Hz statistical comparison, and any arcade-fidelity conclusion remain deferred.
+- The completed 20-pair pilot is descriptive C# infrastructure evidence, not
+  proof of MAME cadence or arcade repeat-fire equivalence. The corrected
+  intervals should not be used alone to change the default firing frequency.
+- The separate Level 7 enemy-preservation sensitivity study, larger statistical
+  sampling, exact MAME runtime timing, and other deferred work require later
+  authorization and must not be pooled with this pilot.
 - Cargo-specific statistical estimates require a real bounded Tanker-cargo replay and remain limited until that evidence exists.
 - Exact MAME runtime firing-frequency comparison remains deferred; the default
   approximately 27.34375-Hz shared-opportunity cadence is a project timing

@@ -1939,6 +1939,15 @@ telemetry and all accepted statistical infrastructure remain preserved.
 Pulsar/Fuseball firing-flag interpretation remains deferred, and their gameplay
 behavior was not changed.
 
+The development-only 20-pair statistical pilot and its reporting correction do
+not change production firing behavior. The accepted aggregation correction
+resamples gameplay seed pairs, sorts bootstrap replicate means before
+percentile lookup, and labels paired direction explicitly. It does not make
+pilot intervals arcade-verified. The original Level 1 successful-shot totals
+of 247 at both frequencies also do not imply that Flippers bypassed or were
+independent of the shared firing phase: the pilot separately recorded 2,284
+eligible decisions at 20 Hz and 2,729 at 27.34375 Hz.
+
 Fresh validation passed 81 focused headless/telemetry tests and 55 relevant
 Tanker/Spiker firing tests, and the Release build passed with 0 warnings and
 0 errors. The full suite result was 2,792 passed and 10 known baseline

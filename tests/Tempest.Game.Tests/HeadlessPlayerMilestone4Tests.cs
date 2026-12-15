@@ -208,6 +208,9 @@ public sealed record AdaptivePairedFiringSummary(
     string Species,
     string FlipperOrigin,
     string Metric,
+    string VariantAId,
+    string VariantBId,
+    string DifferenceDirection,
     int PairedSeedCount,
     double? MeanDifference,
     double? MedianDifference,
@@ -216,6 +219,15 @@ public sealed record AdaptivePairedFiringSummary(
     double? Lower95PercentileBootstrap,
     double? Upper95PercentileBootstrap,
     IReadOnlyList<AdaptiveFiringSeedDifference> SeedDifferences);
+
+public sealed record AdaptivePairedDifferenceStatistics(
+    int PairedSeedCount,
+    double? MeanDifference,
+    double? MedianDifference,
+    double? StandardDeviationDifference,
+    double? IqrDifference,
+    double? Lower95PercentileBootstrap,
+    double? Upper95PercentileBootstrap);
 
 public static class AdaptiveFiringAggregation
 {
@@ -306,7 +318,9 @@ public static class AdaptiveFiringAggregation
     public static AdaptivePairedFiringSummary CreatePairedRepeatFireSummary(
         IReadOnlyList<AdaptiveABPair> pairs,
         string species,
-        string flipperOrigin)
+        string flipperOrigin,
+        string? variantAId = null,
+        string? variantBId = null)
     {
         ArgumentNullException.ThrowIfNull(pairs);
         List<AdaptiveFiringSeedDifference> differences = [];
@@ -333,30 +347,79 @@ public static class AdaptiveFiringAggregation
             .Select(difference => difference.Difference)
             .OfType<double>()
             .ToArray();
-        double[] bootstrap = BootstrapPercentileDifferences(
-            defined,
-            samplingSeed: 0x5EED,
-            resamples: 10_000);
-        double? lower = bootstrap.Length == 0
-            ? null
-            : AdaptiveFiringPercentile(bootstrap, 0.025);
-        double? upper = bootstrap.Length == 0
-            ? null
-            : AdaptiveFiringPercentile(bootstrap, 0.975);
-        double[] ordered = defined.Order().ToArray();
+        AdaptivePairedDifferenceStatistics statistics =
+            CalculatePairedDifferenceStatistics(
+                Array.ConvertAll(defined, value => (double?)value),
+                samplingSeed: 0x5EED,
+                resamples: 10_000);
+
+        if (pairs.Count > 0)
+        {
+            variantAId ??= pairs[0].ResultA.VariantId;
+            variantBId ??= pairs[0].ResultB.VariantId;
+        }
+        variantAId ??= "VariantA";
+        variantBId ??= "VariantB";
 
         return new(
             species,
             flipperOrigin,
             "FiredAtLeastOnceThenFiredAgainPercentage",
-            differences.Count(difference => difference.Difference is not null),
+            variantAId,
+            variantBId,
+            $"{variantBId}-Minus-{variantAId}",
+            statistics.PairedSeedCount,
+            statistics.MeanDifference,
+            statistics.MedianDifference,
+            statistics.StandardDeviationDifference,
+            statistics.IqrDifference,
+            statistics.Lower95PercentileBootstrap,
+            statistics.Upper95PercentileBootstrap,
+            Array.AsReadOnly(differences.ToArray()));
+    }
+
+    public static AdaptivePairedDifferenceStatistics
+        CalculatePairedDifferenceStatistics(
+            IReadOnlyList<double?> pairedDifferences,
+            int samplingSeed,
+            int resamples)
+    {
+        ArgumentNullException.ThrowIfNull(pairedDifferences);
+        if (samplingSeed < 0)
+            throw new ArgumentOutOfRangeException(nameof(samplingSeed));
+        if (resamples < 1)
+            throw new ArgumentOutOfRangeException(nameof(resamples));
+
+        double[] defined = pairedDifferences
+            .OfType<double>()
+            .ToArray();
+        if (defined.Length == 0)
+        {
+            return new(
+                0,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+        }
+
+        double[] bootstrap = BootstrapPercentileDifferences(
+            defined,
+            samplingSeed,
+            resamples);
+        double[] ordered = defined.Order().ToArray();
+        double[] orderedBootstrap = bootstrap.Order().ToArray();
+
+        return new(
+            defined.Length,
             AdaptiveFiringMean(defined),
             AdaptiveFiringMedian(ordered),
             AdaptiveFiringSampleStandardDeviation(defined),
             AdaptiveFiringIqr(ordered),
-            lower,
-            upper,
-            Array.AsReadOnly(differences.ToArray()));
+            AdaptiveFiringPercentile(orderedBootstrap, 0.025),
+            AdaptiveFiringPercentile(orderedBootstrap, 0.975));
     }
 
     private static double[] BootstrapPercentileDifferences(
@@ -364,8 +427,10 @@ public static class AdaptiveFiringAggregation
         int samplingSeed,
         int resamples)
     {
-        if (values.Count < 2)
+        if (values.Count == 0)
             return [];
+        if (resamples < 1)
+            throw new ArgumentOutOfRangeException(nameof(resamples));
         double[] source = values.ToArray();
         Random random = new(samplingSeed);
         double[] result = new double[resamples];
@@ -691,6 +756,120 @@ public sealed class HeadlessPlayerMilestone4Tests
                 1,
                 AdaptiveSamplingConfiguration.MaximumRequestedRunCount + 1)
                 .Validate());
+    }
+
+    [Fact]
+    public void PilotTankerPairedStatisticsUseVariantBMinusVariantA()
+    {
+        double[] differences =
+        [
+            15.384615, 12.5, 11.111111, 0, 20, 0, 12.5, 12.5, 0, 30,
+            22.222222, 20, 0, 16.666667, 0, 9.090909, 33.333333,
+            14.285714, 14.285714, 28.571429
+        ];
+
+        AdaptivePairedDifferenceStatistics statistics =
+            AdaptiveFiringAggregation.CalculatePairedDifferenceStatistics(
+                Array.ConvertAll(differences, value => (double?)value),
+                0x5EED,
+                10_000);
+
+        Assert.Equal(20, statistics.PairedSeedCount);
+        Assert.Equal(13.6226, statistics.MeanDifference.GetValueOrDefault(), 3);
+        Assert.Equal(13.3929, statistics.MedianDifference.GetValueOrDefault(), 3);
+        Assert.Equal(10.2784,
+            statistics.StandardDeviationDifference.GetValueOrDefault(), 3);
+        Assert.Equal(13.1818, statistics.IqrDifference.GetValueOrDefault(), 3);
+        Assert.Equal(9.2424,
+            statistics.Lower95PercentileBootstrap.GetValueOrDefault(), 3);
+        Assert.Equal(18.0066,
+            statistics.Upper95PercentileBootstrap.GetValueOrDefault(), 3);
+    }
+
+    [Fact]
+    public void PilotSpikerPairedStatisticsUseCorrectedBootstrap()
+    {
+        double[] differences =
+        [
+            20.123839, 16.742081, 37.5, 31.746032, 46.060606, 20,
+            11.004785, 17.647059, 31.111111, 15, 31.25, 29.411765,
+            -3.589744, -35.603715, 17.647059, 53.968254, -34.444444,
+            15.073529, -15.873016, -19.607843
+        ];
+
+        AdaptivePairedDifferenceStatistics statistics =
+            AdaptiveFiringAggregation.CalculatePairedDifferenceStatistics(
+                Array.ConvertAll(differences, value => (double?)value),
+                0x5EED,
+                10_000);
+
+        Assert.Equal(20, statistics.PairedSeedCount);
+        Assert.Equal(14.2584, statistics.MeanDifference.GetValueOrDefault(), 3);
+        Assert.Equal(17.6471, statistics.MedianDifference.GetValueOrDefault(), 3);
+        Assert.Equal(24.6838,
+            statistics.StandardDeviationDifference.GetValueOrDefault(), 3);
+        Assert.Equal(23.7897, statistics.IqrDifference.GetValueOrDefault(), 3);
+        Assert.Equal(3.4233,
+            statistics.Lower95PercentileBootstrap.GetValueOrDefault(), 3);
+        Assert.Equal(24.5121,
+            statistics.Upper95PercentileBootstrap.GetValueOrDefault(), 3);
+    }
+
+    [Fact]
+    public void PairedBootstrapIsReproducibleAndHandlesDirectionAndEdgeCases()
+    {
+        double?[] positive = [10.0, 20.0];
+        double?[] negative = [-10.0, -20.0];
+        double?[] zero = [0.0, 0.0];
+        double?[] missing = [null];
+
+        AdaptivePairedDifferenceStatistics first =
+            AdaptiveFiringAggregation.CalculatePairedDifferenceStatistics(
+                positive, 0x5EED, 10_000);
+        AdaptivePairedDifferenceStatistics repeated =
+            AdaptiveFiringAggregation.CalculatePairedDifferenceStatistics(
+                positive, 0x5EED, 10_000);
+        AdaptivePairedDifferenceStatistics reversed =
+            AdaptiveFiringAggregation.CalculatePairedDifferenceStatistics(
+                negative, 0x5EED, 10_000);
+        AdaptivePairedDifferenceStatistics single =
+            AdaptiveFiringAggregation.CalculatePairedDifferenceStatistics(
+                zero, 0x5EED, 10_000);
+        AdaptivePairedDifferenceStatistics noData =
+            AdaptiveFiringAggregation.CalculatePairedDifferenceStatistics(
+                missing, 0x5EED, 10_000);
+
+        Assert.Equal(first.Lower95PercentileBootstrap,
+            repeated.Lower95PercentileBootstrap);
+        Assert.Equal(first.Upper95PercentileBootstrap,
+            repeated.Upper95PercentileBootstrap);
+        Assert.True(first.MeanDifference > 0);
+        Assert.True(reversed.MeanDifference < 0);
+        Assert.True(first.Lower95PercentileBootstrap <=
+            first.Upper95PercentileBootstrap);
+        Assert.Equal(0.0, single.MeanDifference);
+        Assert.Equal(0.0, single.Lower95PercentileBootstrap);
+        Assert.Equal(0.0, single.Upper95PercentileBootstrap);
+        Assert.Equal(0, noData.PairedSeedCount);
+        Assert.Null(noData.Lower95PercentileBootstrap);
+        Assert.Null(noData.Upper95PercentileBootstrap);
+    }
+
+    [Fact]
+    public void PairedSummaryMetadataPreservesExplicitReversedVariantOrder()
+    {
+        AdaptivePairedFiringSummary summary =
+            AdaptiveFiringAggregation.CreatePairedRepeatFireSummary(
+                Array.Empty<AdaptiveABPair>(),
+                "Tanker",
+                "NotApplicable",
+                "27.34375Hz",
+                "20Hz");
+
+        Assert.Equal("27.34375Hz", summary.VariantAId);
+        Assert.Equal("20Hz", summary.VariantBId);
+        Assert.Equal("20Hz-Minus-27.34375Hz",
+            summary.DifferenceDirection);
     }
 
     [Fact]

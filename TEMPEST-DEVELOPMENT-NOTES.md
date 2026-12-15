@@ -3319,6 +3319,26 @@ infrastructure. Fresh focused validation passed 81 headless/telemetry tests
 and 55 relevant Tanker/Spiker firing tests. A fresh Release build passed with
 0 warnings and 0 errors.
 
+**2026-12-15 statistical reporting correction — ACCEPTED.** The 20-pair
+Level 1 and Level 7 pilot completed 80 simulations without rerunning the
+experiment. The accepted correction keeps gameplay seed pairs as the bootstrap
+resampling unit, sorts replicate means before 2.5%/97.5% lookup, and records
+explicit `VariantB-Minus-VariantA` metadata without reversing arbitrary variant
+order. For 27.34375 Hz minus 20 Hz, corrected Tanker and Spiker 95%
+bootstraps are respectively `+9.2424044705` to `+18.0065566378` percentage
+points and `+3.4232825407` to `+24.5121210392` percentage points. These are
+descriptive C# pilot results, not arcade-verified cadence or equivalence.
+
+The original Level 1 247-shot totals at both frequencies do not establish
+scheduler independence. The pilot retained 2,284 eligible firing decisions at
+20 Hz and 2,729 at 27.34375 Hz. Flippers remain in the shared opportunity
+phase; opportunity timing, random checks, allocations, trajectories, and
+distributions are separate from successful-shot totals.
+
+The original pilot JSON and corrected derived summary remain outside the
+repository in the protected Copilot session-state directories. They were not
+overwritten or used for gameplay reruns.
+
 The full suite passed 2,792 of 2,802 tests. The ten failures are established
 baseline conditions: one Level 3 / ExitZoom accepted-recording mismatch,
 two Level 6 firing tests, five Level 15 Fuseball/identity tests, and two
