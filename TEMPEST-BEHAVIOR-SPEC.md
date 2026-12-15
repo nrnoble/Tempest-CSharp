@@ -1908,6 +1908,29 @@ original arcade briefly replaces a destroyed enemy with a small explosion
 animation. This separate presentation issue is deferred; it was not
 implemented as part of Phase 2.
 
+### Headless Test Player measurement baseline (development-only)
+
+The adaptive headless player and its firing-measurement telemetry are
+development/test infrastructure, not arcade-behavior evidence and not
+production gameplay AI. The implementation provides deterministic fixed-seed
+and randomized seed scenarios, paired A/B support, passive actor/lifetime
+identity, ordinary/cargo Flipper classification, eligible-firing and
+successful-projection accounting, censoring, and firing-specific aggregation.
+It does not tune or establish enemy firing behavior against an arcade target.
+
+Fresh validation passed 81 focused headless/telemetry tests and 55 relevant
+Tanker/Spiker firing tests, and the Release build passed with 0 warnings and
+0 errors. The full suite result was 2,792 passed and 10 known baseline
+failures: one Level 3 / ExitZoom recording mismatch, two Level 6 firing tests,
+five Level 15 Fuseball/identity tests, and two Level 26 cargo reconstruction
+tests. The reconciliation report is the current authority for these baseline
+conditions.
+
+Pulsar and Fuseball adaptive support, visible adaptive play, machine-learning
+attract mode, the 20 Hz/27.34375 Hz statistical experiment, and any
+arcade-fidelity conclusion are deferred. The next authorized work is the
+read-only Atari ROM Flipper firing architecture investigation.
+
 ### Level 5 post-death invalid-direction fix (manually accepted)
 
 **NEAL-OBSERVED / PRODUCTION-LIFECYCLE-REPRODUCED / C# ROOT CAUSE PROVEN /

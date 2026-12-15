@@ -121,6 +121,7 @@ public sealed class TempestGame
     private readonly int level14EnemyShotHoldoffUpdates;
     private readonly float? level14EnemyShotHoldoffRequestedMilliseconds;
     private readonly Queue<Level14TankerFiringDecision> level14TankerFiringTelemetry = new();
+    private List<EnemyActorTelemetryEvent>? enemyActorTelemetryEvents;
     private readonly EnemyFiringOpportunityScheduler enemyFiringOpportunityScheduler;
     private bool enemyFiringOpportunityReady;
     private float pulseZh;
@@ -148,6 +149,8 @@ public sealed class TempestGame
     public ScoreSystem Score { get; } = new();
     public SuperZapperSystem SuperZapper { get; } = new();
     public IReadOnlyList<Shot> Shots => shots;
+    internal bool CanPlayerFire =>
+        shotTimer >= PlayerShotCooldownTicks && shots.Count < MaximumShots;
     public IReadOnlyList<EnemyBullet> EnemyBullets => enemyBullets;
     public IReadOnlyList<Flipper> Flippers => flippers;
     public IReadOnlyList<Egg> Eggs => CurrentLevel.Eggs;
@@ -176,6 +179,9 @@ public sealed class TempestGame
     public double EnemyFiringOpportunityHz => enemyFiringOpportunityScheduler.OpportunityHz;
     public IReadOnlyCollection<Level14TankerFiringDecision>
         Level14TankerFiringTelemetry => level14TankerFiringTelemetry;
+    internal IReadOnlyList<EnemyActorTelemetryEvent> EnemyActorTelemetryEvents =>
+        enemyActorTelemetryEvents ??
+        (IReadOnlyList<EnemyActorTelemetryEvent>)Array.Empty<EnemyActorTelemetryEvent>();
     public bool NaturalProgressionEnabled => naturalProgressionEnabled;
     public LevelApproach? CurrentApproach { get; private set; }
     public bool HurryUp { get; private set; }
@@ -535,13 +541,22 @@ public sealed class TempestGame
                     configuration.FlipperShotHoldoffTicks,
                     configuration.EnemyBulletMovementSpeed,
                     random.Next,
-                    out EnemyBullet? bullet))
+                    out EnemyBullet? bullet,
+                    out EnemyFiringGovernor.FiringAttemptOutcome outcome))
+            {
+                RecordEnemyFiringAttempt(spiker, outcome);
                 continue;
+            }
+
+            RecordEnemyFiringAttempt(
+                spiker,
+                EnemyFiringGovernor.FiringAttemptOutcome.Fired);
 
             EnemyBullet createdBullet = bullet
                 ?? throw new InvalidOperationException("The firing governor reported a shot without a projectile.");
             enemyBullets.Add(createdBullet);
             developmentCollisionOrder.Add(createdBullet);
+            RecordEnemyFired(spiker, createdBullet);
             audioEvents.Play(AudioEvent.EnemyBullet);
         }
     }
@@ -593,6 +608,112 @@ public sealed class TempestGame
     internal void SetAudioEvents(IAudioEvents audioEvents) =>
         this.audioEvents = audioEvents ??
             throw new ArgumentNullException(nameof(audioEvents));
+
+    internal void EnableEnemyActorTelemetryCapture()
+    {
+        if (simulationUpdate != 0)
+            throw new InvalidOperationException(
+                "Enemy actor telemetry must be enabled before simulation starts.");
+        enemyActorTelemetryEvents = [];
+    }
+
+    private void RecordEnemyFired(Enemy actor, EnemyBullet projectile)
+    {
+        enemyActorTelemetryEvents?.Add(new EnemyActorTelemetryEvent(
+            simulationUpdate,
+            EnemyActorTelemetryEventKind.Fired,
+            actor,
+            projectile,
+            null,
+            EnemyFiringOpportunityHz));
+    }
+
+    private void RecordEnemyFiringAttempt(
+        Enemy actor,
+        EnemyFiringGovernor.FiringAttemptOutcome outcome)
+    {
+        if (enemyActorTelemetryEvents is null)
+            return;
+
+        EnemyActorTelemetryEventKind kind = outcome switch
+        {
+            EnemyFiringGovernor.FiringAttemptOutcome.Ineligible =>
+                EnemyActorTelemetryEventKind.FiringOpportunityIneligible,
+            EnemyFiringGovernor.FiringAttemptOutcome.EligibleRandomCheckRejected =>
+                EnemyActorTelemetryEventKind.FiringRandomCheckRejected,
+            EnemyFiringGovernor.FiringAttemptOutcome.ProjectileAllocationRejected =>
+                EnemyActorTelemetryEventKind.ProjectileAllocationRejected,
+            EnemyFiringGovernor.FiringAttemptOutcome.Fired =>
+                EnemyActorTelemetryEventKind.EligibleFiringDecision,
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome))
+        };
+
+        if (outcome != EnemyFiringGovernor.FiringAttemptOutcome.Ineligible)
+        {
+            enemyActorTelemetryEvents.Add(new EnemyActorTelemetryEvent(
+                simulationUpdate,
+                EnemyActorTelemetryEventKind.EligibleFiringDecision,
+                actor,
+                null,
+                null,
+                EnemyFiringOpportunityHz));
+        }
+
+        if (kind != EnemyActorTelemetryEventKind.EligibleFiringDecision)
+        {
+            enemyActorTelemetryEvents.Add(new EnemyActorTelemetryEvent(
+                simulationUpdate,
+                kind,
+                actor,
+                null,
+                null,
+                EnemyFiringOpportunityHz));
+        }
+    }
+
+    private void RecordEnemyLifetimeEnded(
+        Enemy actor,
+        EnemyLifetimeTerminationReason reason)
+    {
+        if (actor is not (Tanker or Spiker or Flipper))
+            return;
+        enemyActorTelemetryEvents?.Add(new EnemyActorTelemetryEvent(
+            simulationUpdate,
+            EnemyActorTelemetryEventKind.LifetimeEnded,
+            actor,
+            null,
+            reason,
+            EnemyFiringOpportunityHz));
+    }
+
+    private void RecordEnemyLifetimesInterruptedByPlayerDeath()
+    {
+        foreach (Flipper flipper in flippers)
+            RecordEnemyLifetimeEnded(
+                flipper,
+                EnemyLifetimeTerminationReason.PlayerDeathReconstructionInterrupted);
+        foreach (Tanker tanker in tankers)
+            RecordEnemyLifetimeEnded(
+                tanker,
+                EnemyLifetimeTerminationReason.PlayerDeathReconstructionInterrupted);
+        foreach (Spiker spiker in spikers)
+            RecordEnemyLifetimeEnded(
+                spiker,
+                EnemyLifetimeTerminationReason.PlayerDeathReconstructionInterrupted);
+    }
+
+    private void RecordEnemyLifetimesEndedByGameOver()
+    {
+        foreach (Flipper flipper in flippers)
+            RecordEnemyLifetimeEnded(
+                flipper, EnemyLifetimeTerminationReason.GameOver);
+        foreach (Tanker tanker in tankers)
+            RecordEnemyLifetimeEnded(
+                tanker, EnemyLifetimeTerminationReason.GameOver);
+        foreach (Spiker spiker in spikers)
+            RecordEnemyLifetimeEnded(
+                spiker, EnemyLifetimeTerminationReason.GameOver);
+    }
 
     private static Random CreateStartupRandom(
         GameplayStartupConfiguration startupConfiguration)
@@ -805,6 +926,7 @@ public sealed class TempestGame
         SuperZapper.Reset();
         ResetPlayerPosition();
         shots.Clear();
+        RecordEnemyLifetimesInterruptedByPlayerDeath();
         enemyBullets.Clear();
         flippers.Clear();
         shotReleasedCargoPendingActivation.Clear();
@@ -890,6 +1012,7 @@ public sealed class TempestGame
             ValidateLevel3WaveRepresentation();
             ResetPlayerPosition();
             shots.Clear();
+            RecordEnemyLifetimesInterruptedByPlayerDeath();
             enemyBullets.Clear();
             flippers.Clear();
             shotReleasedCargoPendingActivation.Clear();
@@ -927,6 +1050,7 @@ public sealed class TempestGame
 
         ResetPlayerPosition();
         shots.Clear();
+        RecordEnemyLifetimesInterruptedByPlayerDeath();
         enemyBullets.Clear();
         flippers.Clear();
         shotReleasedCargoPendingActivation.Clear();
@@ -976,6 +1100,7 @@ public sealed class TempestGame
         gameOverDisplayTimeCounter = 0x20;
         GameOverEffect.Reset();
         shots.Clear();
+        RecordEnemyLifetimesEndedByGameOver();
         enemyBullets.Clear();
         flippers.Clear();
         shotReleasedCargoPendingActivation.Clear();
@@ -1143,6 +1268,8 @@ public sealed class TempestGame
 
             Flipper flipper = flippers[flipperIndex];
             enemyDestructionEffects.Add(flipper.EdgeIndex, flipper.Height);
+            RecordEnemyLifetimeEnded(
+                flipper, EnemyLifetimeTerminationReason.DestroyedByPlayerShot);
             flippers.RemoveAt(flipperIndex);
             developmentCollisionOrder.Remove(flipper);
             CurrentLevel.RecordEnemyDestroyed();
@@ -3089,6 +3216,8 @@ public sealed class TempestGame
                     return true;
                 case Spiker spiker when spiker.IsHitBy(shot):
                     enemyDestructionEffects.Add(spiker.EdgeIndex, spiker.Height);
+                    RecordEnemyLifetimeEnded(
+                        spiker, EnemyLifetimeTerminationReason.DestroyedByPlayerShot);
                     spikers.Remove(spiker);
                     developmentCollisionOrder.Remove(spiker);
                     if (CurrentLevel.UsesProductionLedger)
@@ -3106,6 +3235,8 @@ public sealed class TempestGame
                     return true;
                 case Tanker tanker when tanker.IsHitBy(shot):
                     enemyDestructionEffects.Add(tanker.EdgeIndex, tanker.Height);
+                    RecordEnemyLifetimeEnded(
+                        tanker, EnemyLifetimeTerminationReason.DestroyedByPlayerShot);
                     tankers.Remove(tanker);
                     developmentCollisionOrder.Remove(tanker);
                     if (!CurrentLevel.UsesProductionLedger)
@@ -3118,6 +3249,8 @@ public sealed class TempestGame
                     return true;
                 case Flipper flipper when flipper.IsHitBy(shot):
                     enemyDestructionEffects.Add(flipper.EdgeIndex, flipper.Height);
+                    RecordEnemyLifetimeEnded(
+                        flipper, EnemyLifetimeTerminationReason.DestroyedByPlayerShot);
                     flippers.Remove(flipper);
                     developmentCollisionOrder.Remove(flipper);
                     if (CurrentLevel.UsesProductionLedger && flipper.IsTankerCargo)
@@ -3155,6 +3288,8 @@ public sealed class TempestGame
             Spiker spiker = spikers[index];
             if (spiker.AdvanceZapTimer())
             {
+                RecordEnemyLifetimeEnded(
+                    spiker, EnemyLifetimeTerminationReason.DestroyedBySuperZapper);
                 spikers.RemoveAt(index--);
                 developmentCollisionOrder.Remove(spiker);
                 if (CurrentLevel.UsesProductionLedger)
@@ -3180,6 +3315,7 @@ public sealed class TempestGame
                  !CurrentLevel.Configuration.UsesLevel26RomWavePolicy &&
                  !CurrentLevel.Configuration.UsesLevel27RomWavePolicy) ||
                 enemyBullets.Count < CurrentLevel.Configuration.MaximumActiveEnemyShots;
+            SpikerState stateBeforeUpdate = spiker.State;
             EnemyBullet? bullet = spiker.Update(CurrentLevel,
                 () => random.NextDouble() * 120 > 88,
                 enemyBulletsTest ||
@@ -3202,8 +3338,14 @@ public sealed class TempestGame
                 // tick. It remains independent of the Spiker's retreat/removal lifecycle.
                 enemyBullets.Add(bullet);
                 developmentCollisionOrder.Add(bullet);
+                RecordEnemyFired(spiker, bullet);
                 audioEvents.Play(AudioEvent.EnemyBullet);
             }
+
+            if (stateBeforeUpdate != SpikerState.ReturnedToReserve &&
+                spiker.State == SpikerState.ReturnedToReserve)
+                RecordEnemyLifetimeEnded(
+                    spiker, EnemyLifetimeTerminationReason.ReturnedToReserve);
 
             if (spiker.State != SpikerState.ReturnedToReserve)
                 continue;
@@ -3666,6 +3808,8 @@ public sealed class TempestGame
             Tanker tanker = tankers[index];
             if (tanker.AdvanceZapTimer())
             {
+                RecordEnemyLifetimeEnded(
+                    tanker, EnemyLifetimeTerminationReason.DestroyedBySuperZapper);
                 tankers.RemoveAt(index--);
                 developmentCollisionOrder.Remove(tanker);
                 if (!CurrentLevel.UsesProductionLedger)
@@ -3805,7 +3949,9 @@ public sealed class TempestGame
                         configuration.FlipperShotHoldoffTicks,
                         configuration.EnemyBulletMovementSpeed,
                         random.Next,
-                        out bullet);
+                        out bullet,
+                        out EnemyFiringGovernor.FiringAttemptOutcome outcome);
+                    RecordEnemyFiringAttempt(tanker, outcome);
                 }
             }
             else
@@ -3823,12 +3969,15 @@ public sealed class TempestGame
                 // Tanker afterwards: destroying or releasing the Tanker never removes it.
                 enemyBullets.Add(bullet);
                 developmentCollisionOrder.Add(bullet);
+                RecordEnemyFired(tanker, bullet);
                 audioEvents.Play(AudioEvent.EnemyBullet);
             }
 
             if (result != TankerUpdateResult.NaturalCargoRelease)
                 continue;
 
+            RecordEnemyLifetimeEnded(
+                tanker, EnemyLifetimeTerminationReason.NaturalCargoRelease);
             tankers.RemoveAt(index--);
             developmentCollisionOrder.Remove(tanker);
             if (!CurrentLevel.UsesProductionLedger)
@@ -4092,6 +4241,8 @@ public sealed class TempestGame
             Flipper flipper = flippers[index];
             if (flipper.AdvanceZapTimer())
             {
+                RecordEnemyLifetimeEnded(
+                    flipper, EnemyLifetimeTerminationReason.DestroyedBySuperZapper);
                 flippers.RemoveAt(index--);
                 developmentCollisionOrder.Remove(flipper);
                 if (CurrentLevel.UsesProductionLedger)
@@ -4176,26 +4327,50 @@ public sealed class TempestGame
         foreach (Flipper flipper in flippers)
         {
             if (flipper.Height > MaximumEnemyFiringHeight)
+            {
+                RecordEnemyFiringAttempt(
+                    flipper,
+                    EnemyFiringGovernor.FiringAttemptOutcome.Ineligible);
                 continue;
+            }
 
             // ROM decrements an eligible enemy's delay before checking its between-segments flag.
             if (!flipper.AdvanceShotDelay() || flipper.State == FlipperState.Flipping)
+            {
+                RecordEnemyFiringAttempt(
+                    flipper,
+                    EnemyFiringGovernor.FiringAttemptOutcome.Ineligible);
                 continue;
+            }
 
             int activeShots = enemyBullets.Count;
             int threshold = EnemyFiringGovernor.PressureThresholdFor(activeShots);
             if (random.Next(0, 256) < threshold)
+            {
+                RecordEnemyFiringAttempt(
+                    flipper,
+                    EnemyFiringGovernor.FiringAttemptOutcome.EligibleRandomCheckRejected);
                 continue;
+            }
 
             // The arcade tests probability before looking for a free shot slot; rejection stays ready.
             if (activeShots >= shotCapacity)
+            {
+                RecordEnemyFiringAttempt(
+                    flipper,
+                    EnemyFiringGovernor.FiringAttemptOutcome.ProjectileAllocationRejected);
                 continue;
+            }
 
             EnemyBullet bullet = new(
                 flipper.EdgeIndex, flipper.Height, configuration.EnemyBulletMovementSpeed);
             enemyBullets.Add(bullet);
             developmentCollisionOrder.Add(bullet);
             flipper.ReloadShotDelay(shotHoldoff);
+            RecordEnemyFiringAttempt(
+                flipper,
+                EnemyFiringGovernor.FiringAttemptOutcome.Fired);
+            RecordEnemyFired(flipper, bullet);
             audioEvents.Play(AudioEvent.EnemyBullet);
         }
     }
@@ -4312,6 +4487,8 @@ public sealed class TempestGame
             switch (enemy)
             {
                 case Flipper flipper:
+                    RecordEnemyLifetimeEnded(
+                        flipper, EnemyLifetimeTerminationReason.ReachedRim);
                     flippers.Remove(flipper);
                     if (tankerTest)
                     {
@@ -4328,10 +4505,14 @@ public sealed class TempestGame
                     break;
                 case Tanker tanker:
                     tankers.Remove(tanker);
+                    RecordEnemyLifetimeEnded(
+                        tanker, EnemyLifetimeTerminationReason.ReachedRim);
                     ResolveOriginalSlotRimCleared(tanker.OriginalSlotId);
                     break;
                 case Spiker spiker:
                     spikers.Remove(spiker);
+                    RecordEnemyLifetimeEnded(
+                        spiker, EnemyLifetimeTerminationReason.ReachedRim);
                     CurrentLevel.RecordEnemyRimCleared();
                     break;
                 case Fuseball fuseball:
@@ -4573,10 +4754,14 @@ public sealed class TempestGame
             {
                 case Tanker tanker:
                     tankers.Remove(tanker);
+                    RecordEnemyLifetimeEnded(
+                        tanker, EnemyLifetimeTerminationReason.ReachedRim);
                     ledger.MarkOriginalRimCleared(tanker.OriginalSlotId);
                     break;
                 case Spiker spiker:
                     spikers.Remove(spiker);
+                    RecordEnemyLifetimeEnded(
+                        spiker, EnemyLifetimeTerminationReason.ReachedRim);
                     ledger.MarkOriginalRimCleared(spiker.OriginalSlotId);
                     break;
                 case Fuseball fuseball:
@@ -4594,11 +4779,15 @@ public sealed class TempestGame
                         ledger.MarkOriginalRimCleared(pulsar.OriginalSlotId);
                     break;
                 case Flipper flipper when flipper.IsTankerCargo:
+                    RecordEnemyLifetimeEnded(
+                        flipper, EnemyLifetimeTerminationReason.ReachedRim);
                     flippers.Remove(flipper);
                     ledger.MarkCargoRimCleared(flipper.CargoUnitId);
                     level7DeepCargoDirections.Remove(flipper.CargoUnitId);
                     break;
                 case Flipper flipper:
+                    RecordEnemyLifetimeEnded(
+                        flipper, EnemyLifetimeTerminationReason.ReachedRim);
                     flippers.Remove(flipper);
                     ledger.MarkOriginalRimCleared(flipper.OriginalSlotId);
                     break;

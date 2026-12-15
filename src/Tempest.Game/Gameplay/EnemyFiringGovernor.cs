@@ -7,6 +7,14 @@ internal static class EnemyFiringGovernor
     // PROJECT TRANSLATION: ROM along >= $30 maps to host Height <= 343.
     internal const int MaximumFiringHeight = 343;
 
+    internal enum FiringAttemptOutcome
+    {
+        Ineligible,
+        EligibleRandomCheckRejected,
+        ProjectileAllocationRejected,
+        Fired
+    }
+
     internal static int PressureThresholdFor(int activeShotCount)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(activeShotCount);
@@ -26,6 +34,35 @@ internal static class EnemyFiringGovernor
         Func<int, int, int> nextRandom,
         out EnemyBullet? bullet)
     {
+        return TryFire(
+            lifecycleEligible,
+            height,
+            edgeIndex,
+            advanceShotDelay,
+            reloadShotDelay,
+            activeShotCount,
+            shotCapacity,
+            shotHoldoffTicks,
+            projectileSpeed,
+            nextRandom,
+            out bullet,
+            out _);
+    }
+
+    internal static bool TryFire(
+        bool lifecycleEligible,
+        float height,
+        int edgeIndex,
+        Func<bool> advanceShotDelay,
+        Action<int> reloadShotDelay,
+        int activeShotCount,
+        int shotCapacity,
+        int shotHoldoffTicks,
+        float projectileSpeed,
+        Func<int, int, int> nextRandom,
+        out EnemyBullet? bullet,
+        out FiringAttemptOutcome outcome)
+    {
         ArgumentNullException.ThrowIfNull(advanceShotDelay);
         ArgumentNullException.ThrowIfNull(reloadShotDelay);
         ArgumentNullException.ThrowIfNull(nextRandom);
@@ -34,18 +71,26 @@ internal static class EnemyFiringGovernor
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shotHoldoffTicks);
 
         bullet = null;
+        outcome = FiringAttemptOutcome.Ineligible;
         if (!lifecycleEligible || height <= 0 || height > MaximumFiringHeight ||
             !advanceShotDelay())
             return false;
 
         if (nextRandom(0, 256) < PressureThresholdFor(activeShotCount))
+        {
+            outcome = FiringAttemptOutcome.EligibleRandomCheckRejected;
             return false;
+        }
 
         if (activeShotCount >= shotCapacity)
+        {
+            outcome = FiringAttemptOutcome.ProjectileAllocationRejected;
             return false;
+        }
 
         bullet = new EnemyBullet(edgeIndex, height, projectileSpeed);
         reloadShotDelay(shotHoldoffTicks);
+        outcome = FiringAttemptOutcome.Fired;
         return true;
     }
 }

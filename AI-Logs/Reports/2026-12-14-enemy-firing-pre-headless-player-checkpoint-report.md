@@ -241,9 +241,28 @@ unstaged so the task still creates exactly one commit and does not amend it.
 
 ## Post-commit verification
 
-**Pending commit.** Record the full hash, current branch and upstream,
-`git status --short --branch`, staged/index state, tracked and untracked
-worktree state, and protected-recording status here after the one local commit.
+- Full commit: `282992d4dee502192f92279a7fd30c0eb929cbd2`
+- Subject: `Checkpoint enemy-firing candidate before headless-player work`
+- Exact local commit command result: `33 files changed, 5397 insertions(+), 185 deletions(-)`.
+- Current branch: `master`
+- Configured upstream: `origin/master`
+- Local comparison with the existing upstream-tracking ref: 0 behind, 1 ahead.
+  No fetch was run.
+- The protected recording path is absent from both the checkpoint commit's
+  changed paths and the index. It was not modified by this task.
+- No push command was issued; no remote branch was created.
 
-**NO PUSH is authorized or performed.** The required final disposition is
-**LOCAL CHECKPOINT ONLY — NOT PUSHED**.
+The index is clean. The only tracked worktree changes are the pre-existing
+unrelated `.gitignore` edit and this report's post-commit verification
+append. The report append is intentionally unstaged: the report must record
+the resulting hash, and including that hash in the same commit would change
+the hash. Leaving this append local preserves the requirement for exactly one
+commit and no amend. No firing source or test change remains unstaged.
+
+Untracked local material remains unchanged: `.cursor/mcp.json`; the historical
+AI-Logs paths listed under **Other AI-Logs**; `screenshot000.png` through
+`screenshot004.png`; and the listed files under
+`tests/Tempest.Game.Tests/TestResults/`. None is staged or committed.
+
+**NO PUSH occurred.** Final disposition: **LOCAL CHECKPOINT ONLY — NOT
+PUSHED**. Firing cadence remains unresolved and not manually accepted.
