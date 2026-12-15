@@ -118,8 +118,6 @@ Spikers. ROM behavior is not claimed as known in this closeout.
 - The protected TEMP and UserData directories and gameplay recordings were
   preserved and were not staged.
 
-A small follow-up commit will finalize this closeout report's post-push facts.
-
 ## H. Deferred work
 
 - Atari ROM Flipper firing architecture investigation.
