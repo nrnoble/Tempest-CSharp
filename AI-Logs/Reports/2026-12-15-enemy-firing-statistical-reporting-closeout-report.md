@@ -96,14 +96,16 @@ this formal-closeout prompt under `AI-Logs/Prompts/`.
 - Starting HEAD: `f4dd07dd33c25ab7dff388e3f096753389a9b709`
 - Branch: `master`
 - Remote/upstream: `origin/master` on `origin`
-- Commit hash: pending
-- Push confirmation: pending
-- Committed file inventory: pending
+- Primary accepted-implementation commit:
+  `268e51bfd06b53e1bd90dda69cf7f9603584e51a`
+- Push confirmation: `git push origin master` succeeded:
+  `f4dd07d..268e51b master -> master`
+- Committed file inventory: the 12 authorized statistical correction,
+  documentation, prompt, and report files listed in the staged review.
 
-Selective staging and commit/push remain subject to a successful final diff
-review. Pre-existing `.gitignore`, `.cursor/`, screenshots, TestResults,
+Pre-existing `.gitignore`, `.cursor/`, screenshots, TestResults,
 protected TEMP/UserData material, unrelated AI logs, and session-state files
-will remain outside the accepted checkpoint unless separately authorized.
+remain outside the accepted checkpoint unless separately authorized.
 
 ## H. Deferred work
 
