@@ -108,9 +108,17 @@ Preserved:
 ## G. Git closeout
 
 - Starting HEAD: `12703b7be50d1aa5345f34aff44df5f944818a7e`
-- Implementation commit: recorded post-push in the final closeout update
+- Implementation commit: `f92714e153ec325d0fe03655554cff52148a84b5`
 - Branch: `master`
 - Tracked upstream: `origin/master`
+- Remote: `https://github.com/nrnoble/Tempest-CSharp.git`
+- Push result: `12703b7..f92714e master -> master`
+- Local HEAD and `origin/master`: identical at the implementation commit
+- Remaining tracked worktree:
+  - `.gitignore` modification remains pre-existing and uncommitted
+- Remaining unrelated untracked work includes `.cursor/`, existing dated
+  AI-Logs, screenshots, and `tests/Tempest.Game.Tests/TestResults/`
+- No protected TEMP/UserData or gameplay recording material was committed
 - Pre-existing `.gitignore` modification: not staged or committed
 - Protected TEMP/UserData, screenshot, `.cursor`, ROM, and recording material:
   preserved and not committed
