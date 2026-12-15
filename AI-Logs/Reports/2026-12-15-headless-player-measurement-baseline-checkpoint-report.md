@@ -2,7 +2,7 @@
 
 ## A. Executive disposition
 
-**COMPLETE - PENDING FINAL COMMIT/PUSH VERIFICATION**
+**COMPLETE**
 
 The accepted Headless Test Player measurement infrastructure is ready to serve
 as the baseline for future firing-system investigations. This closeout is
@@ -100,15 +100,25 @@ Spikers. ROM behavior is not claimed as known in this closeout.
 
 ## G. Git checkpoint
 
-The first checkpoint commit and push facts will be recorded here after the
-Git checkpoint is created.
-
-- Commit hash: pending final checkpoint verification
+- Commit: `3d3149abaf10a1dd99a96366c3b33e259a473146`
+- Subject: `Checkpoint accepted headless player measurement infrastructure`
 - Branch: `master`
+- Upstream: `origin/master`
 - Remote: `origin`
-- Push status: pending
-- Staged/index state: to be verified before commit
-- Remaining unrelated work: to be preserved
+- Push command: `git push origin master`
+- Push result: `b513df6..3d3149a master -> master`
+- Post-push local HEAD: `3d3149abaf10a1dd99a96366c3b33e259a473146`
+- Staged/index state: the checkpoint commit is committed; no staged files
+  remain after the commit.
+- Tracked worktree: `.gitignore` remains intentionally modified.
+- Remaining intentional untracked work: `.cursor/`, unrelated 2026-12-04,
+  2026-12-08, and 2026-12-13 AI-Logs, screenshots
+  `screenshot000.png` through `screenshot004.png`, and
+  `tests/Tempest.Game.Tests/TestResults/`.
+- The protected TEMP and UserData directories and gameplay recordings were
+  preserved and were not staged.
+
+A small follow-up commit will finalize this closeout report's post-push facts.
 
 ## H. Deferred work
 
