@@ -284,11 +284,16 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
         Assert.True(game.CurrentLevel.Configuration.UsesLevel7SpikerFiringPolicy);
     }
 
-    [Fact]
-    public void EnablingActorTelemetryPreservesFixedSeedGameplayAndRandomConsumption()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    public void EnablingActorTelemetryPreservesLevelGameplayAndRandomConsumption(
+        int displayedLevel)
     {
-        PassivityRun disabled = RunPassivityProbe(captureTelemetry: false);
-        PassivityRun enabled = RunPassivityProbe(captureTelemetry: true);
+        PassivityRun disabled =
+            RunPassivityProbe(displayedLevel, captureTelemetry: false);
+        PassivityRun enabled =
+            RunPassivityProbe(displayedLevel, captureTelemetry: true);
 
         Assert.Equal(disabled.RandomCallCounts, enabled.RandomCallCounts);
         Assert.Equal(disabled.GameplayFrames, enabled.GameplayFrames);
@@ -495,11 +500,13 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
                 $"Test collection '{name}' is null."));
     }
 
-    private static PassivityRun RunPassivityProbe(bool captureTelemetry)
+    private static PassivityRun RunPassivityProbe(
+        int displayedLevel,
+        bool captureTelemetry)
     {
         CountingRandom random = new(4225);
         TempestGame game = new(
-            LevelConfiguration.Level7Production,
+            startingProductionLevel: displayedLevel,
             random: random);
         if (captureTelemetry)
             game.EnableEnemyActorTelemetryCapture();

@@ -55,7 +55,7 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "  --pulsar-cycle-ms <value> sets the total Pulsar global cycle for production Levels 17-99 or Level 200.\n" +
         "  --pulsar-hazard-ms <value> sets the destructive interval for that production/session cycle.\n" +
         "  --pulsar-audio-rate <value> changes only complete pulse.wav playback for Levels 17-99 or 200.\n" +
-        "  --enemy-firing-hz <value> sets the candidate fixed-step Tanker/Spiker firing-opportunity cadence; default 27.34375 Hz is PROJECT TRANSLATION, not an arcade/MAME measurement.\n" +
+        "  --enemy-firing-hz <value> sets the candidate shared Flipper/Tanker/Spiker firing-opportunity cadence; default 27.34375 Hz is PROJECT TRANSLATION, not an arcade/MAME measurement.\n" +
         "  --level14-rom-enemy-firing enables the DEVELOPMENT-ONLY Level 14 ROM-shaped Tanker firing governor; requires --level 14 or --start-level 14.\n" +
         "  --level14-enemy-shot-holdoff-ms <value> quantizes the successful-shot recharge for that diagnostic (default 683.333 ms / 41 updates).\n" +
         "  Ready comparisons: --start-level 14 --level14-rom-enemy-firing --level14-enemy-shot-holdoff-ms 683.333\n" +

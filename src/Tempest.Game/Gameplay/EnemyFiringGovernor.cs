@@ -61,7 +61,8 @@ internal static class EnemyFiringGovernor
         float projectileSpeed,
         Func<int, int, int> nextRandom,
         out EnemyBullet? bullet,
-        out FiringAttemptOutcome outcome)
+        out FiringAttemptOutcome outcome,
+        bool stateEligibleAfterDelay = true)
     {
         ArgumentNullException.ThrowIfNull(advanceShotDelay);
         ArgumentNullException.ThrowIfNull(reloadShotDelay);
@@ -73,7 +74,7 @@ internal static class EnemyFiringGovernor
         bullet = null;
         outcome = FiringAttemptOutcome.Ineligible;
         if (!lifecycleEligible || height <= 0 || height > MaximumFiringHeight ||
-            !advanceShotDelay())
+            !advanceShotDelay() || !stateEligibleAfterDelay)
             return false;
 
         if (nextRandom(0, 256) < PressureThresholdFor(activeShotCount))

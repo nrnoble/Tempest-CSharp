@@ -250,7 +250,7 @@ public sealed class Level18ProductionTests
         for (int index = 0; index < Level18WaveSelection.DefaultMaximumActiveEnemyShots; index++)
             bullets.Add(new EnemyBullet(index, 20));
 
-        InvokePrivate(game, "UpdateTankers");
+        UpdateTankersAndSharedFiring(game);
         Assert.Collection(bullets,
             bullet => Assert.Equal(20, bullet.Height),
             bullet => Assert.Equal(20, bullet.Height),
@@ -259,7 +259,7 @@ public sealed class Level18ProductionTests
         Assert.Equal(0, tanker.ShotDelayTicks);
 
         bullets.Clear();
-        InvokePrivate(game, "UpdateTankers");
+        UpdateTankersAndSharedFiring(game);
         Assert.Single(bullets);
         Assert.Equal(29, tanker.ShotDelayTicks);
         Assert.Equal(0, tanker.BulletTimer);
@@ -267,10 +267,10 @@ public sealed class Level18ProductionTests
         float firstShotHeight = bullets[0].Height;
 
         for (int tick = 0; tick < 29; tick++)
-            InvokePrivate(game, "UpdateTankers");
+            UpdateTankersAndSharedFiring(game);
         Assert.Single(bullets);
         Assert.Equal(0, tanker.ShotDelayTicks);
-        InvokePrivate(game, "UpdateTankers");
+        UpdateTankersAndSharedFiring(game);
         Assert.Collection(bullets,
             bullet => Assert.Equal(firstShotHeight, bullet.Height),
             bullet => Assert.Equal(tanker.Height, bullet.Height));
@@ -789,6 +789,12 @@ public sealed class Level18ProductionTests
             ?? throw new InvalidOperationException($"Private list '{fieldName}' was not found.");
         return (List<T>)(field.GetValue(instance)
             ?? throw new InvalidOperationException($"Private list '{fieldName}' was not initialized."));
+    }
+
+    private static void UpdateTankersAndSharedFiring(TempestGame game)
+    {
+        InvokePrivate(game, "UpdateTankers");
+        InvokePrivate(game, "UpdateSharedEnemyFiringPhase");
     }
 
     private static object? InvokePrivate(

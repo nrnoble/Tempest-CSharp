@@ -110,7 +110,8 @@ public sealed class Level1ProductionEnemyBulletRenderingTests
     [Fact]
     public void SeparateEnemyBulletsTestKeepsItsExistingPresentation()
     {
-        TempestGame legacy = new(random: new FiringRandom(), enemyBulletsTest: true);
+        TempestGame legacy = new(random: new FiringRandom(), enemyBulletsTest: true,
+            enemyFiringOpportunityHz: 60);
         TempestGame baseline = CreateGame();
         MakeStartingEggsReady(legacy);
         MakeStartingEggsReady(baseline);
@@ -297,7 +298,8 @@ public sealed class Level1ProductionEnemyBulletRenderingTests
     }
 
     private static TempestGame CreateGame(IAudioEvents? audio = null) =>
-        new(random: new FiringRandom(), audioEvents: audio);
+        new(random: new FiringRandom(), audioEvents: audio,
+            enemyFiringOpportunityHz: 60);
 
     private static void MakeStartingEggsReady(TempestGame game)
     {

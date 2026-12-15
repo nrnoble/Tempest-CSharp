@@ -1069,6 +1069,12 @@ unchanged by this calibration.
   pivots, rim pursuit, death/re-entry, progression, and Level 5 behavior
   remain unchanged. No new issues were observed. This is Neal's visible
   gameplay acceptance, not manual verification of numeric ROM constants.
+- **SHARED FIRING CLOSEOUT — 2026-12-15 / MANUAL ACCEPTANCE — PASS** — Neal
+  manually accepted the shared enemy-firing correction. He reported no new bugs
+  and no observed regressions, and rated the resulting firing behavior as
+  improved compared with the beginning of the Tanker/Flipper firing
+  investigation. Exact MAME frequency or statistical equivalence remains
+  unquantified and is not claimed.
 - **REFERENCE VERIFIED (Atari ROM)** — The global `enm_shoot` phase runs after
   enemy movement and existing-shot movement. A newly initialized enemy has
   `shot_delay = 0`; eligible enemies decrement it before the between-segments
@@ -1917,6 +1923,21 @@ and randomized seed scenarios, paired A/B support, passive actor/lifetime
 identity, ordinary/cargo Flipper classification, eligible-firing and
 successful-projection accounting, censoring, and firing-specific aggregation.
 It does not tune or establish enemy firing behavior against an arcade target.
+
+The accepted 2026-12-15 shared enemy-firing correction integrates ordinary
+Flippers, Tankers, and production Spikers into one
+`EnemyFiringOpportunityScheduler` phase. It reuses `EnemyFiringGovernor`,
+per-actor delay state, shared projectile capacity, random-pressure thresholds,
+random-before-capacity ordering, and one gameplay RNG stream. The C# actor
+evaluation order is Tankers, Flippers, then Spikers as an explicitly classified
+project translation; ROM-backed evidence establishes the shared phase but does
+not establish this C# species ordering or exact ROM-slot mapping.
+
+The default approximately 27.34375-Hz opportunity cadence remains a project
+timing translation rather than an instrumented MAME frequency. Passive
+telemetry and all accepted statistical infrastructure remain preserved.
+Pulsar/Fuseball firing-flag interpretation remains deferred, and their gameplay
+behavior was not changed.
 
 Fresh validation passed 81 focused headless/telemetry tests and 55 relevant
 Tanker/Spiker firing tests, and the Release build passed with 0 warnings and

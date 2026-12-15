@@ -138,9 +138,14 @@ public sealed class LevelConfigurationTests
             game.RunOneStep();
         MakeReady(game.Eggs[0], game.CurrentLevel);
         game.RunOneStep();
+        Flipper flipper = Assert.Single(game.Flippers);
+        Assert.Empty(game.EnemyBullets);
+        Assert.Equal(0, flipper.ShotDelayTicks);
+        for (int tick = 0; tick < 100 && game.EnemyBullets.Count == 0; tick++)
+            game.RunOneStep();
 
         Assert.False(game.EnemyBulletsTest);
-        Assert.Equal(77, Assert.Single(game.Flippers).ShotDelayTicks);
+        Assert.Equal(77, flipper.ShotDelayTicks);
         Assert.Single(game.EnemyBullets);
     }
 

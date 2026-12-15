@@ -361,7 +361,8 @@ public sealed class Level2CanFlipTests
     public void FlipperStartsFiringReadyWithoutChangingMovementRandomOrder(bool bullets)
     {
         RecordingRandom random = new();
-        TempestGame game = new(level2Test: true, enemyBulletsTest: bullets, random: random);
+        TempestGame game = new(level2Test: true, enemyBulletsTest: bullets, random: random,
+            enemyFiringOpportunityHz: 60);
         Egg egg = game.Eggs[0];
         MakeReady(egg, game.CurrentLevel);
         game.Player.ResetPosition(egg.EdgeIndex);
@@ -387,7 +388,8 @@ public sealed class Level2CanFlipTests
     public void SimulationMovementDoesNotRedirectActiveOrSubsequentBelowRimTransitions(bool bullets)
     {
         RecordingRandom random = new();
-        TempestGame game = new(level2Test: true, enemyBulletsTest: bullets, random: random);
+        TempestGame game = new(level2Test: true, enemyBulletsTest: bullets, random: random,
+            enemyFiringOpportunityHz: 60);
         Egg egg = game.Eggs[0];
         MakeReady(egg, game.CurrentLevel);
         game.Player.ResetPosition(game.CurrentLevel.NextEdge(egg.EdgeIndex));

@@ -117,7 +117,9 @@ public sealed class ArcadeFlipperFiringTests
     [Fact]
     public void Level2LaneChangesDoNotFreezeShotDelayAndReadyShotWaitsForPivotCompletion()
     {
-        TempestGame game = new(random: new ArcadeFiringRandom());
+        TempestGame game = new(
+            random: new ArcadeFiringRandom(),
+            enemyFiringOpportunityHz: 60);
         CompleteLevel1Wave(game);
         for (int tick = 0; tick < 200 &&
              !ReferenceEquals(game.CurrentLevel.Configuration, LevelConfiguration.Level2Square); tick++)
@@ -297,7 +299,8 @@ public sealed class ArcadeFlipperFiringTests
         string[] arguments = ["--level6-test", "--lives", "10"];
         TempestGame game = new(level6Test: DebugController.UseLevel6Test(arguments),
             startingLives: DebugController.GetStartingLives(arguments),
-            random: new Level6FiringRandom());
+            random: new Level6FiringRandom(),
+            enemyFiringOpportunityHz: 60);
 
         Assert.True(DebugController.UseLevel6Test(arguments));
         Assert.False(DebugController.HasConflictingScenarios(arguments));
@@ -362,7 +365,9 @@ public sealed class ArcadeFlipperFiringTests
     [Fact]
     public void NaturalLevel6UsesLevelSixAdmissionAndFiringConfiguration()
     {
-        TempestGame game = new(random: new Level6FiringRandom());
+        TempestGame game = new(
+            random: new Level6FiringRandom(),
+            enemyFiringOpportunityHz: 60);
         while (game.CurrentLevel.Configuration.DisplayedLevel < 6)
         {
             Level outgoing = game.CurrentLevel;
@@ -398,7 +403,9 @@ public sealed class ArcadeFlipperFiringTests
     [Fact]
     public void NaturalLevel7UsesProductionPickerAndFlipperFiringConfiguration()
     {
-        TempestGame game = new(random: new Level6FiringRandom());
+        TempestGame game = new(
+            random: new Level6FiringRandom(),
+            enemyFiringOpportunityHz: 60);
         while (game.CurrentLevel.Configuration.DisplayedLevel < 7)
         {
             Level outgoing = game.CurrentLevel;
@@ -429,7 +436,7 @@ public sealed class ArcadeFlipperFiringTests
     private static TempestGame CreateGame(
         LevelConfiguration configuration, Random random, IAudioEvents? audio = null) =>
         new(enemyBulletsTest: true, random: random, startingConfiguration: configuration,
-            audioEvents: audio);
+            audioEvents: audio, enemyFiringOpportunityHz: 60);
 
     private static void MakeReady(Egg egg, Level level)
     {

@@ -1195,7 +1195,7 @@ public sealed class HeadlessPlayerMilestone3Tests
     }
 
     [Fact]
-    public void Level1CadenceValuesProduceCadenceInsensitiveFlipperControl()
+    public void Level1FiringCadenceChangesFlipperOpportunitiesDeterministically()
     {
         AdaptiveLevelScenario scenario27 =
             AdaptiveFixedSeedBank.Entries[0].Scenario with
@@ -1214,23 +1214,43 @@ public sealed class HeadlessPlayerMilestone3Tests
                 scenario27,
                 new CompletionFocusedLevel1Policy(),
                 [observer27]).Run();
+        AdaptiveActorEventObserver replay27 = new();
+        AdaptiveRunResult replayResult27 =
+            new AdaptiveHeadlessRunHarness(
+                scenario27,
+                new CompletionFocusedLevel1Policy(),
+                [replay27]).Run();
         AdaptiveActorEventObserver observer20 = new();
         AdaptiveRunResult result20 =
             new AdaptiveHeadlessRunHarness(
                 scenario20,
                 new CompletionFocusedLevel1Policy(),
                 [observer20]).Run();
+        AdaptiveActorEventObserver replay20 = new();
+        AdaptiveRunResult replayResult20 =
+            new AdaptiveHeadlessRunHarness(
+                scenario20,
+                new CompletionFocusedLevel1Policy(),
+                [replay20]).Run();
 
-        Assert.Equal(result27.Outcome, result20.Outcome);
-        Assert.Equal(result27.Ticks, result20.Ticks);
-        Assert.Equal(result27.FinalLives, result20.FinalLives);
-        Assert.Equal(result27.Score, result20.Score);
-        Assert.Equal(
-            observer27.Events
-                .Select(evt => $"{evt.Tick}|{evt.Kind}|{evt.Species}|{evt.ActorId}|{evt.Lane}|{evt.Height:0.###}|{evt.State}|{evt.TerminationReason}|{evt.CorrelatedProjectileId}|{evt.GameplayIdentity}|{evt.CargoIdentity}|{evt.FlipperOrigin}|{evt.ConfirmedSource}|{evt.IntervalSincePriorShotTicks}"),
-            observer20.Events
-                .Select(evt => $"{evt.Tick}|{evt.Kind}|{evt.Species}|{evt.ActorId}|{evt.Lane}|{evt.Height:0.###}|{evt.State}|{evt.TerminationReason}|{evt.CorrelatedProjectileId}|{evt.GameplayIdentity}|{evt.CargoIdentity}|{evt.FlipperOrigin}|{evt.ConfirmedSource}|{evt.IntervalSincePriorShotTicks}"));
+        Assert.Equal(result27.Ticks, replayResult27.Ticks);
+        Assert.Equal(result20.Ticks, replayResult20.Ticks);
+        Assert.Equal(FiringOpportunityKeys(observer27),
+            FiringOpportunityKeys(replay27));
+        Assert.Equal(FiringOpportunityKeys(observer20),
+            FiringOpportunityKeys(replay20));
+        Assert.True(FiringOpportunityKeys(observer27).Length >
+            FiringOpportunityKeys(observer20).Length);
     }
+
+    private static string[] FiringOpportunityKeys(
+        AdaptiveActorEventObserver observer) =>
+        observer.Events
+            .Where(evt => evt.Species == "Flipper" &&
+                evt.Kind is AdaptiveActorEventKind.FiringOpportunityIneligible or
+                    AdaptiveActorEventKind.EligibleFiringDecision)
+            .Select(evt => $"{evt.Tick}|{evt.ActorId}|{evt.Kind}")
+            .ToArray();
 
     [Fact]
     public void Level1FiringHistorySeparatesEligibleOpportunitiesAndSuccessfulShots()

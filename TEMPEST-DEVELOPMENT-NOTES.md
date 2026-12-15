@@ -2179,6 +2179,46 @@ entry/rim heights 0/400; exact equivalence is unavailable. Tanker firing code
 is unchanged, but its bullets contribute to Flipper shot pressure/capacity.
 Exact arcade Tanker firing integration remains deferred.
 
+## Shared enemy-firing integration — 2026-12-15
+
+**ROM-BACKED:** The Atari ROM uses one shared `enm_shoot` phase for ordinary
+Flippers, Tankers, and production Spikers. The previous C# implementation
+evaluated Flipper firing independently during the 60-Hz entity simulation,
+while Tankers and production Spikers used the existing shared opportunity
+scheduler.
+
+**MANUAL ACCEPTANCE — PASS:** Neal completed manual gameplay testing of the
+accepted shared firing correction. He reported no new bugs and no observed
+regressions, and considered firing behavior improved compared with the
+beginning of the Tanker/Flipper firing investigation. The exact comparison
+with MAME remained subjective and unquantified.
+
+**PROJECT TRANSLATION:** Production now evaluates ordinary Flippers, Tankers,
+and production Spikers through one opportunity-ready phase. C# actor evaluation
+order is Tankers, then Flippers, then Spikers; this deterministic host order
+is not a claim that C# actors reproduce the ROM's descending enemy-slot order.
+The existing `EnemyFiringOpportunityScheduler`, `EnemyFiringGovernor`,
+per-actor delay state, shared enemy-bullet collection and capacity, pressure
+thresholds, random-before-capacity decision order, and single gameplay RNG
+stream remain in use.
+
+The default candidate shared opportunity cadence is approximately 27.34375 Hz.
+This remains a project timing translation, not a measured MAME runtime
+frequency or proof of exact arcade firing-frequency fidelity. Pulsar and
+Fuseball conventional-firing behavior is unchanged, and interpretation of
+their ROM `$40` shooter-flag bits remains deferred.
+
+Fresh validation passed 568 focused shared-firing, telemetry, and lifecycle
+tests. The Release build passed with zero warnings and errors. The full suite
+passed 2799 of 2807 tests; the eight failures are the Level 1 / ExitZoom
+accepted-recording divergence, five Level 15 Fuseball/identity failures, and
+two Level 26 cargo-reconstruction failures.
+
+The accepted Levels 1-16 campaign recording remains unchanged and preserved.
+It now diverges first at Level 1 / ExitZoom, expected recording frame 635,
+after the Level 1 / Playing checkpoint. Later recording checkpoints are not
+claiming a pass after this mismatch.
+
 **AUTOMATED TESTED:** Initial-ready behavior; five holdoffs and capacities;
 timer progression through Level 2 below-rim lane changes; transition emission
 gates; cutoff semantics; exact inclusive probability boundaries; capacity

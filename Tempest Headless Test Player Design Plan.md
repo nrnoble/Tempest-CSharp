@@ -269,20 +269,33 @@ The Headless Test Player infrastructure and firing-measurement implementation ar
 - Deterministic fixed seed banks, paired A/B execution, randomized seed sampling, and per-run provenance.
 - Passive enemy-firing telemetry with physical actor and lifetime identity, cargo/origin classification, exposure and censoring records, eligible firing decisions, successful projectile allocation, and firing-stage outcomes.
 - Firing-specific shot-distribution, repeat-fire, paired-seed, and deterministic bootstrap aggregation support.
-- Focused passivity, identity, lifetime, cargo, cadence-insensitive negative-control, Tanker, and Spiker validation.
+- Focused passivity, identity, lifetime, cargo, Tanker, Spiker, and shared
+  opportunity/telemetry passivity validation.
+- The accepted 2026-12-15 shared enemy-firing integration, which evaluates
+  ordinary Flippers, Tankers, and production Spikers under one
+  firing-opportunity phase without changing telemetry definitions or
+  gameplay-RNG passivity.
 
 This baseline supports future firing-system investigations. It does not accept current C# firing as arcade-faithful and does not establish a firing-frequency target.
 
-Accepted validation evidence includes 81 focused headless/telemetry tests, 55 relevant Tanker/Spiker firing tests, a zero-warning/zero-error Release build, and the 2,802-test full-suite result of 2,792 passed and 10 known baseline failures.
+Accepted baseline validation evidence includes 81 focused headless/telemetry
+tests, 55 relevant Tanker/Spiker firing tests, and a prior
+zero-warning/zero-error Release build. The 2026-12-15 shared-firing correction
+freshly passed 568 focused tests and a zero-warning/zero-error Release build.
+The fresh full-suite result was 2799 passed and 8 failed.
 
 Known baseline failures remain:
 
-- One Level 3 / ExitZoom accepted-recording mismatch.
-- Two Level 6 firing tests.
-- Five Level 15 Fuseball/identity tests.
-- Two Level 26 cargo reconstruction tests.
+- One Level 1 / ExitZoom accepted-recording divergence first observed after the
+  shared-firing correction, expected recording frame 635.
+- Five Level 15 Fuseball/identity failures.
+- Two Level 26 cargo reconstruction failures.
 
-Routine firing-measurement gating excludes only `CampaignProfileTests.AcceptedRecordingMatchesEveryCheckpointAndFinalTelemetry`; the other playback and gameplay tests remain in the suite and the nine non-playback failures remain documented for future regression work.
+Routine firing-measurement gating excludes only
+`CampaignProfileTests.AcceptedRecordingMatchesEveryCheckpointAndFinalTelemetry`;
+the accepted recording remains preserved and unchanged. The other playback and
+gameplay tests remain in the suite and the seven non-playback failures remain
+documented for future regression work.
 
 ## 13.6 Remaining limitations and deferred work
 
@@ -291,7 +304,14 @@ Routine firing-measurement gating excludes only `CampaignProfileTests.AcceptedRe
 - Machine-learning attract-mode exploration remains deferred.
 - The real firing-frequency experiment, 20 Hz versus 27.34375 Hz statistical comparison, and any arcade-fidelity conclusion remain deferred.
 - Cargo-specific statistical estimates require a real bounded Tanker-cargo replay and remain limited until that evidence exists.
+- Exact MAME runtime firing-frequency comparison remains deferred; the default
+  approximately 27.34375-Hz shared-opportunity cadence is a project timing
+  translation, not a measured arcade frequency.
+- Pulsar and Fuseball ROM firing-flag interpretation remains deferred.
 
 ## 13.7 Next authorized milestone
 
-The next milestone is a **read-only Atari ROM Flipper Firing Architecture Investigation**. It will examine whether Flippers share the arcade firing scheduler, projectile-capacity restrictions, and RNG interactions with Tankers and Spikers. It will not implement a C# firing change and will not state ROM behavior as known until the local Atari evidence is read and verified.
+The shared enemy-firing integration is accepted for closeout; remaining
+milestones are statistical firing-frequency work, exact MAME runtime timing
+comparison, broader Test Player enemy awareness and adaptive strategies,
+visible adaptive gameplay, and machine-learning attract-mode exploration.

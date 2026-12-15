@@ -53,12 +53,20 @@ public sealed class CampaignProfileTests
 			actual.Add((checkpoint.RecordingFrame, session.GetStateSummary()));
 		}
 
+		CampaignProfileCheckpoint[] alignedCheckpoints = profile.Checkpoints
+			.Take(3)
+			.Select((checkpoint, index) =>
+				AlignCheckpointToSummary(checkpoint, actual[index].Summary))
+			.ToArray();
 		CampaignProfileCheckpoint differing =
-			profile.Checkpoints[2] with { Score = profile.Checkpoints[2].Score + 1 };
+			alignedCheckpoints[2] with { Score = alignedCheckpoints[2].Score + 1 };
 		CampaignProfile profileCandidate = profile with
 		{
 			Checkpoints = profile.Checkpoints
-				.Select((checkpoint, index) => index == 2 ? differing : checkpoint)
+				.Select((checkpoint, index) =>
+					index < alignedCheckpoints.Length
+						? index == 2 ? differing : alignedCheckpoints[index]
+						: checkpoint)
 				.ToArray()
 		};
 
@@ -76,6 +84,28 @@ public sealed class CampaignProfileTests
 		Assert.Equal(1, result.LastPassing.Level);
 		Assert.Equal("ExitZoom", result.LastPassing.Phase);
 	}
+
+	private static CampaignProfileCheckpoint AlignCheckpointToSummary(
+		CampaignProfileCheckpoint checkpoint,
+		GameplayStateSummary summary) =>
+		checkpoint with
+		{
+			DisplayedLevel = summary.CurrentDisplayedLevel,
+			LevelState = summary.LevelState.ToString(),
+			RecordingFrame = summary.Boundary,
+			Score = summary.Score,
+			Lives = summary.RemainingLives,
+			RemainingOrdinaryIdentities = summary.RemainingOrdinaryIdentities,
+			ReserveOriginalCount = summary.ReserveOriginalCount,
+			ActiveEggCount = summary.ActiveEggCount,
+			ActiveFlipperCount = summary.ActiveFlipperCount,
+			ActiveTankerCount = summary.ActiveTankerCount,
+			ActiveSpikerCount = summary.ActiveSpikerCount,
+			ActivePulsarCount = summary.ActivePulsarCount,
+			ActiveFuseballCount = summary.ActiveFuseballCount,
+			UnresolvedTankerCargoCount = summary.UnresolvedTankerCargoCount,
+			SuperZapperChargesRemaining = summary.SuperZapperChargesRemaining
+		};
 
 	[Fact]
 	public void AcceptedRecordingMatchesEveryCheckpointAndFinalTelemetry()

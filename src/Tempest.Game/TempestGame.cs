@@ -522,8 +522,6 @@ public sealed class TempestGame
             configuration.NormalEnemyComposition !=
                 LevelEnemyComposition.FlippersTankersAndSpikers)
             return;
-        if (!enemyFiringOpportunityReady)
-            return;
 
         foreach (Spiker spiker in spikers)
         {
@@ -557,6 +555,55 @@ public sealed class TempestGame
             enemyBullets.Add(createdBullet);
             developmentCollisionOrder.Add(createdBullet);
             RecordEnemyFired(spiker, createdBullet);
+            audioEvents.Play(AudioEvent.EnemyBullet);
+        }
+    }
+
+    private void UpdateSharedEnemyFiringPhase()
+    {
+        if (!enemyFiringOpportunityReady)
+            return;
+
+        // PROJECT TRANSLATION: retain the existing Tanker, Flipper, then Spiker host order;
+        // C# actor identities are not mapped to the ROM's descending enemy slots.
+        UpdateProductionTankerFiring();
+        UpdateFlipperFiring();
+        UpdateProductionSpikerFiring();
+    }
+
+    private void UpdateProductionTankerFiring()
+    {
+        if (!CurrentLevel.UsesProductionLedger)
+            return;
+
+        LevelConfiguration configuration = CurrentLevel.Configuration;
+        foreach (Tanker tanker in tankers)
+        {
+            bool lifecycleEligible = tanker.State == TankerState.Climbing &&
+                tanker.Height < Tanker.BulletFiringCeiling;
+            bool fired = EnemyFiringGovernor.TryFire(
+                lifecycleEligible,
+                tanker.Height,
+                tanker.EdgeIndex,
+                tanker.AdvanceShotDelay,
+                tanker.ReloadShotDelay,
+                enemyBullets.Count,
+                configuration.MaximumActiveEnemyShots,
+                configuration.FlipperShotHoldoffTicks,
+                configuration.EnemyBulletMovementSpeed,
+                random.Next,
+                out EnemyBullet? bullet,
+                out EnemyFiringGovernor.FiringAttemptOutcome outcome);
+            RecordEnemyFiringAttempt(tanker, outcome);
+            if (!fired)
+                continue;
+
+            EnemyBullet createdBullet = bullet
+                ?? throw new InvalidOperationException(
+                    "The firing governor reported a shot without a projectile.");
+            enemyBullets.Add(createdBullet);
+            developmentCollisionOrder.Add(createdBullet);
+            RecordEnemyFired(tanker, createdBullet);
             audioEvents.Play(AudioEvent.EnemyBullet);
         }
     }
@@ -800,7 +847,7 @@ public sealed class TempestGame
             // The one shared pulse clock advances only during active play. Like the current C#
             // entity simulation, it freezes for the full PlayerDying interval.
             AdvancePulseClock();
-            // PROJECT TRANSLATION: Tanker/Spiker firing opportunities use a fixed-step
+            // PROJECT TRANSLATION: shared Flipper/Tanker/Spiker opportunities use a fixed-step
             // fractional cadence separate from the global 60-Hz entity simulation.
             enemyFiringOpportunityReady =
                 enemyFiringOpportunityScheduler.AdvanceOneSimulationUpdate();
@@ -841,8 +888,7 @@ public sealed class TempestGame
             UpdateSpikers();
             UpdateFuseballs();
             UpdatePulsars();
-            UpdateFlipperFiring();
-            UpdateProductionSpikerFiring();
+            UpdateSharedEnemyFiringPhase();
             // Once a collision starts death, stop active gameplay before later collisions,
             // all-rim completion or Hurry-Up can process on the same tick.
             CheckFlippersAgainstPlayer();
@@ -3934,25 +3980,6 @@ public sealed class TempestGame
                     out bullet,
                     configuration.FlipperShotHoldoffTicks,
                     configuration.EnemyBulletMovementSpeed);
-                if (enemyFiringOpportunityReady)
-                {
-                    bool lifecycleEligible = tanker.State == TankerState.Climbing &&
-                        tanker.Height < Tanker.BulletFiringCeiling;
-                    EnemyFiringGovernor.TryFire(
-                        lifecycleEligible,
-                        tanker.Height,
-                        tanker.EdgeIndex,
-                        tanker.AdvanceShotDelay,
-                        tanker.ReloadShotDelay,
-                        enemyBullets.Count,
-                        configuration.MaximumActiveEnemyShots,
-                        configuration.FlipperShotHoldoffTicks,
-                        configuration.EnemyBulletMovementSpeed,
-                        random.Next,
-                        out bullet,
-                        out EnemyFiringGovernor.FiringAttemptOutcome outcome);
-                    RecordEnemyFiringAttempt(tanker, outcome);
-                }
             }
             else
             {
@@ -4326,51 +4353,31 @@ public sealed class TempestGame
         int shotCapacity = configuration.MaximumActiveEnemyShots;
         foreach (Flipper flipper in flippers)
         {
-            if (flipper.Height > MaximumEnemyFiringHeight)
-            {
-                RecordEnemyFiringAttempt(
-                    flipper,
-                    EnemyFiringGovernor.FiringAttemptOutcome.Ineligible);
+            // Preserve Flipper's delay-before-pivot-suppression rule within the shared governor.
+            bool fired = EnemyFiringGovernor.TryFire(
+                lifecycleEligible: true,
+                height: flipper.Height,
+                edgeIndex: flipper.EdgeIndex,
+                advanceShotDelay: flipper.AdvanceShotDelay,
+                reloadShotDelay: flipper.ReloadShotDelay,
+                activeShotCount: enemyBullets.Count,
+                shotCapacity: shotCapacity,
+                shotHoldoffTicks: shotHoldoff,
+                projectileSpeed: configuration.EnemyBulletMovementSpeed,
+                nextRandom: random.Next,
+                out EnemyBullet? bullet,
+                out EnemyFiringGovernor.FiringAttemptOutcome outcome,
+                stateEligibleAfterDelay: flipper.State != FlipperState.Flipping);
+            RecordEnemyFiringAttempt(flipper, outcome);
+            if (!fired)
                 continue;
-            }
 
-            // ROM decrements an eligible enemy's delay before checking its between-segments flag.
-            if (!flipper.AdvanceShotDelay() || flipper.State == FlipperState.Flipping)
-            {
-                RecordEnemyFiringAttempt(
-                    flipper,
-                    EnemyFiringGovernor.FiringAttemptOutcome.Ineligible);
-                continue;
-            }
-
-            int activeShots = enemyBullets.Count;
-            int threshold = EnemyFiringGovernor.PressureThresholdFor(activeShots);
-            if (random.Next(0, 256) < threshold)
-            {
-                RecordEnemyFiringAttempt(
-                    flipper,
-                    EnemyFiringGovernor.FiringAttemptOutcome.EligibleRandomCheckRejected);
-                continue;
-            }
-
-            // The arcade tests probability before looking for a free shot slot; rejection stays ready.
-            if (activeShots >= shotCapacity)
-            {
-                RecordEnemyFiringAttempt(
-                    flipper,
-                    EnemyFiringGovernor.FiringAttemptOutcome.ProjectileAllocationRejected);
-                continue;
-            }
-
-            EnemyBullet bullet = new(
-                flipper.EdgeIndex, flipper.Height, configuration.EnemyBulletMovementSpeed);
-            enemyBullets.Add(bullet);
-            developmentCollisionOrder.Add(bullet);
-            flipper.ReloadShotDelay(shotHoldoff);
-            RecordEnemyFiringAttempt(
-                flipper,
-                EnemyFiringGovernor.FiringAttemptOutcome.Fired);
-            RecordEnemyFired(flipper, bullet);
+            EnemyBullet createdBullet = bullet
+                ?? throw new InvalidOperationException(
+                    "The firing governor reported a shot without a projectile.");
+            enemyBullets.Add(createdBullet);
+            developmentCollisionOrder.Add(createdBullet);
+            RecordEnemyFired(flipper, createdBullet);
             audioEvents.Play(AudioEvent.EnemyBullet);
         }
     }

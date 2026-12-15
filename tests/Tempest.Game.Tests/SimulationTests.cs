@@ -3638,7 +3638,10 @@ public sealed class SimulationTests
     [Fact]
     public void EnemyBulletFlagUsesTheSeparatePhaseAndCreatesBulletAtLaneAndHeight()
     {
-        TempestGame game = new(enemyBulletsTest: true, random: new BulletRandom(1, [76]));
+        TempestGame game = new(
+            enemyBulletsTest: true,
+            random: new BulletRandom(1, [76]),
+            enemyFiringOpportunityHz: 60);
         MakeReady(game.Eggs[0], game.CurrentLevel);
         game.RunOneStep();
         Flipper flipper = Assert.Single(game.Flippers);
@@ -3653,7 +3656,7 @@ public sealed class SimulationTests
     public void ProductionFlipperFiresImmediatelyThenReloadsArcadeLevelOneHoldoff()
     {
         BulletRandom random = new(2, [76]);
-        TempestGame game = new(random: random);
+        TempestGame game = new(random: random, enemyFiringOpportunityHz: 60);
         Assert.False(game.EnemyBulletsTest);
         MakeReady(game.Eggs[0], game.CurrentLevel);
         game.RunOneStep();
@@ -4666,7 +4669,8 @@ public sealed class SimulationTests
     private static TempestGame PrepareBulletGame(int ammunition, params int[] firingDecisions)
     {
         TempestGame game = new(enemyBulletsTest: true,
-            random: new BulletRandom(ammunition, firingDecisions));
+            random: new BulletRandom(ammunition, firingDecisions),
+            enemyFiringOpportunityHz: 60);
         MakeReady(game.Eggs[0], game.CurrentLevel);
         game.RunOneStep();
         Assert.Single(game.Flippers);
@@ -4677,7 +4681,8 @@ public sealed class SimulationTests
     private static TempestGame CreateGameWithFourReadyFlippers()
     {
         TempestGame game = new(enemyBulletsTest: true,
-            random: new BulletRandom(1, [255, 255, 255, 255]));
+            random: new BulletRandom(1, [255, 255, 255, 255]),
+            enemyFiringOpportunityHz: 60);
         foreach (Egg egg in game.Eggs)
             MakeReady(egg, game.CurrentLevel);
         game.RunOneStep();

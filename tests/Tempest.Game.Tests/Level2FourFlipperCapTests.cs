@@ -140,7 +140,7 @@ public sealed class Level2FourFlipperCapTests
     {
         RecordingAudioEvents audio = new();
         TempestGame game = CreateProductionLevelTwo(random: new ArcadeFiringRandom(),
-            startingLives: 1000, audioEvents: audio);
+            startingLives: 1000, audioEvents: audio, enemyFiringOpportunityHz: 60);
         Egg egg = game.Eggs[0];
         MakeReady(egg, game.CurrentLevel);
 
@@ -175,7 +175,7 @@ public sealed class Level2FourFlipperCapTests
     {
         RecordingAudioEvents audio = new();
         TempestGame game = CreateProductionLevelTwo(random: new ArcadeFiringRandom(),
-            startingLives: 1000, audioEvents: audio);
+            startingLives: 1000, audioEvents: audio, enemyFiringOpportunityHz: 60);
         MakeReady(game.Eggs[0], game.CurrentLevel);
         game.RunOneStep();
         EnemyBullet bullet = Assert.Single(game.EnemyBullets);
@@ -360,10 +360,13 @@ public sealed class Level2FourFlipperCapTests
     }
 
     private static TempestGame CreateProductionLevelTwo(Random? random = null, int startingLives = 3,
-        double rimSpeedMultiplier = 1.0, IAudioEvents? audioEvents = null) =>
+        double rimSpeedMultiplier = 1.0, IAudioEvents? audioEvents = null,
+        double enemyFiringOpportunityHz =
+            EnemyFiringOpportunityScheduler.DefaultOpportunityHz) =>
         new(random: random, startingLives: startingLives,
             rimSpeedMultiplier: rimSpeedMultiplier, audioEvents: audioEvents,
-            startingProductionLevel: 2);
+            startingProductionLevel: 2,
+            enemyFiringOpportunityHz: enemyFiringOpportunityHz);
 
     private static TempestGame CreateNaturalLevelTwo()
     {

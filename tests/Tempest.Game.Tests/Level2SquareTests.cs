@@ -343,7 +343,8 @@ public sealed class Level2SquareTests
     {
         // Keep incoming supply so all-rim clearing cannot discard the bullet on its creation tick.
         TempestGame game = new(level2Test: true, enemyBulletsTest: true,
-            random: new DeterministicEnemyBulletRandom());
+            random: new DeterministicEnemyBulletRandom(),
+            enemyFiringOpportunityHz: 60);
         Egg egg = game.Eggs[0];
         egg.BeginApproach();
         while (egg.State != EggState.ReadyToHatch)

@@ -102,11 +102,106 @@ public sealed class EnemyFiringGovernorTests
         GetPrivateList<Tanker>(game, "tankers").Add(tanker);
 
         SetEnemyFiringOpportunityReady(game, false);
-        UpdateTankers(game);
+        UpdateTankerAndSharedFiring(game);
 
         Assert.Empty(game.EnemyBullets);
         Assert.Equal(0, random.FiringRolls);
         Assert.Equal(0, tanker.ShotDelayTicks);
+    }
+
+    [Fact]
+    public void SharedFiringPhaseDoesNotAdvanceAnySpeciesWithoutAnOpportunity()
+    {
+        FiringRandom random = new();
+        TempestGame game = new(startingProductionLevel: 14, random: random);
+        (Tanker tanker, Flipper flipper, Spiker spiker) =
+            AddSharedFiringActors(game);
+        tanker.ReloadShotDelay(3);
+        flipper.ReloadShotDelay(3);
+        spiker.ReloadShotDelay(3);
+        SetEnemyFiringOpportunityReady(game, false);
+
+        UpdateSharedEnemyFiringPhase(game);
+
+        Assert.Empty(game.EnemyBullets);
+        Assert.Equal(0, random.FiringRolls);
+        Assert.Equal(3, tanker.ShotDelayTicks);
+        Assert.Equal(3, flipper.ShotDelayTicks);
+        Assert.Equal(3, spiker.ShotDelayTicks);
+    }
+
+    [Fact]
+    public void SharedFiringPhaseEvaluatesEachSpeciesOnceInDeterministicHostOrder()
+    {
+        FiringRandom random = new();
+        TempestGame game = new(startingProductionLevel: 18, random: random);
+        (Tanker tanker, Flipper flipper, Spiker spiker) =
+            AddSharedFiringActors(game);
+        game.EnableEnemyActorTelemetryCapture();
+
+        UpdateSharedEnemyFiringPhase(game);
+
+        Assert.Equal(3, game.EnemyBullets.Count);
+        Assert.Equal(3, random.FiringRolls);
+        Assert.Equal(game.CurrentLevel.Configuration.FlipperShotHoldoffTicks,
+            tanker.ShotDelayTicks);
+        Assert.Equal(game.CurrentLevel.Configuration.FlipperShotHoldoffTicks,
+            flipper.ShotDelayTicks);
+        Assert.Equal(game.CurrentLevel.Configuration.FlipperShotHoldoffTicks,
+            spiker.ShotDelayTicks);
+        Assert.Equal(
+            new Enemy[] { tanker, flipper, spiker },
+            game.EnemyActorTelemetryEvents
+                .Where(evt => evt.Kind == EnemyActorTelemetryEventKind.Fired)
+                .Select(evt => evt.Actor));
+    }
+
+    [Fact]
+    public void MixedSpeciesFiringConsumesTheGameplayRandomStreamDeterministically()
+    {
+        var first = RunSeededMixedFiringOpportunity(4225);
+        var replay = RunSeededMixedFiringOpportunity(4225);
+
+        Assert.Equal(first.Bullets, replay.Bullets);
+        Assert.Equal(first.FiredActors, replay.FiredActors);
+        Assert.Equal(first.NextRandomValue, replay.NextRandomValue);
+    }
+
+    [Fact]
+    public void MixedSpeciesShareCapacityAndKeepRandomChecksBeforeCapacity()
+    {
+        ScriptedFiringRandom random = new([255, 0, 255]);
+        TempestGame game = new(startingProductionLevel: 14, random: random);
+        (Tanker tanker, Flipper flipper, Spiker spiker) =
+            AddSharedFiringActors(game);
+        int capacity = game.CurrentLevel.Configuration.MaximumActiveEnemyShots;
+        List<EnemyBullet> bullets = GetPrivateList<EnemyBullet>(game, "enemyBullets");
+        for (int index = 0; index < capacity - 1; index++)
+            bullets.Add(new EnemyBullet(index, 20));
+        game.EnableEnemyActorTelemetryCapture();
+
+        UpdateSharedEnemyFiringPhase(game);
+
+        Assert.Equal(capacity, bullets.Count);
+        Assert.Equal(3, random.FiringRolls);
+        (Enemy Actor, EnemyActorTelemetryEventKind Kind)[] expectedOutcomes =
+        [
+            (tanker, EnemyActorTelemetryEventKind.Fired),
+            (flipper, EnemyActorTelemetryEventKind.FiringRandomCheckRejected),
+            (spiker, EnemyActorTelemetryEventKind.ProjectileAllocationRejected)
+        ];
+        Assert.Equal(
+            expectedOutcomes,
+            game.EnemyActorTelemetryEvents
+                .Where(evt => evt.Kind is
+                    EnemyActorTelemetryEventKind.Fired or
+                    EnemyActorTelemetryEventKind.FiringRandomCheckRejected or
+                    EnemyActorTelemetryEventKind.ProjectileAllocationRejected)
+                .Select(evt => (evt.Actor, evt.Kind)));
+        Assert.Equal(game.CurrentLevel.Configuration.FlipperShotHoldoffTicks,
+            tanker.ShotDelayTicks);
+        Assert.Equal(0, flipper.ShotDelayTicks);
+        Assert.Equal(0, spiker.ShotDelayTicks);
     }
 
     [Fact]
@@ -231,21 +326,21 @@ public sealed class EnemyFiringGovernorTests
             bulletAmmunition: 2, bulletTimer: 0);
         GetPrivateList<Tanker>(game, "tankers").Add(tanker);
 
-        UpdateTankers(game);
+        UpdateTankerAndSharedFiring(game);
         Assert.Single(game.EnemyBullets);
         Assert.Equal(41, tanker.ShotDelayTicks);
         Assert.Equal(2, tanker.BulletAmmunition);
         Assert.Equal(0, tanker.BulletTimer);
 
         for (int tick = 0; tick < 17; tick++)
-            UpdateTankers(game);
+            UpdateTankerAndSharedFiring(game);
 
         Assert.Single(game.EnemyBullets);
         Assert.Equal(24, tanker.ShotDelayTicks);
         Assert.Equal(2, tanker.BulletAmmunition);
 
         for (int tick = 0; tick < 25; tick++)
-            UpdateTankers(game);
+            UpdateTankerAndSharedFiring(game);
 
         Assert.Equal(2, game.EnemyBullets.Count);
         Assert.Equal(41, tanker.ShotDelayTicks);
@@ -261,7 +356,7 @@ public sealed class EnemyFiringGovernorTests
             bulletAmmunition: 0, bulletTimer: 0);
         GetPrivateList<Tanker>(game, "tankers").Add(tanker);
 
-        UpdateTankers(game);
+        UpdateTankerAndSharedFiring(game);
 
         Assert.Single(game.EnemyBullets);
         Assert.Equal(0, tanker.BulletAmmunition);
@@ -280,7 +375,7 @@ public sealed class EnemyFiringGovernorTests
             bulletAmmunition: 2, bulletTimer: 0);
         GetPrivateList<Tanker>(game, "tankers").Add(tanker);
 
-        UpdateTankers(game);
+        UpdateTankerAndSharedFiring(game);
 
         Assert.Equal(2, bullets.Count);
         Assert.Equal(0, tanker.ShotDelayTicks);
@@ -375,16 +470,64 @@ public sealed class EnemyFiringGovernorTests
          ?? throw new InvalidOperationException("TempestGame.UpdateTankers is missing."))
         .Invoke(game, null);
 
+    private static void UpdateTankerAndSharedFiring(TempestGame game)
+    {
+        UpdateTankers(game);
+        UpdateSharedEnemyFiringPhase(game);
+    }
+
+    private static void UpdateSharedEnemyFiringPhase(TempestGame game) =>
+        (typeof(TempestGame).GetMethod("UpdateSharedEnemyFiringPhase",
+            BindingFlags.Instance | BindingFlags.NonPublic)
+         ?? throw new InvalidOperationException(
+             "TempestGame.UpdateSharedEnemyFiringPhase is missing."))
+        .Invoke(game, null);
+
     private static void UpdateProductionSpiker(TempestGame game)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         (typeof(TempestGame).GetMethod("UpdateSpikers", flags)
          ?? throw new InvalidOperationException("TempestGame.UpdateSpikers is missing."))
         .Invoke(game, null);
-        (typeof(TempestGame).GetMethod("UpdateProductionSpikerFiring", flags)
-         ?? throw new InvalidOperationException(
-             "TempestGame.UpdateProductionSpikerFiring is missing."))
-        .Invoke(game, null);
+        UpdateSharedEnemyFiringPhase(game);
+    }
+
+    private static (Tanker Tanker, Flipper Flipper, Spiker Spiker)
+        AddSharedFiringActors(TempestGame game)
+    {
+        Tanker tanker = new(edgeIndex: 2, originalSlotId: 20);
+        typeof(Enemy).GetProperty(nameof(Enemy.Height))!.SetValue(tanker, 100f);
+        Flipper flipper = new(edge: 4, height: 100);
+        Spiker spiker = new(edgeIndex: 6, speed: 2, originalSlotId: 22);
+        typeof(Enemy).GetProperty(nameof(Enemy.Height))!.SetValue(spiker, 20f);
+        typeof(Spiker).GetProperty(nameof(Spiker.State))!.SetValue(
+            spiker, SpikerState.Building);
+        GetPrivateList<Tanker>(game, "tankers").Add(tanker);
+        GetPrivateList<Flipper>(game, "flippers").Add(flipper);
+        GetPrivateList<Spiker>(game, "spikers").Add(spiker);
+        return (tanker, flipper, spiker);
+    }
+
+    private static (
+        string[] Bullets,
+        string[] FiredActors,
+        int NextRandomValue) RunSeededMixedFiringOpportunity(int seed)
+    {
+        Random random = new(seed);
+        TempestGame game = new(startingProductionLevel: 18, random: random);
+        AddSharedFiringActors(game);
+        game.EnableEnemyActorTelemetryCapture();
+        UpdateSharedEnemyFiringPhase(game);
+
+        return (
+            game.EnemyBullets
+                .Select(bullet => $"{bullet.EdgeIndex}|{bullet.Height:R}")
+                .ToArray(),
+            game.EnemyActorTelemetryEvents
+                .Where(evt => evt.Kind == EnemyActorTelemetryEventKind.Fired)
+                .Select(evt => evt.Actor.GetType().Name)
+                .ToArray(),
+            random.Next());
     }
 
     private static void SetEnemyFiringOpportunityReady(
@@ -432,6 +575,25 @@ public sealed class EnemyFiringGovernorTests
             if (minValue == 0 && maxValue == 256)
                 FiringRolls++;
             return maxValue - 1;
+        }
+
+        public override double NextDouble() => 0;
+    }
+
+    private sealed class ScriptedFiringRandom(IEnumerable<int> rolls) : Random
+    {
+        private readonly Queue<int> rolls = new(rolls);
+        public int FiringRolls { get; private set; }
+
+        public override int Next(int minValue, int maxValue)
+        {
+            if (minValue == 0 && maxValue == 256)
+            {
+                FiringRolls++;
+                return rolls.Dequeue();
+            }
+
+            return minValue;
         }
 
         public override double NextDouble() => 0;
