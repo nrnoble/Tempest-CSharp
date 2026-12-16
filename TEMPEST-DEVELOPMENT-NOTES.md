@@ -3354,6 +3354,87 @@ arcade-fidelity conclusions remain deferred. The next authorized milestone is
 read-only Atari ROM Flipper firing architecture investigation, with no
 gameplay implementation in this checkpoint.
 
+### Headless Test Player timing-data strategy — December 16, 2026
+
+**NEAL-SPECIFIED / DEVELOPMENT-ONLY / MANUALLY ACCEPTED FOR THE CURRENT
+TIMING-DATA OBJECTIVE.** The integrated Level 7 Test Player strategy is
+accepted as sufficiently effective for planned enemy-firing measurements. It
+is not accepted as complete expert Tempest play, and its acceptance does not
+establish arcade fidelity.
+
+The accepted integrated policy keeps exit lane preparation and firing,
+enemy-projectile interception/evasion, rim-Flipper combat, and
+prospective-lane safety in separate policy concerns. Read-only state is
+captured from the production simulation and converted to ordinary
+`PlayerInput`; normal production movement, shooting, collisions, deaths,
+progression, and enemy behavior remain unchanged. The Test Player does not
+learn during play and uses no machine learning.
+
+Fixed-seed and randomized-seed modes remain distinct. Fixed seeds support
+reproducible A/B comparisons and playback; randomized seeds support broader
+sampling. Passive telemetry records outcomes and does not steer player policy
+toward a desired measurement. Super Zapper use remains scenario-controlled,
+with disabling required for clean enemy-lifetime/firing measurements.
+
+Manual acceptance includes anticipatory exit preparation, accepted exit lane
+and Spike handling, firing during exit/descent, and all reviewed exits
+completing correctly. Enemy-projectile defense detects credible incoming
+projectiles, normally uses available Blaster fire for interception, evades
+when interception is unavailable or inappropriate, avoids unnecessary
+oscillation, and resumes ordinary play after the threat clears.
+
+Rim-Flipper combat gives immediate survival priority and prefers one normal
+shot against an attacking or pivoting rim Flipper when shot availability
+allows; otherwise it evades by moving under/past or away under the existing
+safe-lane policy. Movement and Fire may occur simultaneously.
+
+Prospective-lane safety evaluates the next lane before entry. It rejects a
+relevant observable incoming projectile and a high-rim Flipper whose
+observable destination is the proposed lane. Ordinary targeting and defensive
+lane selection use the same safety concept. If no safe alternative exists,
+the policy remains in place rather than manufacturing a false safe lane.
+
+Neal judged the final post-correction player slightly more cautious and
+better defensively, sufficiently effective for useful timing-data collection,
+and no further defensive or survival refinement is required for that objective.
+The final five accepted post-correction seeds were Level 7 with 20 lives,
+normal mortality, Super Zapper disabled, 27.34375-Hz requested enemy-firing
+opportunities, and a 12,000-tick bound:
+
+- seed 1558015003: Level 10, Playing, 19 lives, 1 completed death;
+- seed 1950150346: Level 9, Playing, 18 lives, 2 completed deaths;
+- seed 1382399979: Level 10, PlayerDying, 18 lives, 2 completed deaths plus
+  an active final death lifecycle;
+- seed 1491869523: Level 9, Playing, 14 lives, 6 completed deaths;
+- seed 961028781: Level 9, ExitDelay, 18 lives, 2 completed deaths.
+
+These outcomes are developmental scenario evidence, not acceptance criteria
+for higher displayed level. The five recordings remain protected local
+assets and are replayable through the production playback mechanism.
+
+The prior five-recording death attribution established 18 death-lifecycle
+starts: 11 Flipper collision starts and 7 enemy-projectile collision starts.
+It identified multiple-Flipper convergence, one-Fire-per-continuous-threat
+latching, movement into destination lanes, re-entry into dangerous projectile
+lanes, late/interrupted interception, Spike-obstructed shots, and multiple
+projectile pressure. The prospective-lane correction addressed hazard lane
+entry and destination-lane safety only; it did not perform a new complete
+death-attribution pass and did not eliminate every previously observed cause.
+
+Known non-blocking limitations include multi-Flipper/second-shot latching,
+multiple same-lane projectile handling, Spike-obstructed interception, late
+interception, broader offensive targeting, expert-like general play, and
+future visible adaptive play. Neal observed that the current player attacks
+Spikers in the tube prominently but does not aggressively target Tankers or
+below-rim Flippers/enemies. He expects more offensive destruction could reduce
+rim pressure in a future milestone. This is a development hypothesis, not a
+proven result, and offensive refinement is explicitly deferred.
+
+Recorded deterministic playback, adaptive headless play, visible playback,
+automated mechanics tests, and Neal's normal manual gameplay remain
+complementary. The Test Player itself does not prove arcade firing fidelity;
+its manual MAME timing observations remain external evidence.
+
 ### Level 5 post-death invalid-direction fix (manually accepted)
 
 **NEAL-OBSERVED / PRODUCTION-LIFECYCLE-REPRODUCED / C# ROOT CAUSE PROVEN /

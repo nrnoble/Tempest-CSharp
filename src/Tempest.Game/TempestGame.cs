@@ -325,6 +325,13 @@ public sealed class TempestGame
     public bool LevelComplete => State == LevelState.Complete;
     public bool IsExiting => State is LevelState.ExitDelay or LevelState.ExitZoom or
         LevelState.AvoidSpikes or LevelState.ReverseZoom;
+    public int ExitPreparationTicksRemaining =>
+        State == LevelState.AvoidSpikes
+            ? Math.Max(0, CurrentLevel.Configuration.AvoidSpikesWaitThreshold -
+                exitDelayTicks + 21)
+            : State == LevelState.ExitDelay
+                ? Math.Max(0, 21 - exitDelayTicks)
+                : 0;
 
     public TempestGame(bool spikerDevelopmentWave = false, Random? random = null,
         int startingLives = Player.DefaultStartingLives, bool enemyBulletsTest = false,

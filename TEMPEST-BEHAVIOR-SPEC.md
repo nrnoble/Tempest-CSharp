@@ -1961,6 +1961,75 @@ attract mode, the 20 Hz/27.34375 Hz statistical experiment, and any
 arcade-fidelity conclusion are deferred. The next authorized work is the
 read-only Atari ROM Flipper firing architecture investigation.
 
+### Headless Test Player timing-data strategy (manually accepted)
+
+**NEAL-SPECIFIED / DEVELOPMENT-ONLY / MANUALLY ACCEPTED FOR TIMING-DATA
+COLLECTION — NOT ARCADE-FIDELITY ACCEPTANCE.** The integrated Test Player
+strategy is considered sufficiently effective for the planned enemy-firing
+and timing measurements. Neal accepted its visible exits, defensive behavior,
+and Level 7 integrated play while retaining the distinction that it is not
+finished expert Tempest play and remains open to future offensive refinement.
+
+The controller consumes read-only production-derived simulation state and
+emits ordinary `PlayerInput`. Production movement, firing, collision, death,
+scoring, level progression, and enemy mechanics remain authoritative. The
+controller does not learn during play and does not use machine learning.
+Fixed-seed deterministic play and randomized-seed sampling are separate modes;
+telemetry observes outcomes and must not steer the player toward a target
+measurement. Super Zapper behavior is scenario-controlled and must remain
+disabled for enemy-lifetime/firing measurements that would be contaminated
+by Zapper destruction.
+
+The accepted policy includes:
+
+- anticipatory exit preparation, exit-lane and Spike handling, and firing
+  during exit/descent;
+- credible incoming-projectile defense through normal shot interception when
+  practical and evasion when not, with a threat latch that avoids oscillation
+  and resumes ordinary play after the threat clears;
+- rim-Flipper combat that prefers one normal shot against an attacking
+  high-rim or pivoting Flipper, with evasion and possible simultaneous
+  movement and Fire when a shot is unavailable or unsafe;
+- prospective-lane safety that rejects relevant observable projectiles and
+  high-rim Flippers whose destination lane is the proposed lane, with no
+  false-safe fallback when neither adjacent lane is safe.
+
+Neal judged the final prospective-lane candidate slightly more cautious and
+better defensively. No further defensive/survival refinement is required
+before timing-data collection. All reviewed level exits worked; remaining
+deaths are acceptable for the current objective with 20 starting lives.
+
+The five-recording death-attribution investigation established 18
+death-lifecycle starts: 11 Flipper and 7 enemy-projectile starts. It identified
+multiple-Flipper convergence, one-Fire latching, lane destination/re-entry,
+late/Spike-obstructed interception, and multiple projectile pressure. The
+prospective-lane safety correction addressed specifically authorized lane-entry
+hazards. It did not perform another complete attribution pass and is not
+claimed to eliminate every prior cause.
+
+Non-blocking deferred work includes multi-Flipper latch refinement,
+same-lane/multiple-projectile strategy, Spike-obstruction and late-interception
+handling, broader offensive targeting, expert-like play, future visible
+adaptive refinements, and later machine-learning investigation. Neal observed
+that the current policy prominently targets Spikers while Tankers and
+below-rim Flippers/enemies are not aggressively targeted. He considers more
+offensive destruction a plausible future way to reduce rim pressure; that
+expectation is unproven and explicitly deferred.
+
+The final prospective-lane candidate used 20 lives, normal mortality, Zapper
+disabled, requested 27.34375-Hz enemy-firing opportunities, Level 7, and a
+12,000-tick bound. Its protected recordings reached the following final
+states: seed 1558015003 Level 10/Playing/19 lives/1 completed death;
+1950150346 Level 9/Playing/18 lives/2 deaths; 1382399979
+Level 10/PlayerDying/18 lives/2 completed deaths plus an active death
+lifecycle; 1491869523 Level 9/Playing/14 lives/6 deaths; and 961028781
+Level 9/ExitDelay/18 lives/2 deaths. Displayed level at the boundary is
+development evidence, not the acceptance criterion.
+
+This manual acceptance does not prove C# firing cadence, repeat-fire
+distribution, or arcade behavior. MAME observations and other arcade evidence
+remain independent external authority.
+
 ### Level 5 post-death invalid-direction fix (manually accepted)
 
 **NEAL-OBSERVED / PRODUCTION-LIFECYCLE-REPRODUCED / C# ROOT CAUSE PROVEN /

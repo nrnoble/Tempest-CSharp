@@ -334,7 +334,38 @@ documented for future regression work.
 
 ## 13.7 Next authorized milestone
 
-The shared enemy-firing integration is accepted for closeout; remaining
-milestones are statistical firing-frequency work, exact MAME runtime timing
-comparison, broader Test Player enemy awareness and adaptive strategies,
-visible adaptive gameplay, and machine-learning attract-mode exploration.
+The shared enemy-firing integration and timing-data Test Player strategy are
+accepted as infrastructure closeouts. Use the accepted player for planned
+timing/firing measurements first. Remaining future milestones are exact MAME
+runtime timing comparison, broader offensive enemy targeting, expert-like
+general play, visible adaptive gameplay, and machine-learning attract-mode
+exploration. They are not prerequisites for timing-data collection.
+
+## 13.8 Timing-data strategy acceptance (December 16, 2026)
+
+**CURRENT STATUS: MANUALLY ACCEPTED — TIMING-DATA INFRASTRUCTURE.** The
+Test Player is development-only and consumes read-only production-derived
+state while producing ordinary `PlayerInput`. It remains separate from
+production gameplay behavior, telemetry, deterministic playback, visible
+playback, mechanics tests, and Neal's manual arcade comparison.
+
+The integrated accepted strategy includes anticipatory exit handling,
+enemy-projectile defense, rim-Flipper combat with simultaneous movement and
+Fire, and shared prospective-lane safety for observable projectile hazards and
+high-rim Flipper destination lanes. No further defensive/survival refinement
+is required before timing-data collection.
+
+The controller is effective enough for useful timing data but not complete
+expert play. It prominently targets Spikers, while Tankers and below-rim
+Flippers/enemies are not aggressively targeted. Offensive expansion is
+deferred, together with multi-Flipper latch refinement, multiple-projectile
+strategy, Spike-obstructed and late interception, Pulsar/Fuseball support,
+visible adaptive play, and machine-learning attract mode.
+
+The final five-seed prospective-lane scenario used Level 7, 20 lives, normal
+mortality, Zapper disabled, 27.34375-Hz enemy-firing opportunities, and a
+12,000-tick bound. The five protected recordings and replay mechanism remain
+local development evidence, not arcade-fidelity proof. The prior 18-death
+attribution investigation remains the source for known causes and deferred
+limitations; the prospective-lane correction was not a complete new
+attribution pass.

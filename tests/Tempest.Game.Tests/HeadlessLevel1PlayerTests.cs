@@ -71,9 +71,16 @@ public enum AdaptiveRunOutcome
     Timeout
 }
 
-public sealed record AdaptiveFlipperSnapshot(int Lane, float Height, FlipperState State);
+public sealed record AdaptiveFlipperSnapshot(
+    int Lane,
+    float Height,
+    FlipperState State,
+    int? DestinationLane = null);
 
-public sealed record AdaptiveBulletSnapshot(int Lane, float Height);
+public sealed record AdaptiveBulletSnapshot(
+    int Lane,
+    float Height,
+    float MovementSpeed = EnemyBullet.DefaultMovementSpeed);
 
 public sealed record AdaptiveEggSnapshot(int Lane, float Height, EggState State);
 
@@ -100,7 +107,9 @@ public sealed record AdaptiveGameSnapshot(
     IReadOnlyList<AdaptiveTankerSnapshot> Tankers,
     IReadOnlyList<AdaptiveSpikerSnapshot> Spikers,
     IReadOnlyList<AdaptiveSpikeSnapshot> Spikes,
-    bool PlayerShotAvailable)
+    bool PlayerShotAvailable,
+    bool ExitMovementInputEnabled,
+    int ExitPreparationTicksRemaining)
 {
     public static AdaptiveGameSnapshot Capture(TempestGame game, int tick)
     {
@@ -118,7 +127,8 @@ public sealed record AdaptiveGameSnapshot(
             game.CurrentLevel.RemainingEnemies,
             Array.AsReadOnly(game.Flippers
                 .Select(flipper => new AdaptiveFlipperSnapshot(
-                    flipper.EdgeIndex, flipper.Height, flipper.State))
+                    flipper.EdgeIndex, flipper.Height, flipper.State,
+                    flipper.DestinationEdge))
                 .ToArray()),
             Array.AsReadOnly(game.Eggs
                 .Select(egg => new AdaptiveEggSnapshot(
@@ -126,7 +136,7 @@ public sealed record AdaptiveGameSnapshot(
                 .ToArray()),
             Array.AsReadOnly(game.EnemyBullets
                 .Select(bullet => new AdaptiveBulletSnapshot(
-                    bullet.EdgeIndex, bullet.Height))
+                    bullet.EdgeIndex, bullet.Height, bullet.MovementSpeed))
                 .ToArray()),
             Array.AsReadOnly(game.Tankers
                 .Select(tanker => new AdaptiveTankerSnapshot(
@@ -140,7 +150,9 @@ public sealed record AdaptiveGameSnapshot(
                 .Select(spike => new AdaptiveSpikeSnapshot(
                     spike.EdgeIndex, spike.Height))
                 .ToArray()),
-            game.CanPlayerFire);
+            game.CanPlayerFire,
+            game.ExitMovementInputEnabled,
+            game.ExitPreparationTicksRemaining);
     }
 }
 
@@ -229,7 +241,7 @@ public sealed class CompletionFocusedLevel1Policy : IAdaptivePlayerPolicy
         return new PlayerInput(fire, 0, false, false);
     }
 
-    private static int GetAdjacentSafeLane(
+    public static int GetAdjacentSafeLane(
         AdaptiveGameSnapshot snapshot,
         Level level)
     {
@@ -261,25 +273,176 @@ public sealed class CompletionFocusedLevel1Policy : IAdaptivePlayerPolicy
 
 public sealed class CompletionFocusedLevel7Policy : IAdaptivePlayerPolicy
 {
+    private int? selectedExitLane;
+    private bool wasInExit;
+    private bool exitDeathObserved;
+    private int priorLives = -1;
+    private bool moreThanThreeExitAttempts;
+    private int? projectileEvasionLane;
+    private bool projectileThreatActive;
+    private bool rimFlipperShotRequested;
+
+    private const float ProjectileThreatDepthRemaining = 48f;
+
+    public int ExitAttemptCount { get; private set; }
+    public bool MoreThanThreeExitAttempts => moreThanThreeExitAttempts;
+    public int ExitFireRequestCount { get; private set; }
+    public int ExitDescentTicks { get; private set; }
+    public int ProjectileDefenseFireRequestCount { get; private set; }
+    public int ProjectileEvasionMoveCount { get; private set; }
+
+    public sealed record ExitLaneCandidate(
+        int Lane,
+        float SpikeHeight,
+        bool SpikeFree,
+        float MaximumSpikeHeight,
+        int LaneDistance,
+        bool Reachable,
+        int SafetyCategory);
+
     public PlayerInput GetInput(AdaptiveGameSnapshot snapshot, Level level)
     {
         ArgumentNullException.ThrowIfNull(level);
+
+        if (priorLives < 0)
+            priorLives = snapshot.Lives;
+        if (snapshot.Lives < priorLives)
+            exitDeathObserved = wasInExit;
+        priorLives = snapshot.Lives;
+
+        bool exitState = snapshot.State is
+            LevelState.AvoidSpikes or
+            LevelState.ExitDelay or
+            LevelState.ExitZoom or
+            LevelState.ReverseZoom;
+
+        if (!exitState)
+        {
+            if (wasInExit &&
+                snapshot.State is LevelState.Complete or LevelState.Approach)
+            {
+                ClearExitState();
+            }
+            else if (exitDeathObserved && snapshot.State == LevelState.Playing)
+            {
+                selectedExitLane = null;
+                wasInExit = false;
+                exitDeathObserved = false;
+            }
+        }
+        else
+        {
+            if (!wasInExit)
+            {
+                ExitAttemptCount++;
+                wasInExit = true;
+                if (ExitAttemptCount > 3)
+                    moreThanThreeExitAttempts = true;
+            }
+        }
+
+        if (snapshot.State == LevelState.AvoidSpikes)
+            return GetExitPreparationInput(snapshot, level);
+        if (snapshot.State is LevelState.ExitDelay or LevelState.ExitZoom)
+            return GetExitCommitmentInput(snapshot, level);
+        if (snapshot.State == LevelState.ReverseZoom)
+            return default;
+
         if (snapshot.State is not (LevelState.Playing or LevelState.Approach))
             return default;
 
-        bool laneThreatened =
-            snapshot.EnemyBullets.Any(bullet =>
-                bullet.Lane == snapshot.PlayerLane && bullet.Height >= 300) ||
-            snapshot.Flippers.Any(flipper =>
-                flipper.Lane == snapshot.PlayerLane && flipper.Height >= 370) ||
-            snapshot.Spikes.Any(spike =>
-                spike.Lane == snapshot.PlayerLane && spike.Height >= 300);
+        AdaptiveFlipperSnapshot? rimFlipperThreat = snapshot.Flippers
+            .Where(flipper => IsRimFlipperThreat(snapshot, flipper))
+            .OrderByDescending(flipper => flipper.Height)
+            .FirstOrDefault();
+        if (rimFlipperThreat is null)
+            rimFlipperShotRequested = false;
+
+        AdaptiveBulletSnapshot? projectileThreat = snapshot.EnemyBullets
+            .Where(bullet => IsCredibleProjectileThreat(
+                snapshot, bullet, Level.Depth))
+            .OrderByDescending(bullet => bullet.Height)
+            .FirstOrDefault();
+
+        if (projectileThreat is not null)
+        {
+            projectileThreatActive = true;
+            if (snapshot.PlayerShotAvailable &&
+                IsPracticalProjectileInterception(
+                    snapshot, projectileThreat, Level.Depth))
+            {
+                ProjectileDefenseFireRequestCount++;
+                projectileEvasionLane = null;
+                return new PlayerInput(true, 0, false, false);
+            }
+
+            if (projectileEvasionLane is not int evasionLane)
+            {
+                evasionLane = GetProjectileSafeAdjacentLane(
+                    snapshot, level);
+                projectileEvasionLane = evasionLane;
+            }
+
+            if (snapshot.PlayerLane == evasionLane)
+            {
+                projectileEvasionLane = null;
+                projectileThreatActive = false;
+                return default;
+            }
+
+            if (!IsLaneSafeForProjectileEvasion(
+                    snapshot, level, evasionLane))
+            {
+                evasionLane = GetProjectileSafeAdjacentLane(
+                    snapshot, level);
+                projectileEvasionLane =
+                    evasionLane == snapshot.PlayerLane
+                        ? null
+                        : evasionLane;
+            }
+
+            if (evasionLane != snapshot.PlayerLane)
+            {
+                ProjectileEvasionMoveCount++;
+                int direction = level.FindShortestDirection(
+                    snapshot.PlayerLane, evasionLane);
+                return Move(direction, snapshot, level, fire: false);
+            }
+            return default;
+        }
+
+        if (projectileThreatActive)
+        {
+            projectileThreatActive = false;
+            projectileEvasionLane = null;
+        }
+
+        bool spikeThreatened = snapshot.Spikes.Any(spike =>
+            spike.Lane == snapshot.PlayerLane && spike.Height >= 300);
+        bool laneThreatened = rimFlipperThreat is not null || spikeThreatened;
         if (laneThreatened)
         {
+            bool fireAtRimFlipper = rimFlipperThreat is not null &&
+                snapshot.PlayerShotAvailable && !rimFlipperShotRequested;
+            if (rimFlipperThreat is not null && !spikeThreatened &&
+                fireAtRimFlipper)
+            {
+                rimFlipperShotRequested = true;
+                return new PlayerInput(true, 0, false, false);
+            }
+
             int safeLane = GetAdjacentSafeLane(snapshot, level);
+            if (safeLane == snapshot.PlayerLane)
+            {
+                if (fireAtRimFlipper)
+                    rimFlipperShotRequested = true;
+                return new PlayerInput(fireAtRimFlipper, 0, false, false);
+            }
             int direction = level.FindShortestDirection(
                 snapshot.PlayerLane, safeLane);
-            return Move(direction, snapshot, level, fire: false);
+            if (fireAtRimFlipper)
+                rimFlipperShotRequested = true;
+            return Move(direction, snapshot, level, fireAtRimFlipper);
         }
 
         List<(int Lane, float Height)> targets = [];
@@ -323,7 +486,161 @@ public sealed class CompletionFocusedLevel7Policy : IAdaptivePlayerPolicy
 
         int targetDirection = level.FindShortestDirection(
             snapshot.PlayerLane, target.Value.Lane);
-        return Move(targetDirection, snapshot, level, fire);
+        if (level.TryGetAdjacentLane(
+                snapshot.PlayerLane,
+                targetDirection > 0 ? -1 : 1,
+                out int proposedLane))
+        {
+            if (!IsProspectiveLaneUnsafe(snapshot, level, proposedLane))
+                return Move(targetDirection, snapshot, level, fire);
+
+            int safeLane = GetAdjacentSafeLane(snapshot, level);
+            if (safeLane != snapshot.PlayerLane &&
+                safeLane != proposedLane)
+            {
+                int safeDirection = level.FindShortestDirection(
+                    snapshot.PlayerLane, safeLane);
+                return Move(safeDirection, snapshot, level, fire: false);
+            }
+        }
+        return default;
+    }
+
+    public static IReadOnlyList<ExitLaneCandidate> RankExitLanes(
+        AdaptiveGameSnapshot snapshot,
+        Level level)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(level);
+
+        float maximumSpikeHeight = Level.Depth;
+        float reachableLaneUnits = snapshot.ExitPreparationTicksRemaining * 0.05f;
+        List<ExitLaneCandidate> candidates = [];
+        for (int lane = 0; lane < level.PlayableLaneCount; lane++)
+        {
+            AdaptiveSpikeSnapshot? spike = snapshot.Spikes
+                .Where(candidate => candidate.Lane == lane)
+                .OrderByDescending(candidate => candidate.Height)
+                .FirstOrDefault();
+            float spikeHeight = spike?.Height ?? 0;
+            bool spikeFree = spike is null || spikeHeight <= 0;
+            int laneDistance = LaneDistance(level, snapshot.PlayerLane, lane);
+            float approximateLanePosition = Math.Clamp(
+                snapshot.PlayerLanePosition, 0, 1);
+            float requiredLaneUnits = Math.Max(
+                0,
+                laneDistance -
+                (laneDistance == 0
+                    ? 0
+                    : approximateLanePosition));
+            bool reachable = snapshot.ExitPreparationTicksRemaining <= 0
+                ? laneDistance <= 1
+                : requiredLaneUnits <= reachableLaneUnits;
+            int safetyCategory = spikeFree
+                ? 0
+                : spikeHeight <= maximumSpikeHeight * 0.5f
+                    ? 1
+                    : 2;
+            candidates.Add(new ExitLaneCandidate(
+                lane,
+                spikeHeight,
+                spikeFree,
+                maximumSpikeHeight,
+                laneDistance,
+                reachable,
+                safetyCategory));
+        }
+
+        return candidates
+            .OrderBy(candidate => candidate.Reachable ? 0 : 1)
+            .ThenBy(candidate => candidate.SafetyCategory)
+            .ThenBy(candidate => candidate.SpikeHeight)
+            .ThenBy(candidate => candidate.LaneDistance)
+            .ThenBy(candidate => candidate.Lane)
+            .ToArray();
+    }
+
+    private PlayerInput GetExitPreparationInput(
+        AdaptiveGameSnapshot snapshot,
+        Level level)
+    {
+        IReadOnlyList<ExitLaneCandidate> ranked =
+            RankExitLanes(snapshot, level);
+        ExitLaneCandidate? selected = ranked
+            .Where(candidate => candidate.Reachable)
+            .FirstOrDefault();
+        if (selected is null)
+            selected = ranked.First();
+
+        if (selectedExitLane is not int committedLane)
+        {
+            selectedExitLane = selected.Lane;
+        }
+        else
+        {
+            ExitLaneCandidate? retained = ranked
+                .FirstOrDefault(candidate =>
+                    candidate.Lane == committedLane &&
+                    candidate.Reachable);
+            if (retained is not null)
+            {
+                ExitLaneCandidate? best = ranked
+                    .First(candidate => candidate.Reachable);
+                bool materialSafetyImprovement =
+                    (retained.SafetyCategory > best.SafetyCategory) &&
+                    (retained.SpikeFree == false ||
+                     best.SpikeFree == true);
+                if (materialSafetyImprovement)
+                    selectedExitLane = best.Lane;
+            }
+            else
+            {
+                selectedExitLane = selected.Lane;
+            }
+        }
+
+        if (snapshot.PlayerLane == selectedExitLane)
+            return default;
+        int direction = level.FindShortestDirection(
+            snapshot.PlayerLane,
+            selectedExitLane.Value);
+        return Move(direction, snapshot, level, fire: false);
+    }
+
+    private PlayerInput GetExitCommitmentInput(
+        AdaptiveGameSnapshot snapshot,
+        Level level)
+    {
+        if (selectedExitLane is null)
+        {
+            selectedExitLane = RankExitLanes(snapshot, level)
+                .First()
+                .Lane;
+        }
+
+        if (snapshot.State == LevelState.ExitZoom)
+            ExitDescentTicks++;
+        if (snapshot.PlayerShotAvailable)
+        {
+            ExitFireRequestCount++;
+            return new PlayerInput(
+                Fire: true,
+                MouseDeltaX: 0,
+                Left: false,
+                Right: false);
+        }
+        return default;
+    }
+
+    private void ClearExitState()
+    {
+        selectedExitLane = null;
+        wasInExit = false;
+        exitDeathObserved = false;
+        moreThanThreeExitAttempts = false;
+        ExitAttemptCount = 0;
+        ExitFireRequestCount = 0;
+        ExitDescentTicks = 0;
     }
 
     private static PlayerInput Move(
@@ -341,7 +658,7 @@ public sealed class CompletionFocusedLevel7Policy : IAdaptivePlayerPolicy
         return new PlayerInput(fire, 0, false, false);
     }
 
-    private static int GetAdjacentSafeLane(
+    public static int GetAdjacentSafeLane(
         AdaptiveGameSnapshot snapshot,
         Level level)
     {
@@ -350,16 +667,103 @@ public sealed class CompletionFocusedLevel7Policy : IAdaptivePlayerPolicy
             if (!level.TryGetAdjacentLane(
                     snapshot.PlayerLane, direction, out int lane))
                 continue;
-            bool safe = snapshot.EnemyBullets.All(bullet =>
-                    bullet.Lane != lane || bullet.Height < 300) &&
-                snapshot.Flippers.All(flipper =>
-                    flipper.Lane != lane || flipper.Height < 370) &&
+            bool safe = !IsProspectiveLaneUnsafe(snapshot, level, lane) &&
                 snapshot.Spikes.All(spike =>
                     spike.Lane != lane || spike.Height < 300);
             if (safe)
                 return lane;
         }
         return snapshot.PlayerLane;
+    }
+
+    public static bool IsProspectiveLaneUnsafe(
+        AdaptiveGameSnapshot snapshot,
+        Level level,
+        int proposedLane)
+    {
+        if (!level.IsPlayableLane(proposedLane))
+            return true;
+
+        bool projectileHazard = snapshot.EnemyBullets.Any(bullet =>
+            IsCredibleProjectileThreat(
+                snapshot with { PlayerLane = proposedLane },
+                bullet,
+                Level.Depth));
+        if (projectileHazard)
+            return true;
+
+        return snapshot.Flippers.Any(flipper =>
+            flipper.Height >= 370 &&
+            (flipper.Lane == proposedLane ||
+             flipper.State == FlipperState.Flipping &&
+             flipper.DestinationLane == proposedLane));
+    }
+
+    private static bool IsCredibleProjectileThreat(
+        AdaptiveGameSnapshot snapshot,
+        AdaptiveBulletSnapshot bullet,
+        float levelDepth)
+    {
+        if (bullet.Lane != snapshot.PlayerLane ||
+            bullet.MovementSpeed <= 0 ||
+            bullet.Height < 0 ||
+            bullet.Height > levelDepth)
+            return false;
+
+        float distanceRemaining = levelDepth - bullet.Height;
+        return distanceRemaining <= ProjectileThreatDepthRemaining;
+    }
+
+    private static bool IsRimFlipperThreat(
+        AdaptiveGameSnapshot snapshot,
+        AdaptiveFlipperSnapshot flipper) =>
+        flipper.Height >= 370 &&
+        (flipper.Lane == snapshot.PlayerLane ||
+         flipper.State == FlipperState.Flipping &&
+         flipper.DestinationLane == snapshot.PlayerLane);
+
+    private static bool IsPracticalProjectileInterception(
+        AdaptiveGameSnapshot snapshot,
+        AdaptiveBulletSnapshot bullet,
+        float levelDepth)
+    {
+        float distanceRemaining = levelDepth - bullet.Height;
+        float relativeClosingSpeed =
+            6f + Math.Max(bullet.MovementSpeed, 0);
+        if (relativeClosingSpeed <= 0)
+            return false;
+
+        // Direct production-derived timing: a rim-depth-400 shot falling 6 units/tick
+        // closes against a projectile climbing at its captured movement speed.
+        float estimatedTicksToMeeting =
+            distanceRemaining / relativeClosingSpeed;
+        return estimatedTicksToMeeting <=
+            ProjectileThreatDepthRemaining / 3f;
+    }
+
+    private static int GetProjectileSafeAdjacentLane(
+        AdaptiveGameSnapshot snapshot,
+        Level level)
+    {
+        foreach (int direction in new[] { 1, -1 })
+        {
+            if (!level.TryGetAdjacentLane(
+                    snapshot.PlayerLane, direction, out int lane))
+                continue;
+            if (IsLaneSafeForProjectileEvasion(snapshot, level, lane))
+                return lane;
+        }
+        return snapshot.PlayerLane;
+    }
+
+    private static bool IsLaneSafeForProjectileEvasion(
+        AdaptiveGameSnapshot snapshot,
+        Level level,
+        int lane)
+    {
+        return !IsProspectiveLaneUnsafe(snapshot, level, lane) &&
+            snapshot.Spikes.All(spike =>
+                spike.Lane != lane || spike.Height < 300);
     }
 
     private static int LaneDistance(Level level, int from, int to)

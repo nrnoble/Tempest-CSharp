@@ -14,6 +14,1017 @@ namespace Tempest.Game.Tests;
 public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
 {
     [Fact]
+    public void ExitLaneRankingPrefersSpikeFreeThenShorterBelowHalfSpikes()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        AdaptiveGameSnapshot snapshot = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            State = LevelState.AvoidSpikes,
+            PlayerLane = 7,
+            PlayerLanePosition = 0.5f,
+            ExitMovementInputEnabled = true,
+            ExitPreparationTicksRemaining = 200,
+            Spikes = Array.AsReadOnly(
+            [
+                new AdaptiveSpikeSnapshot(6, 150),
+                new AdaptiveSpikeSnapshot(8, 100)
+            ])
+        };
+
+        IReadOnlyList<CompletionFocusedLevel7Policy.ExitLaneCandidate> ranked =
+            CompletionFocusedLevel7Policy.RankExitLanes(
+                snapshot,
+                game.CurrentLevel);
+
+        Assert.Equal(7, ranked[0].Lane);
+        Assert.True(ranked[0].SpikeFree);
+        Assert.Equal(8, ranked.First(candidate => candidate.Lane == 8).Lane);
+        Assert.Equal(100, ranked.First(candidate => candidate.Lane == 8).SpikeHeight);
+
+        AdaptiveGameSnapshot spikeFree = snapshot with
+        {
+            Spikes = Array.AsReadOnly(
+            [
+                new AdaptiveSpikeSnapshot(6, 150)
+            ])
+        };
+        ranked = CompletionFocusedLevel7Policy.RankExitLanes(
+            spikeFree,
+            game.CurrentLevel);
+        Assert.True(ranked[0].SpikeFree);
+    }
+
+    [Fact]
+    public void ExitLaneRankingUsesDeterministicDistanceTiesAndHalfHeightFallback()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        AdaptiveGameSnapshot snapshot = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            State = LevelState.AvoidSpikes,
+            PlayerLane = 7,
+            PlayerLanePosition = 0.5f,
+            ExitMovementInputEnabled = true,
+            ExitPreparationTicksRemaining = 200,
+            Spikes = Array.AsReadOnly(
+                Enumerable.Range(0, game.CurrentLevel.PlayableLaneCount)
+                    .Select(lane => lane switch
+                    {
+                        6 => new AdaptiveSpikeSnapshot(6, 250),
+                        7 => new AdaptiveSpikeSnapshot(7, 350),
+                        8 => new AdaptiveSpikeSnapshot(8, 300),
+                        _ => new AdaptiveSpikeSnapshot(lane, 400)
+                    })
+                    .ToArray())
+        };
+
+        IReadOnlyList<CompletionFocusedLevel7Policy.ExitLaneCandidate> ranked =
+            CompletionFocusedLevel7Policy.RankExitLanes(
+                snapshot,
+                game.CurrentLevel);
+
+        Assert.Equal(6, ranked[0].Lane);
+        Assert.Equal(250, ranked[0].SpikeHeight);
+
+        snapshot = snapshot with
+        {
+            Spikes = Array.AsReadOnly(
+            [
+                new AdaptiveSpikeSnapshot(6, 100),
+                new AdaptiveSpikeSnapshot(8, 100)
+            ]),
+            ExitPreparationTicksRemaining = 20
+        };
+        ranked = CompletionFocusedLevel7Policy.RankExitLanes(
+            snapshot,
+            game.CurrentLevel);
+        Assert.True(ranked[0].SpikeFree);
+    }
+
+    [Fact]
+    public void ExitCommitmentLocksLaneAndFiresWithoutLaneSwitch()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot preparation = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            State = LevelState.AvoidSpikes,
+            PlayerLane = 7,
+            PlayerLanePosition = 0.5f,
+            ExitMovementInputEnabled = true,
+            ExitPreparationTicksRemaining = 200,
+            Spikes = Array.AsReadOnly(
+            [
+                new AdaptiveSpikeSnapshot(6, 100)
+            ]),
+            PlayerShotAvailable = false
+        };
+        policy.GetInput(preparation, game.CurrentLevel);
+
+        AdaptiveGameSnapshot descent = preparation with
+        {
+            State = LevelState.ExitZoom,
+            ExitMovementInputEnabled = false,
+            ExitPreparationTicksRemaining = 0,
+            PlayerShotAvailable = true
+        };
+        PlayerInput input = policy.GetInput(descent, game.CurrentLevel);
+
+        Assert.True(input.Fire);
+        Assert.False(input.Left);
+        Assert.False(input.Right);
+        Assert.Equal(1, policy.ExitFireRequestCount);
+        Assert.Equal(1, policy.ExitDescentTicks);
+    }
+
+    [Fact]
+    public void ExitRetryReevaluatesAndMoreThanThreeAttemptsIsDiagnostic()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+
+        for (int attempt = 1; attempt <= 4; attempt++)
+        {
+            AdaptiveGameSnapshot exit = AdaptiveGameSnapshot.Capture(game, attempt) with
+            {
+                State = LevelState.AvoidSpikes,
+                PlayerLane = 7,
+                Lives = 20,
+                ExitMovementInputEnabled = true,
+                ExitPreparationTicksRemaining = 150,
+                Spikes = Array.AsReadOnly(
+                [
+                    new AdaptiveSpikeSnapshot(6, attempt * 30),
+                    new AdaptiveSpikeSnapshot(8, 100)
+                ])
+            };
+            policy.GetInput(exit, game.CurrentLevel);
+
+            AdaptiveGameSnapshot death = exit with
+            {
+                State = LevelState.PlayerDying,
+                Lives = 19,
+                DeathTicks = 30
+            };
+            policy.GetInput(death, game.CurrentLevel);
+
+            AdaptiveGameSnapshot reconstruction = death with
+            {
+                State = LevelState.Playing,
+                DeathTicks = 0
+            };
+            policy.GetInput(reconstruction, game.CurrentLevel);
+        }
+
+        Assert.Equal(4, policy.ExitAttemptCount);
+        Assert.True(policy.MoreThanThreeExitAttempts);
+    }
+
+    [Fact]
+    public void CredibleSameLaneProjectileRequestsFireAndStopsFiringWhenItClears()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot threat = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveBulletSnapshot(7, 380)
+            ])
+        };
+
+        PlayerInput defensiveInput = policy.GetInput(threat, game.CurrentLevel);
+        Assert.True(defensiveInput.Fire);
+        Assert.False(defensiveInput.Left);
+        Assert.False(defensiveInput.Right);
+        Assert.Equal(1, policy.ProjectileDefenseFireRequestCount);
+
+        AdaptiveGameSnapshot cleared = threat with
+        {
+            EnemyBullets = Array.Empty<AdaptiveBulletSnapshot>()
+        };
+        PlayerInput ordinaryInput = policy.GetInput(cleared, game.CurrentLevel);
+        Assert.False(ordinaryInput.Fire);
+        Assert.False(ordinaryInput.Left);
+        Assert.False(ordinaryInput.Right);
+        Assert.Equal(1, policy.ProjectileDefenseFireRequestCount);
+    }
+
+    [Fact]
+    public void DistantAndAdjacentLaneProjectilesDoNotTriggerImmediateDefense()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot distant = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveBulletSnapshot(7, 160)
+            ])
+        };
+
+        PlayerInput distantInput = policy.GetInput(distant, game.CurrentLevel);
+        Assert.False(distantInput.Fire);
+        Assert.False(distantInput.Left);
+        Assert.False(distantInput.Right);
+
+        AdaptiveGameSnapshot adjacent = distant with
+        {
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveBulletSnapshot(6, 390)
+            ])
+        };
+        PlayerInput adjacentInput = policy.GetInput(adjacent, game.CurrentLevel);
+        Assert.False(adjacentInput.Fire);
+        Assert.False(adjacentInput.Left);
+        Assert.False(adjacentInput.Right);
+        Assert.Equal(0, policy.ProjectileDefenseFireRequestCount);
+    }
+
+    [Fact]
+    public void ProjectileEvasionUsesSafeAdjacentLaneAndDoesNotOscillate()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot threat = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerLanePosition = 0.5f,
+            PlayerShotAvailable = false,
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveBulletSnapshot(7, 390),
+                new AdaptiveBulletSnapshot(6, 385)
+            ])
+        };
+
+        PlayerInput first = policy.GetInput(threat, game.CurrentLevel);
+        Assert.False(first.Fire);
+        Assert.True(first.Left || first.Right);
+        Assert.Equal(1, policy.ProjectileEvasionMoveCount);
+
+        int firstDirection = first.Right ? 1 : -1;
+        AdaptiveGameSnapshot persistent = threat with
+        {
+            PlayerLane = firstDirection == 1 ? 8 : 6,
+            PlayerLanePosition = 0.5f
+        };
+        PlayerInput second = policy.GetInput(persistent, game.CurrentLevel);
+        Assert.False(second.Left);
+        Assert.False(second.Right);
+        Assert.Equal(1, policy.ProjectileEvasionMoveCount);
+    }
+
+    [Fact]
+    public void ProjectileDefenseHasPriorityOverExitFiringAndDoesNotRetargetFiringEnemy()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot preparation = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            State = LevelState.ExitZoom,
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveBulletSnapshot(7, 390)
+            ])
+        };
+
+        PlayerInput exitInput = policy.GetInput(preparation, game.CurrentLevel);
+        Assert.True(exitInput.Fire);
+        Assert.False(exitInput.Left);
+        Assert.False(exitInput.Right);
+
+        policy = new CompletionFocusedLevel7Policy();
+        AdaptiveGameSnapshot ordinary = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveFlipperSnapshot(7, 380, FlipperState.Pausing)
+            ]),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveTankerSnapshot(6, 120, TankerState.Climbing)
+            ]),
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveBulletSnapshot(7, 390)
+            ])
+        };
+        PlayerInput defensive = policy.GetInput(ordinary, game.CurrentLevel);
+        Assert.True(defensive.Fire);
+        Assert.False(defensive.Left);
+        Assert.False(defensive.Right);
+    }
+
+    [Fact]
+    public void FlipperPivotingOntoPlayerLaneGetsOneShotBeforeEvasion()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot threat = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveFlipperSnapshot(8, 380, FlipperState.Flipping, 7)
+            ])
+        };
+
+        PlayerInput attack = policy.GetInput(threat, game.CurrentLevel);
+        Assert.True(attack.Fire);
+        Assert.False(attack.Left);
+        Assert.False(attack.Right);
+
+        PlayerInput afterRequest = policy.GetInput(threat, game.CurrentLevel);
+        Assert.False(afterRequest.Fire);
+        Assert.True(afterRequest.Left || afterRequest.Right);
+    }
+
+    [Fact]
+    public void RimFlipperWithoutAvailableShotUsesSafeAdjacentLane()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot threat = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = false,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveFlipperSnapshot(8, 380, FlipperState.Flipping, 7)
+            ])
+        };
+
+        PlayerInput input = policy.GetInput(threat, game.CurrentLevel);
+
+        Assert.False(input.Fire);
+        Assert.True(input.Left || input.Right);
+    }
+
+    [Fact]
+    public void RimFlipperShotCanCoincideWithNecessarySpikeEvasion()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot threat = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveFlipperSnapshot(8, 380, FlipperState.Flipping, 7)
+            ]),
+            Spikes = Array.AsReadOnly(
+            [
+                new AdaptiveSpikeSnapshot(7, 350)
+            ])
+        };
+
+        PlayerInput input = policy.GetInput(threat, game.CurrentLevel);
+
+        Assert.True(input.Fire);
+        Assert.True(input.Left || input.Right);
+    }
+
+    [Fact]
+    public void ClearingRimFlipperThreatResumesOrdinaryTargeting()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot threat = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveFlipperSnapshot(8, 380, FlipperState.Flipping, 7)
+            ])
+        };
+        _ = policy.GetInput(threat, game.CurrentLevel);
+
+        AdaptiveGameSnapshot cleared = threat with
+        {
+            Flippers = Array.Empty<AdaptiveFlipperSnapshot>(),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveTankerSnapshot(7, 120, TankerState.Climbing)
+            ])
+        };
+
+        PlayerInput input = policy.GetInput(cleared, game.CurrentLevel);
+
+        Assert.True(input.Fire);
+        Assert.False(input.Left);
+        Assert.False(input.Right);
+    }
+
+    [Fact]
+    public void RimFlipperInputCreatesOrdinaryShotThatDestroysFlipperDuringMovement()
+    {
+        TempestGame game = CreateGameWithActiveFlipper();
+        Flipper flipper = Assert.Single(game.Flippers);
+        int playerLane = flipper.EdgeIndex;
+        game.Player.Move(playerLane - game.Player.EdgeIndex, 16);
+        CompletionFocusedLevel7Policy policy = new();
+        int flipperSourceLane = game.CurrentLevel.NextEdge(playerLane);
+        AdaptiveGameSnapshot threat = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerShotAvailable = true,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveFlipperSnapshot(
+                    flipperSourceLane, 380, FlipperState.Flipping, playerLane)
+            ]),
+            Spikes = Array.AsReadOnly(
+            [
+                new AdaptiveSpikeSnapshot(playerLane, 350)
+            ])
+        };
+
+        PlayerInput input = policy.GetInput(threat, game.CurrentLevel);
+        Assert.True(input.Fire);
+        Assert.True(input.Left || input.Right);
+        game.RunOneStep(input);
+
+        Shot shot = Assert.Single(game.Shots);
+        Assert.Equal(playerLane, shot.EdgeIndex);
+        shot.Height = flipper.Height + 5;
+        game.RunOneStep();
+
+        Assert.Empty(game.Flippers);
+        Assert.Equal(150, game.Score.Score);
+        Assert.Equal(1, game.CurrentLevel.EnemiesDestroyed);
+    }
+
+    [Fact]
+    public void OrdinaryTargetingRejectsHighRimFlipperDestinationLane()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot snapshot = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveFlipperSnapshot(8, 380, FlipperState.Flipping, 6)
+            ]),
+            Spikers = Array.AsReadOnly(
+            [
+                new AdaptiveSpikerSnapshot(6, 200, SpikerState.Building)
+            ])
+        };
+
+        Assert.True(CompletionFocusedLevel7Policy.IsProspectiveLaneUnsafe(
+            snapshot, game.CurrentLevel, 6));
+
+        PlayerInput input = policy.GetInput(snapshot, game.CurrentLevel);
+        if (input.Left)
+        {
+            Assert.True(game.CurrentLevel.TryGetAdjacentLane(
+                snapshot.PlayerLane, -1, out int leftLane));
+            Assert.NotEqual(6, leftLane);
+        }
+        if (input.Right)
+        {
+            Assert.True(game.CurrentLevel.TryGetAdjacentLane(
+                snapshot.PlayerLane, 1, out int rightLane));
+            Assert.NotEqual(6, rightLane);
+        }
+    }
+
+    [Fact]
+    public void AdjacentSafeLaneRejectsFlipperDestinationDifferentFromCurrentLane()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        AdaptiveGameSnapshot snapshot = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveFlipperSnapshot(8, 380, FlipperState.Flipping, 6)
+            ])
+        };
+
+        Assert.Equal(
+            snapshot.PlayerLane,
+            CompletionFocusedLevel7Policy.GetAdjacentSafeLane(
+                snapshot,
+                game.CurrentLevel));
+    }
+
+    [Fact]
+    public void OrdinaryTargetingRejectsHazardousProjectileLane()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot snapshot = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveBulletSnapshot(6, 390)
+            ]),
+            Spikers = Array.AsReadOnly(
+            [
+                new AdaptiveSpikerSnapshot(6, 200, SpikerState.Building)
+            ])
+        };
+
+        Assert.True(CompletionFocusedLevel7Policy.IsProspectiveLaneUnsafe(
+            snapshot, game.CurrentLevel, 6));
+
+        PlayerInput input = policy.GetInput(snapshot, game.CurrentLevel);
+        if (input.Left)
+        {
+            Assert.True(game.CurrentLevel.TryGetAdjacentLane(
+                snapshot.PlayerLane, -1, out int leftLane));
+            Assert.NotEqual(6, leftLane);
+        }
+        if (input.Right)
+        {
+            Assert.True(game.CurrentLevel.TryGetAdjacentLane(
+                snapshot.PlayerLane, 1, out int rightLane));
+            Assert.NotEqual(6, rightLane);
+        }
+    }
+
+    [Fact]
+    public void OrdinaryTargetingDoesNotImmediatelyReenterKnownProjectileLane()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot snapshot = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveBulletSnapshot(6, 390)
+            ]),
+            Spikers = Array.AsReadOnly(
+            [
+                new AdaptiveSpikerSnapshot(6, 200, SpikerState.Building)
+            ])
+        };
+
+        PlayerInput afterDefensiveResponse = policy.GetInput(snapshot, game.CurrentLevel);
+        if (afterDefensiveResponse.Left)
+        {
+            Assert.True(game.CurrentLevel.TryGetAdjacentLane(
+                snapshot.PlayerLane, -1, out int leftLane));
+            Assert.NotEqual(6, leftLane);
+        }
+        if (afterDefensiveResponse.Right)
+        {
+            Assert.True(game.CurrentLevel.TryGetAdjacentLane(
+                snapshot.PlayerLane, 1, out int rightLane));
+            Assert.NotEqual(6, rightLane);
+        }
+    }
+
+    [Fact]
+    public void NormalAndDistantProjectileLaneMovementRemainAvailable()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot normal = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            Spikers = Array.AsReadOnly(
+            [
+                new AdaptiveSpikerSnapshot(6, 200, SpikerState.Building)
+            ])
+        };
+        PlayerInput normalInput = policy.GetInput(normal, game.CurrentLevel);
+        Assert.True(normalInput.Left || normalInput.Right);
+
+        policy = new CompletionFocusedLevel7Policy();
+        AdaptiveGameSnapshot distant = normal with
+        {
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveBulletSnapshot(6, 100)
+            ])
+        };
+        PlayerInput distantInput = policy.GetInput(distant, game.CurrentLevel);
+        Assert.True(distantInput.Left || distantInput.Right);
+        Assert.False(CompletionFocusedLevel7Policy.IsProspectiveLaneUnsafe(
+            distant, game.CurrentLevel, 6));
+    }
+
+    [Fact]
+    public void NoSafeLegalMovementLanePreservesPosition()
+    {
+        TempestGame game = new(
+            LevelConfiguration.Level7Production,
+            random: new AlwaysSuccessfulRandom());
+        CompletionFocusedLevel7Policy policy = new();
+        AdaptiveGameSnapshot snapshot = AdaptiveGameSnapshot.Capture(game, 0) with
+        {
+            PlayerLane = 7,
+            PlayerShotAvailable = true,
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveBulletSnapshot(6, 390),
+                new AdaptiveBulletSnapshot(8, 390)
+            ])
+        };
+
+        Assert.True(CompletionFocusedLevel7Policy.IsProspectiveLaneUnsafe(
+            snapshot, game.CurrentLevel, 6));
+        Assert.True(CompletionFocusedLevel7Policy.IsProspectiveLaneUnsafe(
+            snapshot, game.CurrentLevel, 8));
+
+        PlayerInput input = policy.GetInput(snapshot, game.CurrentLevel);
+        Assert.False(input.Left);
+        Assert.False(input.Right);
+    }
+
+    [Fact]
+    public void FiveLevel7SeedsRunWithAnticipatoryExitPolicyWithinBounds()
+    {
+        int[] seeds =
+        [
+            1558015003,
+            1950150346,
+            1382399979,
+            1491869523,
+            961028781
+        ];
+
+        foreach (int seed in seeds)
+        {
+            AdaptiveLevelScenario scenario = new(
+                Level: 7,
+                RandomSeed: seed,
+                TickLimit: 12_000,
+                BehaviorProfile: AdaptiveBehaviorProfile.CompletionFocusedLevel7,
+                ZapperPolicy: SuperZapperPolicy.Disabled,
+                StartingLives: 20,
+                RimSpeedMultiplier: 1.0,
+                ExistingInvincibilityDiagnostic: false,
+                EnemyFiringOpportunityHz: 27.34375,
+                ScenarioId: $"Level7-AnticipatoryExit-{seed}");
+            CompletionFocusedLevel7Policy policy = new();
+            AdaptiveRunResult result =
+                new AdaptiveHeadlessRunHarness(
+                    scenario,
+                    policy).Run();
+
+            output.WriteLine(
+                $"seed={seed}; outcome={result.Outcome}; ticks={result.Ticks}; " +
+                $"lives={result.FinalLives}; deaths={result.PlayerDeaths}; " +
+                $"level={result.FinalDisplayedLevel}; state={result.FinalState}; " +
+                $"exitAttempts={policy.ExitAttemptCount}; " +
+                $"abnormalExitAttempts={policy.MoreThanThreeExitAttempts}; " +
+                $"exitFireRequests={policy.ExitFireRequestCount}; " +
+                $"exitDescentTicks={policy.ExitDescentTicks}; " +
+                $"projectileDefenseFireRequests={policy.ProjectileDefenseFireRequestCount}; " +
+                $"projectileEvasionMoves={policy.ProjectileEvasionMoveCount}");
+        }
+    }
+
+    [Fact]
+    public void FivePostProspectiveLaneSafetyLevel7RecordingsReplayThroughPlaybackSession()
+    {
+        int[] seeds =
+        [
+            1558015003,
+            1950150346,
+            1382399979,
+            1491869523,
+            961028781
+        ];
+        DirectoryInfo? repositoryDirectory =
+            new DirectoryInfo(AppContext.BaseDirectory);
+        while (repositoryDirectory is not null &&
+               !File.Exists(Path.Combine(
+                   repositoryDirectory.FullName,
+                   "TempestCSharp.slnx")))
+            repositoryDirectory = repositoryDirectory.Parent;
+        Assert.NotNull(repositoryDirectory);
+        ApplicationPaths paths =
+            new(repositoryDirectory.FullName);
+        string directory = paths.GameplayRecordingsDirectory;
+        Directory.CreateDirectory(directory);
+
+        foreach (int seed in seeds)
+        {
+            string filename =
+                $"level7-seed-{seed}-20-lives-completion-focused-27.34375hz-post-prospective-lane-safety.json";
+            string path = Path.Combine(directory, filename);
+            if (File.Exists(path))
+                throw new IOException(
+                    $"Refusing to overwrite existing prospective-lane-safety Level 7 recording: {path}");
+
+            GameplayStartupConfiguration startup = new(
+                7,
+                20,
+                1.0,
+                seed,
+                enemyFiringOpportunityHz: 27.34375);
+            TempestGame liveGame = new(
+                startup,
+                SilentAudioEvents.Instance,
+                invincible: false);
+            CompletionFocusedLevel7Policy policy = new();
+            PlayerInputRecorder recorder = new(startup);
+            int playerDeaths = 0;
+            int priorLives = liveGame.Player.Lives;
+
+            for (int tick = 0; tick < 12_000; tick++)
+            {
+                AdaptiveGameSnapshot snapshot =
+                    AdaptiveGameSnapshot.Capture(liveGame, tick);
+                PlayerInput intended =
+                    policy.GetInput(snapshot, liveGame.CurrentLevel);
+                (PlayerInput gated, bool restartPressed) =
+                    GameplayPlaybackSession.ApplyPlaybackInputGates(
+                        liveGame,
+                        new PlayerInputFrame(tick, intended));
+                recorder.CaptureTick(tick, gated);
+                liveGame.RunOneStep(gated, restartPressed);
+                if (liveGame.Player.Lives < priorLives)
+                    playerDeaths++;
+                priorLives = liveGame.Player.Lives;
+
+                if (liveGame.GameOver || liveGame.LevelComplete)
+                    break;
+            }
+
+            GameplayRecordingFile.SaveNew(path, recorder);
+            GameplayRecording recording =
+                GameplayRecordingFile.LoadRecording(path);
+            GameplayPlaybackSession playback = new(
+                recording.StartupConfiguration,
+                recording.Replay);
+            playback.RunToBoundary(recording.Replay.DurationTicks);
+
+            Assert.Equal(liveGame.State, playback.Game.State);
+            Assert.Equal(liveGame.Player.Lives, playback.Game.Player.Lives);
+            Assert.Equal(liveGame.Score.Score, playback.Game.Score.Score);
+            Assert.Equal(
+                liveGame.CurrentLevel.Configuration.DisplayedLevel,
+                playback.Game.CurrentLevel.Configuration.DisplayedLevel);
+            Assert.InRange(recording.Replay.DurationTicks, 1, 12_000);
+
+            output.WriteLine(
+                $"seed={seed}; recording={path}; bytes={new FileInfo(path).Length}; " +
+                $"ticks={recording.Replay.DurationTicks}; outcome=" +
+                $"{(liveGame.GameOver ? AdaptiveRunOutcome.GameOver : liveGame.LevelComplete ? AdaptiveRunOutcome.Completed : AdaptiveRunOutcome.Timeout)}; " +
+                $"liveState={liveGame.State}; lives={liveGame.Player.Lives}; " +
+                $"deaths={playerDeaths}; level=" +
+                $"{liveGame.CurrentLevel.Configuration.DisplayedLevel}; " +
+                $"projectileFireRequests={policy.ProjectileDefenseFireRequestCount}; " +
+                $"projectileEvasionMoves={policy.ProjectileEvasionMoveCount}");
+        }
+    }
+
+    [Fact]
+    public void FivePostRimFlipperStrategyLevel7RecordingsReplayThroughPlaybackSession()
+    {
+        int[] seeds =
+        [
+            1558015003,
+            1950150346,
+            1382399979,
+            1491869523,
+            961028781
+        ];
+        DirectoryInfo? repositoryDirectory =
+            new DirectoryInfo(AppContext.BaseDirectory);
+        while (repositoryDirectory is not null &&
+               !File.Exists(Path.Combine(
+                   repositoryDirectory.FullName,
+                   "TempestCSharp.slnx")))
+            repositoryDirectory = repositoryDirectory.Parent;
+        Assert.NotNull(repositoryDirectory);
+        ApplicationPaths paths =
+            new(repositoryDirectory.FullName);
+        string directory = paths.GameplayRecordingsDirectory;
+        Directory.CreateDirectory(directory);
+
+        foreach (int seed in seeds)
+        {
+            string filename =
+                $"level7-seed-{seed}-20-lives-completion-focused-27.34375hz-post-rim-flipper-strategy.json";
+            string path = Path.Combine(directory, filename);
+            if (File.Exists(path))
+                throw new IOException(
+                    $"Refusing to overwrite existing Level 7 recording: {path}");
+
+            GameplayStartupConfiguration startup = new(
+                7,
+                20,
+                1.0,
+                seed,
+                enemyFiringOpportunityHz: 27.34375);
+            TempestGame liveGame = new(
+                startup,
+                SilentAudioEvents.Instance,
+                invincible: false);
+            CompletionFocusedLevel7Policy policy = new();
+            PlayerInputRecorder recorder = new(startup);
+            int playerDeaths = 0;
+            int priorLives = liveGame.Player.Lives;
+
+            for (int tick = 0; tick < 12_000; tick++)
+            {
+                AdaptiveGameSnapshot snapshot =
+                    AdaptiveGameSnapshot.Capture(liveGame, tick);
+                PlayerInput intended =
+                    policy.GetInput(snapshot, liveGame.CurrentLevel);
+                (PlayerInput gated, bool restartPressed) =
+                    GameplayPlaybackSession.ApplyPlaybackInputGates(
+                        liveGame,
+                        new PlayerInputFrame(tick, intended));
+                recorder.CaptureTick(tick, gated);
+                liveGame.RunOneStep(gated, restartPressed);
+                if (liveGame.Player.Lives < priorLives)
+                    playerDeaths++;
+                priorLives = liveGame.Player.Lives;
+
+                if (liveGame.GameOver || liveGame.LevelComplete)
+                    break;
+            }
+
+            GameplayRecordingFile.SaveNew(path, recorder);
+            GameplayRecording recording =
+                GameplayRecordingFile.LoadRecording(path);
+            GameplayPlaybackSession playback = new(
+                recording.StartupConfiguration,
+                recording.Replay);
+            playback.RunToBoundary(recording.Replay.DurationTicks);
+
+            Assert.Equal(liveGame.State, playback.Game.State);
+            Assert.Equal(liveGame.Player.Lives, playback.Game.Player.Lives);
+            Assert.Equal(liveGame.Score.Score, playback.Game.Score.Score);
+            Assert.Equal(
+                liveGame.CurrentLevel.Configuration.DisplayedLevel,
+                playback.Game.CurrentLevel.Configuration.DisplayedLevel);
+            Assert.InRange(recording.Replay.DurationTicks, 1, 12_000);
+
+            output.WriteLine(
+                $"seed={seed}; recording={path}; bytes={new FileInfo(path).Length}; " +
+                $"ticks={recording.Replay.DurationTicks}; outcome=" +
+                $"{(liveGame.GameOver ? AdaptiveRunOutcome.GameOver : liveGame.LevelComplete ? AdaptiveRunOutcome.Completed : AdaptiveRunOutcome.Timeout)}; " +
+                $"liveState={liveGame.State}; lives={liveGame.Player.Lives}; " +
+                $"deaths={playerDeaths}; level=" +
+                $"{liveGame.CurrentLevel.Configuration.DisplayedLevel}; " +
+                $"projectileFireRequests={policy.ProjectileDefenseFireRequestCount}; " +
+                $"projectileEvasionMoves={policy.ProjectileEvasionMoveCount}");
+        }
+    }
+
+    [Fact]
+    public void FivePostProjectileDefenseLevel7RecordingsAreCreatedAndReplay()
+    {
+        int[] seeds =
+        [
+            1558015003,
+            1950150346,
+            1382399979,
+            1491869523,
+            961028781
+        ];
+        DirectoryInfo? repositoryDirectory =
+            new DirectoryInfo(AppContext.BaseDirectory);
+        while (repositoryDirectory is not null &&
+               !File.Exists(Path.Combine(
+                   repositoryDirectory.FullName,
+                   "TempestCSharp.slnx")))
+            repositoryDirectory = repositoryDirectory.Parent;
+        Assert.NotNull(repositoryDirectory);
+        ApplicationPaths paths =
+            new(repositoryDirectory.FullName);
+        string directory = paths.GameplayRecordingsDirectory;
+        Directory.CreateDirectory(directory);
+
+        foreach (int seed in seeds)
+        {
+            string filename =
+                $"level7-seed-{seed}-20-lives-completion-focused-27.34375hz-post-projectile-defense.json";
+            string path = Path.Combine(directory, filename);
+            if (File.Exists(path))
+                throw new IOException(
+                    $"Refusing to overwrite existing Level 7 recording: {path}");
+
+            GameplayStartupConfiguration startup = new(
+                7,
+                20,
+                1.0,
+                seed,
+                enemyFiringOpportunityHz: 27.34375);
+            TempestGame liveGame = new(
+                startup,
+                SilentAudioEvents.Instance,
+                invincible: false);
+            CompletionFocusedLevel7Policy policy = new();
+            PlayerInputRecorder recorder = new(startup);
+            int playerDeaths = 0;
+            int priorLives = liveGame.Player.Lives;
+
+            for (int tick = 0; tick < 12_000; tick++)
+            {
+                AdaptiveGameSnapshot snapshot =
+                    AdaptiveGameSnapshot.Capture(liveGame, tick);
+                PlayerInput intended =
+                    policy.GetInput(snapshot, liveGame.CurrentLevel);
+                (PlayerInput gated, bool restartPressed) =
+                    GameplayPlaybackSession.ApplyPlaybackInputGates(
+                        liveGame,
+                        new PlayerInputFrame(tick, intended));
+                recorder.CaptureTick(tick, gated);
+                liveGame.RunOneStep(gated, restartPressed);
+                if (liveGame.Player.Lives < priorLives)
+                    playerDeaths++;
+                priorLives = liveGame.Player.Lives;
+
+                if (liveGame.GameOver || liveGame.LevelComplete)
+                    break;
+            }
+
+            GameplayRecordingFile.SaveNew(path, recorder);
+            GameplayRecording recording =
+                GameplayRecordingFile.LoadRecording(path);
+            TempestGame playbackGame =
+                new(recording.StartupConfiguration);
+
+            for (int tick = 0; tick < recording.Replay.DurationTicks; tick++)
+            {
+                (PlayerInput gated, bool restartPressed) =
+                    GameplayPlaybackSession.ApplyPlaybackInputGates(
+                        playbackGame,
+                        recording.Replay.GetFrame(tick));
+                playbackGame.RunOneStep(gated, restartPressed);
+            }
+
+            Assert.Equal(liveGame.State, playbackGame.State);
+            Assert.Equal(liveGame.Player.Lives, playbackGame.Player.Lives);
+            Assert.Equal(liveGame.Score.Score, playbackGame.Score.Score);
+            Assert.Equal(
+                liveGame.CurrentLevel.Configuration.DisplayedLevel,
+                playbackGame.CurrentLevel.Configuration.DisplayedLevel);
+            Assert.True(recording.Replay.DurationTicks >= 1);
+            Assert.True(recording.Replay.DurationTicks <= 12_000);
+
+            output.WriteLine(
+                $"recording={path}; bytes={new FileInfo(path).Length}; " +
+                $"ticks={recording.Replay.DurationTicks}; " +
+                $"liveState={liveGame.State}; lives={liveGame.Player.Lives}; " +
+                $"deaths={playerDeaths}; " +
+                $"projectileFireRequests={policy.ProjectileDefenseFireRequestCount}; " +
+                $"projectileEvasionMoves={policy.ProjectileEvasionMoveCount}");
+        }
+    }
+
+    [Fact]
     public void EnemyPreservationPolicyIsScenarioSelectedAndDoesNotShootClimbingEnemies()
     {
         AdaptiveLevelScenario scenario = new(
@@ -406,6 +1417,23 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
         Assert.Single(histories.Select(history => history.GameplayIdentity).Distinct());
         Assert.Equal(histories.Length,
             histories.Select(history => history.ActorId).Distinct().Count());
+    }
+
+    private static TempestGame CreateGameWithActiveFlipper()
+    {
+        TempestGame game = new(random: new AlwaysSuccessfulRandom());
+        Egg egg = game.Eggs[0];
+        egg.BeginApproach();
+        for (int tick = 0; tick < 80 && egg.State != EggState.ReadyToHatch; tick++)
+            egg.Update(game.CurrentLevel);
+        Assert.Equal(EggState.ReadyToHatch, egg.State);
+        game.RunOneStep();
+
+        Flipper flipper = Assert.Single(game.Flippers);
+        for (int tick = 0; tick < 4; tick++)
+            game.RunOneStep();
+        Assert.Contains(flipper, game.Flippers);
+        return game;
     }
 
     private static AdaptiveLevelScenario CreateLevel7Scenario(int seed) =>
