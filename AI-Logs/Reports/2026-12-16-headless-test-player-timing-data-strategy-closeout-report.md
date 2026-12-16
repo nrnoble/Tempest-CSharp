@@ -2,7 +2,7 @@
 
 ## 1. Executive disposition
 
-**MANUALLY ACCEPTED; FINAL CLOSEOUT VALIDATION PENDING.**
+**MANUALLY ACCEPTED; FINAL CLOSEOUT PASS WITH KNOWN BASELINE FAILURES.**
 
 Neal has manually accepted the integrated development-only Headless Test Player
 strategy for the current timing-data objective. This closeout preserves that
@@ -229,6 +229,23 @@ No `git add -A` or broad staging command was used.
 
 ## 13. Final Git closeout
 
-Commit and push remain pending after the staged-diff review and clean scoped
-commit gate. The report will record the final commit hash, push result, and
-post-push verification when complete.
+- Commit: `2ec95cf089c38392b8f557438505e96020ed7ef3`
+- Subject: `Close out accepted headless Test Player timing strategy`
+- Remote: `origin`
+- Branch: `master`
+- Push command: `git push origin master`
+- Push result: succeeded:
+  `d586225..2ec95cf master -> master`
+- HEAD after push: `2ec95cf089c38392b8f557438505e96020ed7ef3`
+- Upstream after push: `origin/master` at the same commit
+- Ahead/behind: `0 0`
+- Staged/index state after push: empty
+- Tracked-worktree state: no closeout changes remain
+- Remaining intentionally unrelated work: `.gitignore` modification;
+  `.cursor/`; 2026-12-04, 2026-12-08, and 2026-12-13 AI-Logs;
+  screenshots; TestResults; and protected UserData/GameplayRecordings assets.
+
+This closeout milestone is pushed and synchronized. The follow-up work remains
+timing/firing measurements, broader offensive targeting, and expert-play
+improvements; none of those are prerequisites for the accepted timing-data
+strategy.
