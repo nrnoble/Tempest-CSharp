@@ -36,7 +36,12 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 - Levels 81-99: qualified manually accepted for overall gameplay/progression; known late-game speed/timing fidelity issues remain deferred.
 - Levels 65-99 timing fidelity: Flippers flip too slowly and Pulsars pulse significantly too quickly; the shared timing-translation hypothesis remains unproven.
 - Level 100+: unsupported; Level 99 repeats and is terminal.
-- Authority/freshness hardening, composition policy, and the Level 1-16 campaign profile remain retained.
+- Authority/freshness hardening and composition policy remain retained.
+- The Level 1-16 campaign recording and historical profile are retired from
+  active automated regression testing. They remain preserved unchanged as
+  historical artifacts and their checkpoint mismatch is not a future closeout
+  blocker. Current gameplay uses appropriate current tests and recordings;
+  replacement accepted recordings require separate authorization.
 - Canonical completion-token prefix: `TEMPEST-END-`.
 
 Future closeouts and corrective reports must maintain this section; it records

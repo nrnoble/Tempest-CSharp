@@ -4309,8 +4309,9 @@ production as recorded below.
 Manual testing passes for gameplay and presentation, Level 23 -> 24
 progression, enemy composition and Tanker/two-Flipper cargo, Spiker, Pulsar,
 Fuseball, firing, playability, and completion. No regressions or new bugs
-were observed; no Level 24 blocker is reported. Neal reports visible playback
-of `lvl1-16.json` works as expected. Level 25 is not accepted.
+were observed; no Level 24 blocker is reported. Visible playback of
+`lvl1-16.json` was historically observed and is retained only as historical
+context, not as an active regression oracle. Level 25 is not accepted.
 
 **ROM-BACKED / PROJECT TRANSLATION - CONFIGURATION:** displayed Level 24 uses
 effective parameter level `$18`, canonical Shape 8 / Level 8, ROM shape row 7,

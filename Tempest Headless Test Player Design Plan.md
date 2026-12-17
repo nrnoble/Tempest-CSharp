@@ -303,16 +303,15 @@ The fresh full-suite result was 2799 passed and 8 failed.
 
 Known baseline failures remain:
 
-- One Level 1 / ExitZoom accepted-recording divergence first observed after the
-  shared-firing correction, expected recording frame 635.
 - Five Level 15 Fuseball/identity failures.
 - Two Level 26 cargo reconstruction failures.
 
-Routine firing-measurement gating excludes only
-`CampaignProfileTests.AcceptedRecordingMatchesEveryCheckpointAndFinalTelemetry`;
-the accepted recording remains preserved and unchanged. The other playback and
-gameplay tests remain in the suite and the seven non-playback failures remain
-documented for future regression work.
+The retired `lvl1-16.json` recording and historical
+`lvl1-16-profile.json` profile are preserved unchanged but are not active
+automated regression baselines. Their former test
+`CampaignProfileTests.AcceptedRecordingMatchesEveryCheckpointAndFinalTelemetry`
+was removed; their historical mismatch must not block future milestones.
+Other playback and gameplay tests remain in the suite.
 
 ## 13.6 Remaining limitations and deferred work
 

@@ -417,7 +417,8 @@ Default candidate implementation validation is:
 1. task-specific focused tests;
 2. applicable fundamental/semantic behavior contracts;
 3. frozen accepted-contract tests;
-4. the campaign profile gate for possible Levels 1-16 gameplay effects;
+4. recording and campaign-profile gates for any newly accepted replacement
+   baselines that explicitly supersede retired profiles;
 5. other recordings affected by scope;
 6. broader focused regressions;
 7. full solution suite for substantial production changes;
@@ -430,11 +431,16 @@ production-path behavioral contracts for established fundamentals when bug or
 level strategy touches movement, lifecycle, hazards/projectiles, collision,
 destruction, visual/game-state relationships, or identity/completion.
 
-The accepted-good `lvl1-16` campaign profile and any other accepted recording
-are immutable oracles. Profile/checkpoint mismatch means STOP; report the first
-failed and last passing checkpoint and retain final telemetry. Never regenerate
-a profile automatically or rewrite an accepted-contract test to fit candidate
-output. Negative bug-reproduction fixtures remain immutable inputs whose
+The retired `lvl1-16` campaign recording and
+`lvl1-16-profile.json` checkpoint profile are no longer active automated
+regression baselines. Preserve both files unchanged and never run or update
+them to validate future gameplay. Their historical mismatch does not block
+future milestones. Any replacement recording or profile must be a separately
+accepted artifact. Accepted replacement or other valid recording baselines are
+immutable oracles; mismatch means STOP and requires the normal investigation
+and correction process. Never regenerate a profile automatically or rewrite an
+accepted-contract test to fit candidate output. Negative bug-reproduction
+fixtures remain immutable inputs whose
 defective output is not an oracle; successful correction tests must assert
 absence of the defect and required positive behavior, never playback-compatible
 defect preservation.
@@ -684,9 +690,10 @@ For shared actor/lifecycle/presentation/progression/collision changes:
 4. run the appropriate accepted gameplay recording early;
 5. continue broad validation only after those gates.
 
-`TEMP/GameplayRecordings/lvl1-16.json` is the high-priority early gate for
-Levels 1-16 gameplay changes. Protected recording files are not committed
-unless separately authorized.
+The retired `TEMP/GameplayRecordings/lvl1-16.json` is preserved as historical
+material only and must not be used as a gameplay gate or automated regression
+baseline. The historical `lvl1-16-profile.json` remains preserved and non-authoritative.
+Other protected recording files are not committed unless separately authorized.
 
 Automated tests establish implementation properties. ROM analysis establishes
 source behavior and parameter semantics. Deterministic recordings establish

@@ -103,7 +103,8 @@ Automated contracts and Neal’s manual play acceptance jointly establish produc
 
 Behavioral authority is explicit. The project distinguishes arcade observation, ROM-backed mechanics, project translations, approximations, and development-only behavior.
 
-The fixed-step deterministic simulation, recorded input, headless playback, visible playback, and campaign profiles provide unusually strong regression leverage.
+The fixed-step deterministic simulation, recorded input, headless playback, and
+visible playback provide strong regression leverage.
 
 Actors are represented as meaningful gameplay types rather than one opaque universal actor engine.
 
@@ -215,7 +216,11 @@ The rejected generic routing experiment demonstrated that mechanically equivalen
 
 # Test architecture assessment
 
-The committed test catalog is a major strength. It includes production tests through Level 32, campaign profile and soak tests, gameplay recording/playback/headless tests, presentation calibration and projection tests, actor-specific behavior, progression, input, audio, diagnostics, and targeted regression contracts.
+The committed test catalog is a major strength. It includes production tests
+through Level 32, gameplay recording/playback/headless tests, presentation
+calibration and projection tests, actor-specific behavior, progression, input,
+audio, diagnostics, and targeted regression contracts. The retired Level 1-16
+campaign profile is historical and is not an active regression oracle.
 
 ## Improvement opportunity
 
