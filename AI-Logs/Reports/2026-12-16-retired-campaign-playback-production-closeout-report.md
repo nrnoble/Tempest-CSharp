@@ -105,8 +105,17 @@ preserved as previously established.
 
 ## Commit and push
 
-Commit and push results are to be recorded in the final verification pass
-below. No interactive gameplay was launched.
+- Closeout commit: `8f99fdb5a8d3a32e5944f98d284b7e5e72a5dc7c` (full hash
+  verified from local HEAD before the verification follow-up).
+- Commit subject:
+  `Retire obsolete campaign playback regression and close enemy-firing milestone`
+- Push command: `git push origin master`
+- Push result:
+  `1dd2101..8f99fdb master -> master`
+- Branch/upstream: `master` tracking `origin/master`.
+- The closeout commit was successfully pushed. A verification follow-up commit
+  records this final report update.
+- No interactive gameplay was launched.
 
 ## Final disposition
 
