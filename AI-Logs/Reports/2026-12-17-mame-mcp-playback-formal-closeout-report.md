@@ -2,7 +2,7 @@
 
 ## Disposition
 
-**PARTIAL - operational verification complete; selective Git closeout remains in progress.**
+**BLOCKED - operational verification and Tempest closeout completed; the installed MAME MCP push was rejected for repository permission.**
 
 ## Scope and integrity
 
@@ -81,8 +81,31 @@ Tempest continuity files:
 - this formal closeout prompt;
 - this report.
 
-Commit and push verification are pending at this report creation point and will be recorded in the closeout result.
+### Installed MAME MCP
+
+- Branch/upstream: `master` / `origin/master`
+- Commit: `77a432d6d818c265a136e091e842c34a624350f0`
+- Subject: `Add reliable recorded-input playback`
+- Push command: `git push origin master`
+- Push result: **FAIL (HTTP 403)**:
+  - `Permission to comprofix/mame-mcp.git denied to nrnoble.`
+- Post-fetch comparison: local `HEAD` is one commit ahead of `origin/master`.
+- Index and tracked worktree: clean.
+
+No MAME MCP tracked or untracked files remained after the selective commit.
+
+### Tempest C#
+
+- Branch/upstream: `master` / `origin/master`
+- Initial closeout commit: `7f8fc7ebcbef52dd4faf669cbeab0d08afbc1378`
+- Subject: `Preserve MAME playback milestone closeout`
+- Push result: **PASS**
+- Post-fetch comparison: local `HEAD` and `origin/master` matched.
+- Closeout index state: clean.
+- Unrelated pre-existing tracked and untracked work remained preserved and unstaged.
+
+This report update will be committed and pushed as a separate Tempest verification commit.
 
 ## Remaining actions
 
-Complete and verify the two authorized selective commits and pushes. No operational or gameplay action remains.
+No operational or gameplay action remains. The installed MAME MCP commit remains local because the current GitHub identity lacks permission to push to `comprofix/mame-mcp`. Publishing that commit requires an authorized repository owner or updated remote/credential before repeating `git push origin master`.
