@@ -2,8 +2,8 @@
 
 ## Disposition
 
-**PARTIAL:** The accepted milestone is documented and ready for selective
-Git closeout; commit, push, and remote-verification results are pending.
+**CLOSED:** The accepted milestone is documented, selectively committed,
+pushed, and remotely verified.
 
 ## Accepted functionality
 
@@ -59,10 +59,30 @@ dynamic sourcing, and record the bounded Game Over correction acceptance.
 - Branch: `master`
 - Starting HEAD: `f782218a14170f94109bd0953c74c1834263960c`
 - Upstream: `origin/master`
-- Files committed: pending
-- Push result: pending
-- Remote verification: pending
-- Remaining unrelated worktree changes: preserved; exact final list pending
+- Milestone commit:
+  `07c42c4dfd7f12dc9d83bf3fb3594f348ad4bc91`
+  (`Close out leaderboard HUD and Game Over milestone`)
+- Files committed: 35 authorized paths, comprising the leaderboard production
+  subsystem and renderer, post-game/HUD integration, focused tests, the Game
+  Over projection correction and test, both durable documents, the five
+  milestone prompt/report pairs, and this closeout prompt/report.
+- Push command: `git push origin master`
+- Push result: exit 0;
+  `f782218..07c42c4  master -> master`.
+- Remote verification: `git fetch origin` completed; local HEAD and
+  `origin/master` both resolved to
+  `07c42c4dfd7f12dc9d83bf3fb3594f348ad4bc91`.
+- Index after milestone commit: no staged changes.
+- Unrelated tracked worktree changes preserved: `.gitignore`,
+  `Tempest Headless Test Player Design Plan.md`, debug/telemetry/recording
+  files, firing-governor files, `Program.cs`, `TempestGame.cs`, and the
+  headless/firing/recording test changes. Unstaged documentation changes in the
+  two durable documents and the unrelated `Program.cs` firing hunks also
+  remained preserved.
+- Unrelated untracked work preserved: the existing `.cursor` directory,
+  MAME/firing/headless AI records and CSV/PS1 evidence, the MAME proof-of-concept
+  plan, two unrelated new firing tests, and `tests/Tempest.Game.Tests/TestResults`.
+  No screenshot, ROM, recording, or user-data file was staged.
 
 ## Boundaries
 
