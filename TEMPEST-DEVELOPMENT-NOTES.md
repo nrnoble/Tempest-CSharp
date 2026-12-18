@@ -551,7 +551,9 @@ small; later density calibration and overlapping bursts led to the accepted
 presentation below.
 
 The arcade celebration is associated with qualifying for the leaderboard and
-high-score path. The current C# project does not implement that front end.
+high-score path. The accepted C# project preserves its existing unconditional
+celebration, then presents the implemented leaderboard; qualification controls
+initials entry and persistence rather than whether the celebration runs.
 
 Neal's manual acceptance is **GOOD ENOUGH FOR NOW**. The GAME OVER text is
 excellent and visually fits Tempest's vector style; no glyph/font tuning is
@@ -644,6 +646,40 @@ bursts were introduced.
   are accepted as good enough for now. Exact fidelity may be revisited later;
   no further visual tuning is requested now. The project grouping/schedule
   remains distinct from the arcade observation and is not ROM-derived.
+
+## Accepted leaderboard, HUD, and Game Over closeout (2026-12-18)
+
+- **LEADERBOARD / ROM-BACKED:** Eight entries are ranked by descending score.
+  Existing equal scores remain ahead of a newly inserted equal score, and
+  initials entry uses three spinner-selected characters confirmed by Fire.
+- **LEADERBOARD / PROJECT DECISION:** All eight entries persist across launches.
+  Initials timeout preserves confirmed characters and fills unfinished
+  positions with spaces. New factory stores use the corrected display order
+  `EJD`, `DES`, `RRR`, `MPH`, `DFT`, `SDL`, `MJP`, and `BEH`; existing valid
+  saved records are not automatically migrated.
+- **LEADERBOARD / MANUAL ACCEPTANCE — PASS:** Neal confirmed qualification,
+  post-game display, initials entry, persistence after relaunch, the accepted
+  second-pass presentation, and intentional white highlighting of the current
+  qualifying score. No functional leaderboard problems remain. Dates beside
+  scores are deferred.
+- **HUD / MANUAL ACCEPTANCE — PASS:** The dynamic high score and initials now
+  come from the active leaderboard. The rightmost high-score digit aligns with
+  the current level number, visible spacing precedes initials, the active score
+  uses its corrected left position, and single-digit Levels 1-9 have no
+  leading zero. Neal stated that it looks perfect and no further HUD changes
+  are needed.
+- **GAME OVER TUBE / CORRECTION:** The Level 6 legacy Game Over projection
+  exception was removed. Game Over now preserves the accepted active-gameplay
+  canonical-shape transform without changing geometry, gameplay, or the
+  accepted celebration.
+- **GAME OVER TUBE / MANUAL ACCEPTANCE — PASS:** Neal accepted Levels 1-16 and
+  the repeated-shape levels 22, 38, 54, 70, and 86. This does not claim that
+  every production level was individually tested.
+
+Full arcade-style attract mode, optional leaderboard dates, advanced Test
+Player strategy work, and further enemy-firing timing investigation remain
+separate deferred work. The accepted 20 Hz production firing cadence is
+unchanged by this closeout.
 
 ## Egg Terminology and Behavior
 
@@ -4688,17 +4724,18 @@ and shared diagnostic facilities remain.
   stroke.
 - **PROJECT TRANSLATION:** Layout constants, glyph scales, spacing, stable
   score edge, Raylib palette choices, and the 25-symbol reserve display cap
-  are project presentation decisions. Accepted defaults remain score right
-  edge `250`, score baseline `75`, score scale `1.50`, level baseline `75`,
-  and reserve-life baseline `100`.
+  are project presentation decisions. The accepted score right edge is
+  `192.5`, score baseline is `75`, score scale is `1.50`, level baseline is
+  `75`, and reserve-life baseline is `100`.
 - **LIVE STATE:** Score and level remain live. Zero displays as one `0`;
-  positive score leading positions remain blank. High score is fixed at
-  `38930`, initials are fixed at `AAA`, and reserve-life rendering excludes
-  the active Blaster. Drawing may cap at 25 but never mutates player lives.
+  positive score leading positions remain blank. High score and initials come
+  from the active leaderboard; the high-score right edge aligns with the
+  level's rightmost digit with visible initials spacing. Levels 1-9 render
+  without a leading zero, and reserve-life rendering excludes the active
+  Blaster. Drawing may cap at 25 but never mutates player lives.
 - **DIAGNOSTICS:** HUD `--hud-*` controls remain development-only absolute
   overrides. The accepted HUD state is frozen; no junction-brightness artifact,
-  visual retuning, or deferred persistence/leaderboard work belongs to this
-  milestone.
+  visual retuning, or further HUD/layout work belongs to this milestone.
 
 ## Level 15 tube identity and Level 11 remap correction — 2026-11-21
 

@@ -6,6 +6,9 @@ public readonly record struct PlayerInput(
 	bool Fire, float MouseDeltaX, bool Left, bool Right, bool ZapPressed = false,
 	float ControllerAxis = 0);
 
+public readonly record struct LeaderboardInput(
+	int SpinnerDirection, bool ConfirmPressed);
+
 public readonly record struct PlaybackControlInput(
 	bool PauseTogglePressed, bool ForwardNavigationPressed, bool ShiftDown,
 	bool BackwardNavigationPressed = false);
@@ -35,6 +38,7 @@ public sealed class InputSystem
 {
 	// Avoid drift from a centered left stick; keyboard and spinner movement are unchanged.
 	private const float ControllerDeadZone = 0.15f;
+	private readonly PressEdge leaderboardConfirmEdge = new(requireReleaseFirst: true);
 
 	public bool RestartPressed() => IsRestartPressed(
 		Raylib.IsKeyPressed(KeyboardKey.R), Raylib.IsKeyPressed(KeyboardKey.P));
@@ -128,6 +132,64 @@ public sealed class InputSystem
 		return new PlayerInput(fireButtonDown, mouseDeltaX, left, right, zapPressed, controllerAxis);
 	}
 
+	public LeaderboardInput ReadLeaderboard(float spinnerSensitivityMultiplier = 1.0f)
+	{
+		float mouseDeltaX = ScaleMouseDeltaX(
+			Raylib.GetMouseDelta().X, spinnerSensitivityMultiplier);
+		float controllerAxis = Raylib.IsGamepadAvailable(0)
+			? Raylib.GetGamepadAxisMovement(0, GamepadAxis.LeftX)
+			: 0;
+		if (MathF.Abs(controllerAxis) < ControllerDeadZone)
+			controllerAxis = 0;
+
+		float direction = mouseDeltaX + controllerAxis +
+			(Raylib.IsKeyDown(KeyboardKey.Right) ? 1 : 0) -
+			(Raylib.IsKeyDown(KeyboardKey.Left) ? 1 : 0);
+		bool fireDown =
+			Raylib.IsKeyDown(KeyboardKey.LeftControl) ||
+			Raylib.IsKeyDown(KeyboardKey.RightControl) ||
+			Raylib.IsMouseButtonDown(MouseButton.Left);
+
+		return new LeaderboardInput(
+			Math.Sign(direction),
+			leaderboardConfirmEdge.Observe(fireDown));
+	}
+
+	public void ResetLeaderboardConfirmEdge() =>
+		leaderboardConfirmEdge.Reset();
+
 	public static float ScaleMouseDeltaX(float mouseDeltaX, float multiplier) =>
 		mouseDeltaX * multiplier;
+}
+
+public sealed class PressEdge
+{
+	private bool previousDown;
+	private bool requireRelease;
+
+	public PressEdge(bool requireReleaseFirst = false)
+	{
+		Reset(requireReleaseFirst);
+	}
+
+	public bool Observe(bool down)
+	{
+		if (requireRelease)
+		{
+			if (!down)
+				requireRelease = false;
+			previousDown = down;
+			return false;
+		}
+
+		bool pressed = down && !previousDown;
+		previousDown = down;
+		return pressed;
+	}
+
+	public void Reset(bool requireReleaseFirst = true)
+	{
+		previousDown = false;
+		requireRelease = requireReleaseFirst;
+	}
 }

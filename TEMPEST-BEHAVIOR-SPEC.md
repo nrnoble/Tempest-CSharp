@@ -591,9 +591,10 @@ or UNRESOLVED.
   enabled only in the terminal state. Each active ROM-informed record renders
   as a compact cluster of short vector specks instead of a four-edge diamond.
 - **PROJECT DECISION / APPROXIMATION** — The C# sequence is deliberately
-  unconditional after every final one-player death, despite the ROM's
-  high-score qualification because the recreation does not implement the
-  leaderboard/front-end system. The text holds for 120 simulation ticks and
+  unconditional after every final one-player death despite the ROM's
+  qualification-specific high-score route. The accepted leaderboard/front end
+  follows the effect; qualification controls initials entry and saving rather
+  than the celebration itself. The text holds for 120 simulation ticks and
   preserves a `$20`-bit blink cycle using a local phase. Temporary records
   retain the 16-slot capacity, `$80` initial coordinates, graphic ID `$1F`,
   signed movement range, alternating spawn-counter countdown, bounds and
@@ -663,6 +664,46 @@ or UNRESOLVED.
   The final supplied frame still contains sparse marks, so it does not prove
   the complete arcade end state. The accepted C# presentation is not a claim of
   exact vector, color, or real-time fidelity.
+
+### Post-game leaderboard and initials entry (manually accepted 2026-12-18)
+
+- **ROM-BACKED MECHANICS** — The Atari table has eight ranked entries in
+  descending score order. Equal scores remain behind existing equal entries;
+  a new score must beat a lower-ranked entry to qualify. Entry uses exactly
+  three initials selected by spinner movement and confirmed by Fire.
+- **PROJECT DECISION — PERSISTENCE:** C# persists all eight entries between
+  launches rather than reproducing the arcade's partial EAROM persistence.
+  A missing store initializes the corrected display-order factory initials
+  `EJD`, `DES`, `RRR`, `MPH`, `DFT`, `SDL`, `MJP`, and `BEH`. Existing valid
+  saved records are preserved without unsafe automatic reversal or migration.
+- **PROJECT DECISION — TIMEOUT:** Initials entry retains its ROM-shaped
+  fixed-step timeout. Confirmed characters are preserved, and unfinished
+  positions become spaces; the completed eight-entry table is saved even when
+  entry times out.
+- **ACCEPTED C# FLOW:** The accepted Game Over celebration is unchanged. After
+  it completes, the project displays the independent eight-row vector
+  leaderboard. A qualifying score enters initials first; a nonqualifying score
+  goes directly to the completed leaderboard. The current qualifying row is
+  intentionally white, the ordinary rows are blue, and restart is available
+  only from the completed display.
+- **MANUAL ACCEPTANCE — PASS (2026-12-18):** Neal confirmed the post-game
+  appearance, top-eight qualification, initials entry, cross-launch
+  persistence, accepted second-pass visual presentation, and intentional
+  white highlighting. No functional leaderboard problems remain. Optional
+  dates beside entries remain deferred.
+
+### Game Over tube placement (manually accepted 2026-12-18)
+
+- **CORRECTION:** A legacy Level 6 Game Over state exception had substituted a
+  different projection and local-scale path. The exception was removed, so
+  `GameOverPresentation`, `GameOverAnimation`, and terminal `GameOver` preserve
+  the accepted active-gameplay tube transform.
+- **REUSABLE-SHAPE BOUNDARY:** The correction uses the canonical-shape production
+  projection path; it does not add Level 6 offsets or retune geometry.
+- **MANUAL ACCEPTANCE — PASS:** Neal confirmed Levels 1-16 and the additional
+  repeated-Shape-6 levels 22, 38, 54, 70, and 86. The defect is corrected and
+  no further Game Over tube-placement work is required. This is not a claim
+  that every production level was individually tested.
 
 ### Eggs and Level 1 wave accounting
 
@@ -3494,17 +3535,24 @@ segment: it has no top stroke or backward-7 stroke.
 
 **PROJECT TRANSLATION — HUD LAYOUT AND PALETTE:** The portrait HUD placement,
 scale, spacing, stable field edges, and Raylib RGB choices are project
-translations for modern C# rendering. Accepted defaults are exact: current
-score right edge `250`, score baseline `75`, score scale `1.50`; level baseline
-`75`; reserve-life baseline `100`. Score and high score/initials are green,
+translations for modern C# rendering. The accepted current-score right edge is
+`192.5`, score baseline `75`, and score scale `1.50`; level baseline is `75`,
+and reserve-life baseline is `100`. Score and high score/initials are green,
 the level is blue, and reserve-life Blasters are yellow.
 
 **DYNAMIC HUD STATE:** Current score and displayed level are live from game
 state. Score is fixed at six right-justified positions and grows leftward;
 positive values have blank leading positions, while a zero score visibly
-renders one rightmost `0`. The high score remains fixed at `38930` and initials
-remain fixed as uppercase `AAA`. Future high-score persistence, initials
-entry, and leaderboard/front-end work remain deferred.
+renders one rightmost `0`. High score and initials come from the active
+leaderboard's first entry. The rightmost visible high-score digit aligns with
+the current level number's rightmost digit, and a 10-logical-unit layout gap
+separates high score from initials. Single-digit Levels 1-9 render without a
+leading zero; Levels 10-99 retain both positions.
+
+**MANUAL ACCEPTANCE — PASS (2026-12-18):** Neal confirmed the corrected dynamic
+HUD as perfect: current-score placement, high-score/level alignment, initials
+spacing, single-digit-level formatting, and existing HUD functionality are
+accepted with no further HUD changes requested.
 
 **PROJECT DECISION — RESERVE-LIFE PRESENTATION:** Reserve-life symbols are
 `max(totalLives - 1, 0)`, so the active Blaster is excluded. HUD rendering

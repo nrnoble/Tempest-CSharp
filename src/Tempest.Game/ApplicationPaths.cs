@@ -15,6 +15,9 @@ public sealed class ApplicationPaths
 	public string GameplayRecordingsDirectory =>
 		Path.Combine(UserDataRoot, "GameplayRecordings");
 	public string ScreenshotsDirectory => Path.Combine(UserDataRoot, "Screenshots");
+	public string LeaderboardDirectory => Path.Combine(UserDataRoot, "Leaderboard");
+	public string LeaderboardFilePath =>
+		Path.Combine(LeaderboardDirectory, "leaderboard.json");
 
 	public string GetRaylibRelativeScreenshotPath(string fullDestination)
 	{

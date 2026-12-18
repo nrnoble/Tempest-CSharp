@@ -50,7 +50,7 @@ public sealed class StartLevelTests
         Assert.Equal(configuration.InitialActiveEggCount, game.Eggs.Count);
         Assert.Equal(configuration.EnemySupply - configuration.InitialActiveEggCount,
             game.CurrentLevel.ReserveEggs);
-        Assert.Equal(level.ToString("D2"), new string(AtariHudVector.FormatFixedTwoPositionLevel(
+        Assert.Equal(level.ToString(), new string(AtariHudVector.FormatFixedTwoPositionLevel(
             game.CurrentLevel.Configuration.DisplayedLevel)));
         Assert.True(game.NaturalProgressionEnabled);
     }

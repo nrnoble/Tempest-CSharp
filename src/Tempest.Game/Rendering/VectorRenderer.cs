@@ -2,6 +2,7 @@ using System.Numerics;
 using Raylib_cs;
 using Tempest.Game.Debug;
 using Tempest.Game.Gameplay;
+using Tempest.Game.Leaderboard;
 using Tempest.Game.Levels;
 
 namespace Tempest.Game.Rendering;
@@ -168,6 +169,7 @@ public sealed class VectorRenderer
 	private readonly float? tubeScaleOverride;
 	private readonly float? tubeVerticalOffsetOverride;
 	private readonly AtariHudCalibrationOptions hudCalibration;
+	private readonly Func<LeaderboardEntry> highScoreProvider;
 	private readonly ExitZoomFocalCompensation exitZoomFocalCompensation = new();
 	private readonly Func<Vector2, float, Vector2> projectFocalOpeningPoint;
 	private readonly HashSet<int> legacyFallbackLevels = [];
@@ -221,7 +223,8 @@ public sealed class VectorRenderer
 		bool calibrationGuidesEnabled = false,
 		AtariHudCalibrationOptions? hudCalibration = null,
 		float? tubeDepthYGain = null,
-		Color? backgroundClearColor = null)
+		Color? backgroundClearColor = null,
+		Func<LeaderboardEntry>? highScoreProvider = null)
 	{
 		ArgumentNullException.ThrowIfNull(game);
 		if (!double.IsFinite(gameOverDensityMultiplier) || gameOverDensityMultiplier <= 0)
@@ -308,6 +311,8 @@ public sealed class VectorRenderer
 		tubeScaleOverride = tubeScale;
 		tubeVerticalOffsetOverride = tubeVerticalOffset;
 		this.hudCalibration = resolvedHudCalibration;
+		this.highScoreProvider = highScoreProvider ??
+			(() => ArcadeLeaderboard.CreateFactoryDefaults().TopEntry);
 		projectFocalOpeningPoint = ProjectFocalOpeningPoint;
 	}
 
@@ -385,8 +390,6 @@ public sealed class VectorRenderer
 	{
 		if (!atariPresentationEnabled)
 			return ProjectWorldPointLegacy(x, y, depth);
-		if (IsLevel6GameOverState)
-			return ProjectDiagnosticsOnLegacyPoint(x, y, depth);
 
 		LevelConfiguration configuration = game.CurrentLevel.Configuration;
 		int canonicalPresentationLevel =
@@ -416,20 +419,6 @@ public sealed class VectorRenderer
 				$"DEVELOPMENT ONLY — Atari presentation uses the unchanged legacy projection for Level {displayedLevel}; its model-frame mapping is not established.");
 		}
 		return ProjectWorldPointLegacy(x, y, depth);
-	}
-
-	private Vector2 ProjectDiagnosticsOnLegacyPoint(float x, float y, float depth)
-	{
-		Vector2 position = ProjectWorldPointLegacy(x, y * TubeYGain, depth);
-		if (TubeScale == TubeScaleOptions.DefaultScale)
-			return position;
-
-		Vector2 anchor = ProjectWorldPointLegacy(0, 0, depth);
-		Vector2 scaled = anchor + (position - anchor) * TubeScale;
-		if (!float.IsFinite(scaled.X) || !float.IsFinite(scaled.Y))
-			throw new InvalidOperationException(
-				"The development tube scale produced a non-finite presentation.");
-		return scaled;
 	}
 
 	private Vector2 ProjectWorldPointLegacy(float x, float y, float depth)
@@ -582,16 +571,10 @@ public sealed class VectorRenderer
 
 	private bool UsesAtariPresentationForCurrentLevel =>
 		atariPresentationEnabled &&
-		!IsLevel6GameOverState &&
 		(GetCanonicalPresentationLevel(game.CurrentLevel.Configuration) == 5 ||
 		 GetCanonicalPresentationLevel(game.CurrentLevel.Configuration) == 6 ||
 		 AtariPresentationAdapter.HasModelFrameMapping(
 			 GetCanonicalPresentationLevel(game.CurrentLevel.Configuration)));
-
-	private bool IsLevel6GameOverState =>
-		game.CurrentLevel.Configuration.DisplayedLevel == 6 &&
-		game.State is LevelState.GameOver or LevelState.GameOverPresentation or
-			LevelState.GameOverAnimation;
 
 	// Screen-oriented artwork uses the scalar scale; tube-oriented glyphs use both Jacobian axes.
 	private float GetAtariLocalScale(
@@ -1934,7 +1917,8 @@ public sealed class VectorRenderer
 			: DisplayConfiguration.LogicalWidth;
 		if (portrait)
 		{
-			foreach (AtariHudLine line in AtariHudVector.Render(game, hudCalibration))
+			foreach (AtariHudLine line in AtariHudVector.Render(
+				game, hudCalibration, highScoreProvider()))
 				Raylib.DrawLineV(line.Start, line.End, line.Color);
 		}
 		else

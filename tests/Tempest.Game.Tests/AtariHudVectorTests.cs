@@ -1,5 +1,6 @@
 using System.Numerics;
 using Raylib_cs;
+using Tempest.Game.Leaderboard;
 using Tempest.Game.Levels;
 using Tempest.Game.Rendering;
 using Tempest.Game.Gameplay;
@@ -112,9 +113,10 @@ public sealed class AtariHudVectorTests
 	[Fact]
 	public void AcceptedAtariHudDefaultsAreEncodedExactly()
 	{
-		Assert.Equal(250f, AtariHudVector.ScoreRight);
+		Assert.Equal(192.5f, AtariHudVector.ScoreRight);
 		Assert.Equal(75f, AtariHudVector.ScoreBaselineY);
 		Assert.Equal(1.50f, AtariHudVector.HudGlyphScale);
+		Assert.Equal(316f, AtariHudVector.InitialsStartX);
 		Assert.Equal(75f, AtariHudVector.LevelBaselineY);
 		Assert.Equal(100f, AtariHudVector.ReserveLifeBaselineY);
 	}
@@ -205,9 +207,12 @@ public sealed class AtariHudVectorTests
 	}
 
 	[Theory]
-	[InlineData(1, "01")]
-	[InlineData(9, "09")]
+	[InlineData(1, "1")]
+	[InlineData(7, "7")]
+	[InlineData(9, "9")]
 	[InlineData(10, "10")]
+	[InlineData(16, "16")]
+	[InlineData(99, "99")]
 	public void LevelUsesFixedTwoPositionLiveFormatting(int level, string expected)
 	{
 		Assert.Equal(expected.ToCharArray(),
@@ -233,10 +238,101 @@ public sealed class AtariHudVectorTests
 		Assert.True(AtariHudVector.HudGlyphScale > AtariHudVector.HighScoreGlyphScale);
 		Assert.True(AtariHudVector.HudGlyphScale > AtariHudVector.InitialsGlyphScale);
 		Assert.True(AtariHudVector.ReserveLifeScale > 0.35f);
-		Assert.True(AtariHudVector.InitialsStartX >
-			AtariHudVector.HighScoreStartX + 5 * 24 * AtariHudVector.HighScoreGlyphScale);
+		Assert.Equal(
+			AtariHudVector.InitialsStartX,
+			AtariHudVector.LevelStartX +
+			(AtariHudVector.LevelFieldPositions - 1) * AtariHudVector.DigitAdvance *
+			AtariHudVector.LevelGlyphScale +
+			AtariHudVector.DigitAdvance * AtariHudVector.HighScoreGlyphScale +
+			AtariHudVector.HighScoreInitialsGap);
 		Assert.True(AtariHudVector.LevelBaselineY > AtariHudVector.SecondaryBaselineY);
 		Assert.True(AtariHudVector.ReserveLifeBaselineY > AtariHudVector.ScoreBaselineY);
+	}
+
+	[Theory]
+	[InlineData(93)]
+	[InlineData(24_265)]
+	[InlineData(123_456)]
+	public void HighScoreRightmostDigitAlignsWithLevelRightmostDigitForAnyLength(int score)
+	{
+		TempestGame game = new(startingProductionLevel: 1);
+		AtariHudLine[] lines = AtariHudVector.Render(
+			game,
+			new AtariHudCalibrationOptions(),
+			new LeaderboardEntry(score, "NRN")).ToArray();
+
+		float highRight = lines
+			.Where(line => line.Color == AtariHudVector.HighScoreColor)
+			.Where(line =>
+				MathF.Abs(line.Start.Y - AtariHudVector.SecondaryBaselineY) < 0.001f ||
+				MathF.Abs(line.End.Y - AtariHudVector.SecondaryBaselineY) < 0.001f)
+			.Where(line =>
+				MathF.Max(line.Start.X, line.End.X) <
+				AtariHudVector.InitialsStartX)
+			.Max(line => MathF.Max(line.Start.X, line.End.X));
+		float levelRightmostDigitCenter = lines
+			.Where(line => line.Color == AtariHudVector.LevelColor)
+			.Average(line => (line.Start.X + line.End.X) / 2);
+
+		float expectedLastDigitCenter =
+			AtariHudVector.LevelStartX +
+			(AtariHudVector.LevelFieldPositions - 1) * AtariHudVector.DigitAdvance *
+			AtariHudVector.LevelGlyphScale +
+			8 * AtariHudVector.LevelGlyphScale;
+		Assert.Equal(expectedLastDigitCenter, levelRightmostDigitCenter);
+		Assert.Equal(
+			expectedLastDigitCenter + 8 * AtariHudVector.HighScoreGlyphScale,
+			highRight);
+	}
+
+	[Fact]
+	public void HighScoreInitialsHaveVisibleVectorSpacing()
+	{
+		TempestGame game = new(startingProductionLevel: 1);
+		AtariHudLine[] secondaryLines = AtariHudVector.Render(
+			game,
+			new AtariHudCalibrationOptions(),
+			new LeaderboardEntry(24_265, "NRN"))
+			.Where(line => line.Color == AtariHudVector.HighScoreColor)
+			.Where(line =>
+				line.Start.Y <= AtariHudVector.SecondaryBaselineY &&
+				line.End.Y <= AtariHudVector.SecondaryBaselineY)
+			.ToArray();
+
+		float highScoreRight = secondaryLines
+			.Where(line => line.Start.X < AtariHudVector.InitialsStartX &&
+				line.End.X < AtariHudVector.InitialsStartX)
+			.Max(line => MathF.Max(line.Start.X, line.End.X));
+		float initialsLeft = secondaryLines
+			.Where(line => line.Start.X >= AtariHudVector.InitialsStartX ||
+				line.End.X >= AtariHudVector.InitialsStartX)
+			.Min(line => MathF.Min(line.Start.X, line.End.X));
+
+		Assert.True(initialsLeft - highScoreRight >=
+			AtariHudVector.HighScoreInitialsGap *
+			AtariHudVector.HighScoreGlyphScale /
+			AtariHudVector.HighScoreGlyphScale);
+	}
+
+	[Fact]
+	public void ActiveScoreUsesCorrectedLeftHandAnchor()
+	{
+		TempestGame game = new(startingProductionLevel: 1);
+		AtariHudLine[] activeScore = AtariHudVector.Render(
+			game,
+			new AtariHudCalibrationOptions(),
+			new LeaderboardEntry(24_265, "NRN"))
+			.Where(line => line.Color == AtariHudVector.ScoreColor)
+			.Where(line =>
+				MathF.Abs(line.Start.Y - AtariHudVector.ScoreBaselineY) < 0.001f ||
+				MathF.Abs(line.End.Y - AtariHudVector.ScoreBaselineY) < 0.001f)
+			.ToArray();
+
+		Assert.NotEmpty(activeScore);
+		Assert.Equal(
+			AtariHudVector.ScoreRight,
+			activeScore.Max(line => MathF.Max(line.Start.X, line.End.X)));
+		Assert.True(AtariHudVector.ScoreRight < AtariHudVector.LevelStartX);
 	}
 
 	[Fact]
@@ -362,19 +458,42 @@ public sealed class AtariHudVectorTests
 			Assert.True(float.IsFinite(line.Start.Y));
 		});
 
-		float baselineHighMinimumX = baseline
+		float baselineHighMaximumX = baseline
 			.Where(line => line.Color == AtariHudVector.HighScoreColor)
-			.Min(line => MathF.Min(line.Start.X, line.End.X));
+			.Where(line =>
+				MathF.Abs(line.Start.Y - AtariHudVector.SecondaryBaselineY) < 0.001f ||
+				MathF.Abs(line.End.Y - AtariHudVector.SecondaryBaselineY) < 0.001f)
+			.Where(line => line.Start.X < AtariHudVector.InitialsStartX &&
+				line.End.X < AtariHudVector.InitialsStartX)
+			.Max(line => MathF.Max(line.Start.X, line.End.X));
 		float baselineInitialsMinimumX = baseline
 			.Where(line => line.Color == AtariHudVector.InitialsColor)
+			.Where(line => line.Start.X >= AtariHudVector.InitialsStartX ||
+				line.End.X >= AtariHudVector.InitialsStartX)
 			.Min(line => MathF.Min(line.Start.X, line.End.X));
-		float calibratedHighMinimumX = high
-			.Min(line => MathF.Min(line.Start.X, line.End.X));
+		float calibratedInitialsOrigin =
+			AtariHudVector.LevelStartX +
+			(AtariHudVector.LevelFieldPositions - 1) * AtariHudVector.DigitAdvance *
+			AtariHudVector.LevelGlyphScale +
+			8 * (AtariHudVector.LevelGlyphScale - 0.5f) +
+			30 +
+			AtariHudVector.DigitAdvance * 0.5f +
+			AtariHudVector.HighScoreInitialsGap *
+			(0.5f / AtariHudVector.HighScoreGlyphScale);
+		float calibratedHighMaximumX = high
+			.Where(line =>
+				MathF.Abs(line.Start.Y - 60) < 0.001f ||
+				MathF.Abs(line.End.Y - 60) < 0.001f)
+			.Where(line => line.Start.X < calibratedInitialsOrigin &&
+				line.End.X < calibratedInitialsOrigin)
+			.Max(line => MathF.Max(line.Start.X, line.End.X));
 		float calibratedInitialsMinimumX = initials
+			.Where(line => line.Start.X >= calibratedInitialsOrigin ||
+				line.End.X >= calibratedInitialsOrigin)
 			.Min(line => MathF.Min(line.Start.X, line.End.X));
 
-		float baselineOffset = baselineInitialsMinimumX - baselineHighMinimumX;
-		float calibratedOffset = calibratedInitialsMinimumX - calibratedHighMinimumX;
+		float baselineOffset = baselineInitialsMinimumX - baselineHighMaximumX;
+		float calibratedOffset = calibratedInitialsMinimumX - calibratedHighMaximumX;
 		float expectedScaleRatio = 0.5f / AtariHudVector.HighScoreGlyphScale;
 		Assert.True(MathF.Abs(calibratedOffset - baselineOffset * expectedScaleRatio) < 0.001f);
 	}

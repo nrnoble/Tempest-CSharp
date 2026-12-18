@@ -1140,19 +1140,24 @@ public sealed class VectorRendererAtariPresentationTests
 	[InlineData(LevelState.GameOver)]
 	[InlineData(LevelState.GameOverPresentation)]
 	[InlineData(LevelState.GameOverAnimation)]
-	public void Level6GameOverTubeKeepsItsLegacyProjection(LevelState state)
+	public void Level6GameOverTubeKeepsItsActivePresentation(LevelState state)
 	{
-		TempestGame game = new(GetConfiguration(6), random: new Random(1));
-		game.CurrentLevel.State = state;
-		VectorRenderer legacy = new(game);
-		VectorRenderer candidate = CreateIdentityAtariRenderer(game);
-		List<(Vector2 Start, Vector2 End, Color Color)> legacyLines = [];
-		List<(Vector2 Start, Vector2 End, Color Color)> candidateLines = [];
+		AssertGameOverTubeMatchesActivePresentation(6, state);
+	}
 
-		legacy.DrawTube((start, end, color) => legacyLines.Add((start, end, color)));
-		candidate.DrawTube((start, end, color) => candidateLines.Add((start, end, color)));
-
-		Assert.Equal(legacyLines, candidateLines);
+	[Theory]
+	[InlineData(7)]
+	[InlineData(8)]
+	public void OtherTubeShapesKeepTheirActivePresentationDuringGameOver(int displayedLevel)
+	{
+		foreach (LevelState state in new[]
+		{
+			LevelState.GameOverPresentation,
+			LevelState.GameOver,
+		})
+		{
+			AssertGameOverTubeMatchesActivePresentation(displayedLevel, state);
+		}
 	}
 
 	[Fact]
@@ -1253,6 +1258,40 @@ public sealed class VectorRendererAtariPresentationTests
 	private static LevelConfiguration GetConfiguration(int displayedLevel) =>
 		LevelProgression.GetProductionLevel(displayedLevel) ??
 		throw new ArgumentOutOfRangeException(nameof(displayedLevel));
+
+	private static void AssertGameOverTubeMatchesActivePresentation(
+		int displayedLevel,
+		LevelState gameOverState)
+	{
+		float originalK = Projection.K;
+		float originalZOffset = Projection.ZOffset;
+		float originalPerspective = Projection.PortraitPerspective;
+		try
+		{
+			Projection.K = Projection.PortraitPerspectiveBaselineK;
+			Projection.ZOffset = Projection.PortraitPerspectiveBaselineZOffset;
+			Projection.PortraitPerspective = Projection.PortraitPerspectiveDefault;
+			TempestGame game = new(
+				GetConfiguration(displayedLevel), random: new Random(1));
+			VectorRenderer renderer = new(game, atariPresentationEnabled: true);
+			List<(Vector2 Start, Vector2 End)> activeLines = [];
+			renderer.DrawTube((start, end, _) =>
+				activeLines.Add((start, end)));
+
+			game.CurrentLevel.State = gameOverState;
+			List<(Vector2 Start, Vector2 End)> gameOverLines = [];
+			renderer.DrawTube((start, end, _) =>
+				gameOverLines.Add((start, end)));
+
+			Assert.Equal(activeLines, gameOverLines);
+		}
+		finally
+		{
+			Projection.K = originalK;
+			Projection.ZOffset = originalZOffset;
+			Projection.PortraitPerspective = originalPerspective;
+		}
+	}
 
 	private static void AssertPlacementDelta(
 		Vector2 original,

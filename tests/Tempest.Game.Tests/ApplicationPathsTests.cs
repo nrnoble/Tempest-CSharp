@@ -20,6 +20,10 @@ public sealed class ApplicationPathsTests
 			paths.GameplayRecordingsDirectory);
 		Assert.Equal(Path.Combine(expectedRoot, "UserData", "Screenshots"),
 			paths.ScreenshotsDirectory);
+		Assert.Equal(Path.Combine(expectedRoot, "UserData", "Leaderboard"),
+			paths.LeaderboardDirectory);
+		Assert.Equal(Path.Combine(expectedRoot, "UserData", "Leaderboard", "leaderboard.json"),
+			paths.LeaderboardFilePath);
 		Assert.False(Directory.Exists(temporaryDirectory));
 	}
 

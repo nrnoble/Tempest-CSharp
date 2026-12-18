@@ -42,6 +42,7 @@ using Tempest.Game.Systems;
 using Tempest.Game.Debug;
 using Tempest.Game.Levels;
 using Tempest.Game.Gameplay;
+using Tempest.Game.Leaderboard;
 
 if (args.Contains("--help", StringComparer.Ordinal))
 {
@@ -663,6 +664,35 @@ try
         }
     }
     InputSystem input = new();
+    bool leaderboardFlowEnabled =
+        playback is null &&
+        recording is null &&
+        visiblePlaybackController is null &&
+        !invincible &&
+        !level2Test &&
+        !level3Test &&
+        !level4Test &&
+        !level6Test &&
+        !level7Test &&
+        !level3GeometryTest &&
+        !DebugController.UseSpikerWave(args) &&
+        !DebugController.UseTankerTest(args) &&
+        !DebugController.UseFuseballTest(args) &&
+        !DebugController.UsePulsarTest(args) &&
+        !DebugController.UseEnemyBulletsTest(args);
+    LeaderboardPostGameController? leaderboardPostGame = null;
+    if (leaderboardFlowEnabled)
+    {
+        JsonLeaderboardStore leaderboardStore = new(
+            ApplicationPaths.Current.LeaderboardFilePath);
+        LeaderboardLoadResult loadResult = leaderboardStore.Load();
+        if (loadResult.Warning is not null)
+            Console.Error.WriteLine(loadResult.Warning);
+        leaderboardPostGame = new LeaderboardPostGameController(
+            loadResult.Leaderboard,
+            leaderboardStore,
+            Console.Error.WriteLine);
+    }
     VectorRenderer renderer = new(
         game, gameOverDensityMultiplier, atariPresentationEnabled,
         tubeYGainOptions.WasExplicitlySpecified ? tubeYGainOptions.Gain : null,
@@ -675,7 +705,10 @@ try
         tubeDepthYGainOptions.WasExplicitlySpecified
             ? tubeDepthYGainOptions.Gain
             : null,
-        backgroundClearColor: backgroundOpacityOptions.BackgroundClearColor);
+        backgroundClearColor: backgroundOpacityOptions.BackgroundClearColor,
+        highScoreProvider: leaderboardPostGame is null
+            ? null
+            : () => leaderboardPostGame.Current.TopEntry);
     PlaybackScreenshotCapture screenshotCapture = new(
         ApplicationPaths.Current, Raylib.TakeScreenshot, Console.Out, Console.Error);
     PlaybackScreenshotKeyDiagnostic? screenshotKeyDiagnostic =
@@ -745,7 +778,25 @@ try
 
                 PlayerInput effectiveInput = default;
                 bool effectiveRestartPressed = false;
-                if (replaying)
+                bool leaderboardStepHandled = false;
+                if (leaderboardPostGame?.IsActive == true)
+                {
+                    LeaderboardInput leaderboardInput =
+                        input.ReadLeaderboard(spinnerSensitivityOptions.Multiplier);
+                    if (leaderboardPostGame.AllowsRestart &&
+                        input.RestartPressed())
+                    {
+                        game.RunOneStep(restartPressed: true);
+                        leaderboardPostGame.ResetForNewGame();
+                        input.ResetLeaderboardConfirmEdge();
+                    }
+                    else
+                    {
+                        leaderboardPostGame.Update(leaderboardInput);
+                    }
+                    leaderboardStepHandled = true;
+                }
+                else if (replaying)
                 {
                     // The built-in Level 4 demo keeps its terminal diagnostic startup, which the
                     // production-only playback session intentionally does not model.
@@ -759,8 +810,14 @@ try
                     (!game.IsExiting || game.ExitMovementInputEnabled))
                     effectiveInput = input.ReadPlayer(spinnerSensitivityOptions.Multiplier);
 
-                game.RunOneStep(effectiveInput, effectiveRestartPressed);
-                recording?.CaptureTick(simulationTick, effectiveInput, effectiveRestartPressed);
+                if (!leaderboardStepHandled)
+                {
+                    game.RunOneStep(effectiveInput, effectiveRestartPressed);
+                    recording?.CaptureTick(
+                        simulationTick, effectiveInput, effectiveRestartPressed);
+                    if (leaderboardPostGame is not null && game.GameOver)
+                        leaderboardPostGame.BeginCompletedGame(game.Score.Score);
+                }
                 simulationTick++;
                 if (captureLiveAtTick >= 0 &&
                     simulationTick == captureLiveAtTick &&
@@ -842,7 +899,15 @@ try
                     game.CurrentLevel.Configuration.DisplayedLevel, simulationTick);
         }
 
-        renderer.Draw(overlayStatus, screenshotCaptureAfterRender, presentationMode);
+        if (leaderboardPostGame?.IsActive == true)
+            LeaderboardVectorRenderer.Draw(
+                leaderboardPostGame.Screen,
+                screenshotCaptureAfterRender);
+        else
+            renderer.Draw(
+                overlayStatus,
+                screenshotCaptureAfterRender,
+                presentationMode);
         if (captureCompleted)
             break;
         }

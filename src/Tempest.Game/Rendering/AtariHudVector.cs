@@ -1,5 +1,6 @@
 using System.Numerics;
 using Raylib_cs;
+using Tempest.Game.Leaderboard;
 
 namespace Tempest.Game.Rendering;
 
@@ -69,12 +70,13 @@ public static class AtariHudVector
 	public const float ReserveLifeAdvance = 22;
 	public const float ReserveLifeScale = 0.60f;
 
-	public const float ScoreRight = 250;
+	public const float ScoreRight = 192.5f;
 	public const float ScoreBaselineY = 75;
 	public const float HudGlyphScale = 1.50f;
 
 	public const float HighScoreStartX = 270;
-	public const float InitialsStartX = 380;
+	public const float HighScoreInitialsGap = 10;
+	public const float InitialsStartX = 316;
 	public const float SecondaryBaselineY = 48;
 	public const float HighScoreGlyphScale = 0.75f;
 	public const float InitialsGlyphScale = 0.75f;
@@ -184,7 +186,7 @@ public static class AtariHudVector
 	{
 		long magnitude = displayedLevel < 0 ? -(long)displayedLevel : displayedLevel;
 		int displayed = (int)(magnitude % 100);
-		string text = displayed.ToString("D2");
+		string text = displayed.ToString();
 		return text.ToCharArray();
 	}
 
@@ -232,12 +234,24 @@ public static class AtariHudVector
 
 	public static IReadOnlyList<AtariHudLine> Render(TempestGame game)
 	{
-		return Render(game, new AtariHudCalibrationOptions());
+		return Render(game, new AtariHudCalibrationOptions(),
+			ArcadeLeaderboard.CreateFactoryDefaults().TopEntry);
 	}
 
 	public static IReadOnlyList<AtariHudLine> Render(
 		TempestGame game,
 		AtariHudCalibrationOptions calibration)
+	{
+		return Render(
+			game,
+			calibration,
+			ArcadeLeaderboard.CreateFactoryDefaults().TopEntry);
+	}
+
+	public static IReadOnlyList<AtariHudLine> Render(
+		TempestGame game,
+		AtariHudCalibrationOptions calibration,
+		LeaderboardEntry highScore)
 	{
 		ArgumentNullException.ThrowIfNull(game);
 		float[] coordinates =
@@ -280,23 +294,42 @@ public static class AtariHudVector
 			calibration.ResolvedScoreScale,
 			scoreColor, lines);
 
-		DrawFixedText("38930",
-			calibration.ResolvedHighScoreStartX,
+		string highScoreText = new string(FormatFixedSixPositionScore(highScore.Score))
+			.TrimStart();
+		float levelRightmostDigitOrigin =
+			calibration.ResolvedLevelStartX +
+			(LevelFieldPositions - 1) * DigitAdvance *
+			calibration.ResolvedLevelScale;
+		float highScoreTranslation =
+			calibration.ResolvedHighScoreStartX - HighScoreStartX;
+		float highScoreLastDigitOrigin =
+			levelRightmostDigitOrigin +
+			8 * (calibration.ResolvedLevelScale - calibration.ResolvedHighScoreScale) +
+			highScoreTranslation;
+		float highScoreStart =
+			highScoreLastDigitOrigin -
+			(highScoreText.Length - 1) * DigitAdvance *
+			calibration.ResolvedHighScoreScale;
+		DrawFixedText(highScoreText,
+			highScoreStart,
 			calibration.ResolvedHighScoreBaselineY,
 			calibration.ResolvedHighScoreScale,
 			highScoreColor, lines);
-		DrawFixedText("AAA",
-			calibration.ResolvedHighScoreStartX +
-				(InitialsStartX - HighScoreStartX) *
+		DrawFixedText(highScore.Initials,
+			highScoreLastDigitOrigin +
+				DigitAdvance * calibration.ResolvedHighScoreScale +
+				HighScoreInitialsGap *
 				(calibration.ResolvedHighScoreScale / HighScoreGlyphScale),
 			calibration.ResolvedHighScoreBaselineY,
 			calibration.ResolvedHighScoreScale,
-			initialsColor, lines);
+			initialsColor, lines, initials: true);
 
 		char[] levelField = FormatFixedTwoPositionLevel(
 			game.CurrentLevel.Configuration.DisplayedLevel);
 		DrawFixedText(new string(levelField),
-			calibration.ResolvedLevelStartX,
+			calibration.ResolvedLevelStartX +
+				(LevelFieldPositions - levelField.Length) * DigitAdvance *
+				calibration.ResolvedLevelScale,
 			calibration.ResolvedLevelBaselineY,
 			calibration.ResolvedLevelScale,
 			levelColor, lines);
@@ -347,12 +380,23 @@ public static class AtariHudVector
 		float baselineY,
 		float scale,
 		Color color,
-		List<AtariHudLine> lines)
+		List<AtariHudLine> lines,
+		bool initials = false)
 	{
 		float x = startX;
 		foreach (char character in text)
 		{
-			AddGlyph(character, x, baselineY, scale, color, lines);
+			if (character != ' ')
+			{
+				if (initials && character != 'A')
+					VectorFont.DrawText(
+						character.ToString(),
+						new Vector2(x, baselineY - DigitHeight * scale),
+						DigitHeight * scale / 7,
+						(start, end) => lines.Add(new(start, end, color)));
+				else
+					AddGlyph(character, x, baselineY, scale, color, lines);
+			}
 			x += 24 * scale;
 		}
 	}
