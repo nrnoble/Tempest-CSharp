@@ -2,9 +2,9 @@
 
 ## Disposition
 
-**PARTIAL:** Accepted attract functionality is preserved and documented;
-selective Git publication and remote verification are pending at report
-creation.
+**CLOSED:** Accepted attract functionality is documented, selectively
+committed, pushed, and verified; rendered title animation remains explicitly
+deferred.
 
 ## Starting state and scope
 
@@ -85,22 +85,49 @@ Historical validation was reused as directed:
 - Audio/CLI fresh Release build: **PASS, 0 warnings, 0 errors**.
 - Audio/CLI diff-integrity check: **PASS**.
 
-The full suite was intentionally not rerun. Closeout-only documentation and
-Git integrity checks will be recorded below after completion.
+The full suite was intentionally not rerun. Closeout-only checks completed:
+
+- `git diff --check` before publication: **PASS**.
+- `git diff --cached --check` after selective staging: **PASS**.
+- Staged file-list and staged-diff review: **PASS**.
+- No production behavior changes were made during closeout.
 
 ## Git closeout
 
-Publication actions are pending while the authorized milestone files are
-selected and reviewed. The final report revision will record:
+Selective publication completed on branch `master`, tracking `origin/master`.
 
-- authorized files committed;
-- milestone commit identifier and subject;
-- exact push result;
-- fetch and remote-tracking verification;
-- final branch/upstream and worktree/index state;
-- preserved unrelated tracked and untracked changes.
+- Milestone commit:
+  `36a4817af1a627cb04596435af4ff09d3b96e17f`
+  (`Close accepted attract mode milestone`).
+- Commit contained 26 authorized files: the attract production coordinator,
+  recording catalog and presentation boundary; the four recordings and title
+  PNG; startup/audio/asset integration; `AttractModeTests`; durable behavior
+  and development documentation; `AI-Logs/Copilot.txt`; and the investigation,
+  implementation, audio/CLI refinement, and formal-closeout prompt/report
+  pairs.
+- Staging excluded unrelated firing, telemetry, playback, headless-player,
+  development-plan, `.gitignore`, `.cursor`, MAME, test-result, screenshot, and
+  other local/user material.
+- Exact push result:
+
+```text
+git push origin master
+To https://github.com/nrnoble/Tempest-CSharp.git
+   82bad70..36a4817  master -> master
+```
+
+- `git fetch origin`: completed successfully.
+- Local and remote HEAD after fetch were both
+  `36a4817af1a627cb04596435af4ff09d3b96e17f`.
+- `git rev-list --left-right --count HEAD...origin/master` returned `0 0`.
+- `git status --short --branch` showed `master...origin/master`, an empty
+  index, and only preserved unrelated tracked/untracked worktree changes.
+- This report's publication-fact update is committed separately after the
+  milestone commit; the final repository verification records that follow-up
+  head as well.
 
 ## Final disposition
 
-At report creation: **PARTIAL** — the accepted implementation and documentation
-are complete, but selective publication and remote verification remain.
+**CLOSED:** Accepted attract functionality is documented, committed, pushed,
+and remotely verified. The rendered title animation is unfinished presentation
+work for a separate milestone, not a blocker to this closeout.
