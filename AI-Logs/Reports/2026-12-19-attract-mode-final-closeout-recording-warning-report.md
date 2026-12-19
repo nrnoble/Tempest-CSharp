@@ -2,7 +2,7 @@
 
 ## Disposition
 
-**IMPLEMENTATION VALIDATED / GIT CLOSEOUT PENDING**
+**COMPLETE**
 
 ## Executive summary
 
@@ -84,14 +84,24 @@ unrelated edits, so final staging must use reviewed selective hunks.
 
 ## Git actions
 
-Git commit and push were explicitly authorized for this milestone but remain
-pending at this report checkpoint. Staging will include only the identified
-attract production, test, recording, documentation, and current prompt/report
-files. Unrelated material will remain unstaged/uncommitted and untouched.
+The authorized milestone was selectively staged and reviewed. The main commit is:
+
+- `53e1bb302e1ee79a96f0795ef97d00ff5098e67e`
+- `Complete arcade-style attract mode and recording validation`
+
+The exact command `git push origin master` succeeded:
+
+`e1f0499..53e1bb3  master -> master`
+
+Post-push verification fetched `origin/master`, confirmed local `HEAD` and
+`origin/master` were both `53e1bb302e1ee79a96f0795ef97d00ff5098e67e`, confirmed
+the configured upstream `origin/master`, confirmed an empty index, and measured
+the HEAD/upstream divergence as `0 0`. The pre-existing unrelated tracked and
+untracked work remained unstaged and untouched.
 
 ## Manual acceptance and next step
 
 Manual acceptance: **COMPLETE — PASS (Neal, 2026-12-19)**.
 
-No interactive game launch was performed. Next step is selective staging
-review, commit, push, and post-push repository verification.
+No interactive game launch was performed. Selective staging review, commit,
+push, and contemporaneous post-push verification are complete.
