@@ -692,27 +692,52 @@ or UNRESOLVED.
   white highlighting. No functional leaderboard problems remain. Optional
   dates beside entries remain deferred.
 
-### Attract mode (manually accepted 2026-12-18)
+### Attract mode (manually accepted 2026-12-19)
 
 - **ROM-BACKED CONTEXT:** The original arcade alternates ordinary attract
   gameplay, leaderboard presentation, and an animated title. A Start action
   interrupts that front-end cycle and initializes player-controlled play.
   This establishes the broad behavior, not exact C# tick durations or the
   recording-based demonstration controller.
+- **ROM-BACKED TITLE / ACCEPTED PROJECT TRANSLATION:** The animated title uses
+  ROM-derived rectangle and seven-letter TEMPEST stroke geometry, ROM-informed
+  rectangle contraction, logo expansion and layered convergence, and the
+  Atari copyright. C# translates each ROM display update into three fixed
+  simulation ticks and translates extents into host portrait coordinates.
+  The animation completes naturally at its ROM-derived terminal state.
 - **PROJECT DECISION / ACCEPTED PROJECT TRANSLATION:** C# starts attract mode
   automatically, including ordinary gameplay-configuration launches. It uses
   existing recordings in the fixed order Level 7, Level 1, Level 2, and
   Level 5, then repeats. Each demonstration cycle is 15 fixed ticks of black,
   recording playback to its natural endpoint, 15 fixed ticks of black, 700
-  fixed ticks of the accepted leaderboard, 15 fixed ticks of black, and 500
-  fixed ticks of title presentation. This is deliberately not claimed to be
-  a literal reproduction of the ROM's attract controller.
+  fixed ticks of the accepted leaderboard, 15 fixed ticks of black, natural
+  title completion, and 180 fixed ticks (three seconds at the accepted 60-Hz
+  update rate) displaying the final all-white title frame. These selected
+  recordings and timings are project decisions, not a literal reproduction
+  of the ROM attract controller.
+- **PROJECT-SELECTED RECORDING BASELINES:** The accepted Level 7 replacement
+  starts at Level 7 with five lives; Levels 1, 2, and 5 retain three lives.
+  The recording manifest stores accepted SHA-256 content fingerprints plus
+  informational seed/duration values. Fingerprint normalization ignores only
+  checkout line-ending differences, so JSON content, input frames, and
+  metadata changes remain detectable.
+- **RECORDING-CHANGE WARNING POLICY:** A valid recording whose normalized
+  content differs from its accepted fingerprint produces a visible warning
+  naming the file and reporting old/new fingerprints and available metadata.
+  Functional validation then continues, and fingerprint mismatch alone does
+  not fail. Missing, malformed, unsupported, wrong-level, incompatible,
+  non-initializing, impossible-duration, wrong-order, or functionally failing
+  recordings still fail. The baseline is never replaced automatically.
 - **ACCEPTED C# FLOW:** The existing R and P Start aliases interrupt every
   attract presentation and begin a fresh player game. Requested ordinary
   gameplay options are preserved for that game; for example, `--level 10
   --lives 5` still begins attract mode and applies Level 10 with five lives
   after Start. The window-close request, Escape through Raylib's close path,
   and Enter retain the existing quit behavior.
+- **PRESS START / PROJECT DECISION:** A red vector `PRESS START` prompt appears
+  during all four recorded demonstrations, below the HUD information and
+  above the tube. It is absent from black, leaderboard, title, ordinary
+  playback, and player-game presentation.
 - **ISOLATION:** Demonstrations never enter human score qualification,
   initials entry, or persistent leaderboard mutation. Their recording,
   random, score, lives, and input state are not shared with the player game.
@@ -724,19 +749,15 @@ or UNRESOLVED.
   resumes. Starting a real game clears pending attract audio and restores
   normal gameplay output. Existing gameplay effects and audio processing are
   unchanged.
-- **TEMPORARY TITLE / DEFERRED:** The 500-tick title phase currently displays
-  `AttractMode-Title.png`, accepted only as a temporary integration
-  placeholder. A rendered title animation remains unfinished and is a separate
-  future milestone. Its implementation should replace the existing title
-  rendering boundary without redesigning the accepted coordinator or sequence,
-  and should reuse Neal's existing MAME timing measurements. The 500-tick
-  phase and current PNG remain unchanged during this closeout.
-- **MANUAL ACCEPTANCE — PASS (2026-12-18):** Neal verified immediate attract
+- **MANUAL ACCEPTANCE — PASS (2026-12-19):** Neal verified immediate attract
   startup, the four-recording loop, Start interruption, post-game initials
   qualification and entry, silent demonstrations, restoration of gameplay
-  audio, post-game return to attract, representative recording/playback,
-  speed and invincibility options, and no observed gameplay regressions. This
-  does not claim every command-line option or combination was tested.
+  audio, post-game return to attract, the rendered title, natural title
+  completion, three-second final white-title hold, PRESS START overlay,
+  representative recording/playback, speed and invincibility options, and no
+  observed gameplay regressions. This does not claim every command-line
+  option or combination was tested. Manual acceptance is complete; no
+  additional gameplay testing is requested.
 - **DEFERRED:** Randomly selected recordings, adaptive Test Player demos,
   machine-learning self-play, a shared C#/MAME autonomous controller, and
   leaderboard score dates remain separate work. Enemy-firing timing

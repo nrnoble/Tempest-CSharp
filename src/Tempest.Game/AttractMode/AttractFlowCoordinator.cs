@@ -13,16 +13,18 @@ public sealed class AttractFlowCoordinator
 {
 	public const int BlackTransitionTicks = 15;
 	public const int LeaderboardTicks = 700;
-	public const int TitleTicks = 500;
+	public const int FinalWhiteTitleHoldTicks = 180;
 
 	private readonly IReadOnlyList<AttractDemonstrationDefinition> demonstrations;
 	private readonly Func<AttractDemonstrationDefinition, IAttractDemonstration> demoFactory;
 	private readonly Func<TempestGame> playerGameFactory;
+	private readonly Func<int, bool> titleIsComplete;
 	private readonly LeaderboardPostGameController leaderboardPostGame;
 	private readonly IAudioSessionControl? audioSession;
 	private BlackTransitionTarget blackTransitionTarget;
 	private IAttractDemonstration? activeDemonstration;
 	private TempestGame? playerGame;
+	private int finalWhiteTitleFramesDisplayed;
 
 	public AttractFlowCoordinator(
 		IReadOnlyList<AttractDemonstrationDefinition> demonstrations,
@@ -30,7 +32,8 @@ public sealed class AttractFlowCoordinator
 		Func<TempestGame> playerGameFactory,
 		LeaderboardPostGameController leaderboardPostGame,
 		IAttractDemonstration? initialDemonstration = null,
-		IAudioSessionControl? audioSession = null)
+		IAudioSessionControl? audioSession = null,
+		Func<int, bool>? titleCompletion = null)
 	{
 		ArgumentNullException.ThrowIfNull(demonstrations);
 		ArgumentNullException.ThrowIfNull(demoFactory);
@@ -45,6 +48,7 @@ public sealed class AttractFlowCoordinator
 		this.playerGameFactory = playerGameFactory;
 		this.leaderboardPostGame = leaderboardPostGame;
 		this.audioSession = audioSession;
+		titleIsComplete = titleCompletion ?? AttractTitleVectorRenderer.IsComplete;
 		audioSession?.Mute();
 		if (initialDemonstration is not null &&
 			initialDemonstration.StartingLevel !=
@@ -72,6 +76,7 @@ public sealed class AttractFlowCoordinator
 				throw new InvalidOperationException("The attract demonstration is not active.");
 	public bool IsPlayerGame => Phase == ApplicationFlowPhase.PlayerGame;
 	public bool IsPlayerPostGame => Phase == ApplicationFlowPhase.PlayerPostGame;
+	public bool IsAttractDemonstration => Phase == ApplicationFlowPhase.AttractDemo;
 	public bool IsEnteringInitials =>
 		Phase == ApplicationFlowPhase.PlayerPostGame &&
 		leaderboardPostGame.IsEnteringInitials;
@@ -115,7 +120,7 @@ public sealed class AttractFlowCoordinator
 					() => BeginBlackTransition(BlackTransitionTarget.Title));
 				break;
 			case ApplicationFlowPhase.AttractTitle:
-				AdvanceTimedPresentation(TitleTicks, AdvanceDemonstrationIndex);
+				AdvanceTitle();
 				break;
 			case ApplicationFlowPhase.PlayerGame:
 				AdvancePlayerGame(input);
@@ -161,6 +166,11 @@ public sealed class AttractFlowCoordinator
 			_ => throw new InvalidOperationException(
 				$"Unsupported black-screen target {blackTransitionTarget}.")
 		};
+		if (Phase == ApplicationFlowPhase.AttractTitle)
+		{
+			finalWhiteTitleFramesDisplayed =
+				titleIsComplete(PhaseElapsedTicks) ? 1 : 0;
+		}
 	}
 
 	private void AdvanceDemonstration()
@@ -183,6 +193,28 @@ public sealed class AttractFlowCoordinator
 
 		PhaseElapsedTicks = 0;
 		completed();
+	}
+
+	private void AdvanceTitle()
+	{
+		if (!titleIsComplete(PhaseElapsedTicks))
+		{
+			PhaseElapsedTicks++;
+			if (titleIsComplete(PhaseElapsedTicks))
+				finalWhiteTitleFramesDisplayed = 1;
+			return;
+		}
+
+		// The update-then-draw loop displays the first terminal frame in the same
+		// iteration that reaches it. Count that draw before advancing the hold.
+		if (finalWhiteTitleFramesDisplayed >= FinalWhiteTitleHoldTicks)
+		{
+			PhaseElapsedTicks = 0;
+			AdvanceDemonstrationIndex();
+			return;
+		}
+
+		finalWhiteTitleFramesDisplayed++;
 	}
 
 	private void AdvanceDemonstrationIndex()
@@ -242,6 +274,7 @@ public sealed class AttractFlowCoordinator
 		blackTransitionTarget = target;
 		Phase = ApplicationFlowPhase.BlackTransition;
 		PhaseElapsedTicks = 0;
+		finalWhiteTitleFramesDisplayed = 0;
 	}
 
 	private enum BlackTransitionTarget

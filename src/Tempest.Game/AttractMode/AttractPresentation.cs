@@ -1,3 +1,4 @@
+using System.Numerics;
 using Raylib_cs;
 using Tempest.Game.Rendering;
 
@@ -5,77 +6,57 @@ namespace Tempest.Game.AttractMode;
 
 public interface IAttractTitleRenderer : IDisposable
 {
-	void Draw(Action? beforeEndDrawing = null);
+	void Draw(int elapsedTicks, Action? beforeEndDrawing = null);
 }
 
-public sealed class PngAttractTitleRenderer : IAttractTitleRenderer
+public static class AttractGameplayHudVector
 {
-	private Texture2D texture;
-	private bool disposed;
+	public const string PressStartText = "PRESS START";
+	public const float PressStartGlyphScale = 2f;
+	public const float PortraitCenterY = 92f;
+	public static readonly Color PressStartColor = Color.Red;
 
-	public PngAttractTitleRenderer(string path)
+	public static Vector2 GetPressStartCenter(PresentationMode presentationMode) =>
+		presentationMode switch
+		{
+			PresentationMode.ExperimentalPortrait =>
+				new(DisplayConfiguration.PortraitLogicalWidth / 2f, PortraitCenterY),
+			PresentationMode.Legacy =>
+				new(DisplayConfiguration.LogicalWidth / 2f, PortraitCenterY),
+			_ => throw new ArgumentOutOfRangeException(nameof(presentationMode))
+		};
+
+	public static IReadOnlyList<AtariHudLine> RenderPressStart(
+		PresentationMode presentationMode)
 	{
-		ArgumentException.ThrowIfNullOrWhiteSpace(path);
-		if (!File.Exists(path))
-			throw new FileNotFoundException("The attract title image was not found.", path);
-
-		texture = Raylib.LoadTexture(path);
-		if (!Raylib.IsTextureValid(texture))
-			throw new InvalidDataException(
-				$"Raylib could not load the attract title image: {path}");
+		List<AtariHudLine> lines = [];
+		VectorFont.DrawCenteredText(
+			PressStartText,
+			GetPressStartCenter(presentationMode),
+			PressStartGlyphScale,
+			(start, end) => lines.Add(new AtariHudLine(
+				start, end, PressStartColor)));
+		return lines.AsReadOnly();
 	}
 
-	public void Draw(Action? beforeEndDrawing = null)
+	public static void Draw(PresentationMode presentationMode)
 	{
-		ObjectDisposedException.ThrowIf(disposed, this);
-		Rectangle destination = FitWithinViewport(
-			texture.Width,
-			texture.Height,
-			DisplayConfiguration.PortraitViewportLeft,
-			0,
-			DisplayConfiguration.PortraitViewportWidth,
-			DisplayConfiguration.PortraitViewportHeight);
-		Rectangle source = new(0, 0, texture.Width, texture.Height);
-
-		Raylib.BeginDrawing();
-		Raylib.ClearBackground(Color.Black);
-		Raylib.DrawTexturePro(
-			texture, source, destination, System.Numerics.Vector2.Zero, 0, Color.White);
-		beforeEndDrawing?.Invoke();
-		Raylib.EndDrawing();
-	}
-
-	public static Rectangle FitWithinViewport(
-		int imageWidth,
-		int imageHeight,
-		int viewportLeft,
-		int viewportTop,
-		int viewportWidth,
-		int viewportHeight)
-	{
-		if (imageWidth <= 0 || imageHeight <= 0 ||
-			viewportWidth <= 0 || viewportHeight <= 0)
-			throw new ArgumentOutOfRangeException(
-				nameof(imageWidth), "Image and viewport dimensions must be positive.");
-
-		float scale = MathF.Min(
-			viewportWidth / (float)imageWidth,
-			viewportHeight / (float)imageHeight);
-		float width = imageWidth * scale;
-		float height = imageHeight * scale;
-		return new Rectangle(
-			viewportLeft + (viewportWidth - width) / 2f,
-			viewportTop + (viewportHeight - height) / 2f,
-			width,
-			height);
-	}
-
-	public void Dispose()
-	{
-		if (disposed)
-			return;
-		Raylib.UnloadTexture(texture);
-		disposed = true;
+		bool portrait =
+			presentationMode == PresentationMode.ExperimentalPortrait;
+		if (portrait)
+			Raylib.BeginScissorMode(
+				DisplayConfiguration.PortraitViewportLeft,
+				0,
+				DisplayConfiguration.PortraitViewportWidth,
+				DisplayConfiguration.PortraitViewportHeight);
+		Raylib.BeginMode2D(portrait
+			? DisplayConfiguration.ExperimentalPortraitHudCamera
+			: DisplayConfiguration.PresentationCamera);
+		foreach (AtariHudLine line in RenderPressStart(presentationMode))
+			Raylib.DrawLineV(line.Start, line.End, line.Color);
+		Raylib.EndMode2D();
+		if (portrait)
+			Raylib.EndScissorMode();
 	}
 }
 

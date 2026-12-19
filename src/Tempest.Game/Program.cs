@@ -544,6 +544,9 @@ if (attractModeEnabled)
     {
         requiredAttractAssets = AttractDemonstrationCatalog.LoadRequired(
             Path.Combine(AppContext.BaseDirectory, "AttractMode"));
+        foreach (AttractRecordingContentWarning warning in
+            requiredAttractAssets.ContentWarnings)
+            Console.Error.WriteLine($"WARNING: {warning.Message}");
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
         InvalidDataException or NotSupportedException)
@@ -745,7 +748,7 @@ try
             initialAttractDemonstration,
             audioSession);
         game = attractFlow.ActiveGame;
-        attractTitleRenderer = new PngAttractTitleRenderer(assets.TitlePath);
+        attractTitleRenderer = new AttractTitleVectorRenderer();
     }
     VectorRenderer renderer = new(
         game, gameOverDensityMultiplier, atariPresentationEnabled,
@@ -882,13 +885,23 @@ try
                         game.CurrentLevel.Configuration.DisplayedLevel, simulationTick);
             }
 
+            Action? gameplayHudOverlayAfterRender = attractScreenshotCaptureAfterRender;
+            if (attractFlow.IsAttractDemonstration)
+            {
+                gameplayHudOverlayAfterRender = () =>
+                {
+                    AttractGameplayHudVector.Draw(presentationMode);
+                    attractScreenshotCaptureAfterRender?.Invoke();
+                };
+            }
+
             switch (attractFlow.Presentation)
             {
                 case ApplicationPresentation.Black:
                     AttractBlackScreenRenderer.Draw(attractScreenshotCaptureAfterRender);
                     break;
                 case ApplicationPresentation.Gameplay:
-                    renderer.Draw(null, attractScreenshotCaptureAfterRender, presentationMode);
+                    renderer.Draw(null, gameplayHudOverlayAfterRender, presentationMode);
                     break;
                 case ApplicationPresentation.Leaderboard:
                     LeaderboardScreenModel screen = attractFlow.IsPlayerPostGame
@@ -900,7 +913,9 @@ try
                     (attractTitleRenderer ??
                         throw new InvalidOperationException(
                             "The attract title renderer is not available."))
-                        .Draw(attractScreenshotCaptureAfterRender);
+                        .Draw(
+                            attractFlow.PhaseElapsedTicks,
+                            attractScreenshotCaptureAfterRender);
                     break;
                 default:
                     throw new InvalidOperationException(

@@ -1,5 +1,4 @@
-using System.Numerics;
-using Raylib_cs;
+using System.Text.Json.Nodes;
 using Tempest.Game.AttractMode;
 using Tempest.Game.Debug;
 using Tempest.Game.Gameplay;
@@ -7,6 +6,7 @@ using Tempest.Game.Leaderboard;
 using Tempest.Game.Levels;
 using Tempest.Game.Systems;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Tempest.Game.Tests;
 
@@ -15,6 +15,9 @@ public sealed class AttractModeTests
 {
 	private static readonly string AttractAssetDirectory =
 		Path.Combine(AppContext.BaseDirectory, "AttractMode");
+	private readonly ITestOutputHelper output;
+
+	public AttractModeTests(ITestOutputHelper output) => this.output = output;
 
 	[Fact]
 	public void DefaultAndOrdinaryGameplayOptionsSelectAttractMode()
@@ -125,52 +128,138 @@ public sealed class AttractModeTests
 		RequiredAttractAssets assets =
 			AttractDemonstrationCatalog.LoadRequired(AttractAssetDirectory);
 
+		ReportContentWarnings(assets);
+		Assert.Empty(assets.ContentWarnings);
 		Assert.Equal([7, 1, 2, 5],
 			assets.Demonstrations.Select(definition =>
 				definition.ExpectedStartingLevel));
 		Assert.Equal(
 			[
-				("level-7-1.json", 7, 1_437_324_797, 1_789),
-				("level-1-1.json", 1, 1_182_223_117, 1_006),
-				("level-2-1.json", 2, 1_961_915_735, 1_117),
-				("level-5-1.json", 5, 335_675_790, 2_334)
+				("level-7-1.json", 7, 5, 992_046_536, 2_147),
+				("level-1-1.json", 1, Player.DefaultStartingLives,
+					1_182_223_117, 1_006),
+				("level-2-1.json", 2, Player.DefaultStartingLives,
+					1_961_915_735, 1_117),
+				("level-5-1.json", 5, Player.DefaultStartingLives,
+					335_675_790, 2_334)
 			],
 			assets.Demonstrations.Select(definition =>
 				(Path.GetFileName(definition.RecordingPath),
 				definition.Recording.StartupConfiguration.StartingDisplayedLevel,
+				definition.Recording.StartupConfiguration.StartingLives,
 				definition.Recording.StartupConfiguration.RandomSeed,
 				definition.Recording.Replay.DurationTicks)));
 		Assert.All(assets.Demonstrations, definition =>
 		{
 			GameplayStartupConfiguration startup = definition.Recording.StartupConfiguration;
-			Assert.Equal(Player.DefaultStartingLives, startup.StartingLives);
 			Assert.Equal(1.0, startup.RimSpeedMultiplier);
 			Assert.Equal(20.0, startup.EnemyFiringOpportunityHz);
 		});
-		Assert.Equal(
-			AttractDemonstrationCatalog.TitleFileName,
-			Path.GetFileName(assets.TitlePath));
-
 		foreach (AttractDemonstrationDefinition definition in assets.Demonstrations)
 		{
 			byte[] original = File.ReadAllBytes(definition.RecordingPath);
 			RecordedAttractDemonstration demo = new(definition);
-			Assert.Equal(definition.ExpectedStartingLevel, demo.StartingLevel);
-			Assert.Equal(
+			ValidateNaturalPlayback(
+				demo,
 				definition.ExpectedStartingLevel,
-				demo.Game.CurrentLevel.Configuration.DisplayedLevel);
-			int steps = 0;
-			while (!demo.IsComplete)
-			{
-				demo.Step();
-				steps++;
-			}
-
-			Assert.Equal(definition.Recording.Replay.DurationTicks, steps);
-			demo.Step();
-			Assert.True(demo.IsComplete);
+				definition.Recording.Replay.DurationTicks);
 			Assert.Equal(original, File.ReadAllBytes(definition.RecordingPath));
 		}
+	}
+
+	[Fact]
+	public void ChangedButCompatibleRecordingEmitsWarningAndStillPassesPlayback()
+	{
+		using RecordingDirectory directory = CopyAttractRecordings();
+		ModifyRecording(directory, "level-7-1.json", document =>
+			document["RandomSeed"] = 992_046_537);
+
+		RequiredAttractAssets assets =
+			AttractDemonstrationCatalog.LoadRequired(directory.Path);
+
+		AttractRecordingContentWarning warning =
+			Assert.Single(assets.ContentWarnings);
+		ReportContentWarnings(assets);
+		Assert.Equal("level-7-1.json", warning.FileName);
+		Assert.NotEqual(warning.AcceptedSha256, warning.ActualSha256);
+		Assert.Equal(992_046_536, warning.AcceptedRandomSeed);
+		Assert.Equal(992_046_537, warning.ActualRandomSeed);
+		ValidateAllNaturalPlayback(assets);
+	}
+
+	[Fact]
+	public void MalformedChangedRecordingStillFailsInsteadOfOnlyWarning()
+	{
+		using RecordingDirectory directory = CopyAttractRecordings();
+		File.WriteAllText(
+			Path.Combine(directory.Path, "level-7-1.json"), "{ invalid json");
+
+		Assert.Throws<InvalidDataException>(() =>
+			AttractDemonstrationCatalog.LoadRequired(directory.Path));
+	}
+
+	[Fact]
+	public void IncompatibleChangedRecordingStillFailsInsteadOfOnlyWarning()
+	{
+		using RecordingDirectory directory = CopyAttractRecordings();
+		ModifyRecording(directory, "level-7-1.json", document =>
+			document["StartingLives"] = 4);
+
+		InvalidDataException exception = Assert.Throws<InvalidDataException>(() =>
+			AttractDemonstrationCatalog.LoadRequired(directory.Path));
+		Assert.Contains("starts with 4 lives", exception.Message);
+		Assert.Contains("expected 5", exception.Message);
+	}
+
+	[Fact]
+	public void WrongStartingLevelStillFails()
+	{
+		using RecordingDirectory directory = CopyAttractRecordings();
+		ModifyRecording(directory, "level-1-1.json", document =>
+			document["StartingDisplayedLevel"] = 2);
+
+		InvalidDataException exception = Assert.Throws<InvalidDataException>(() =>
+			AttractDemonstrationCatalog.LoadRequired(directory.Path));
+		Assert.Contains("expected Level 1", exception.Message);
+	}
+
+	[Fact]
+	public void IncorrectDemonstrationManifestOrderFails()
+	{
+		AttractRecordingManifestEntry[] incorrectOrder =
+			AttractDemonstrationCatalog.RecordingManifest.Reverse().ToArray();
+
+		InvalidDataException exception = Assert.Throws<InvalidDataException>(() =>
+			AttractDemonstrationCatalog.LoadRequired(
+				AttractAssetDirectory, incorrectOrder));
+		Assert.Contains("Levels 7, 1, 2, 5", exception.Message);
+	}
+
+	[Fact]
+	public void RecordingInitializationFailureStillFails()
+	{
+		GameplayStartupConfiguration startup = new(7, 5, 1.0, 123);
+		LevelConfiguration mismatchedConfiguration = LevelConfiguration.Level1;
+		PlayerInputReplay replay = new(123, 1,
+		[
+			new PlayerInputFrame(0, default)
+		], mismatchedConfiguration);
+		GameplayRecording recording = new(startup, replay);
+		AttractDemonstrationDefinition definition =
+			new("cannot-initialize.json", 7, recording);
+
+		Assert.Throws<ArgumentException>(() =>
+			new RecordedAttractDemonstration(definition));
+	}
+
+	[Fact]
+	public void PlaybackStepFailureStillFailsValidation()
+	{
+		FailingDemonstration demonstration = new(7);
+
+		InvalidDataException exception = Assert.Throws<InvalidDataException>(() =>
+			ValidateNaturalPlayback(demonstration, 7, 1));
+		Assert.Contains("could not advance", exception.Message);
 	}
 
 	[Fact]
@@ -216,15 +305,122 @@ public sealed class AttractModeTests
 		Advance(harness.Flow, 15);
 		Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
 
-		Advance(harness.Flow, 499);
+		AdvanceToNaturalTitleCompletion(harness.Flow);
 		Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
-		harness.Flow.Update();
+		AdvanceThroughFinalWhiteTitleHold(harness.Flow);
 		Assert.Equal(ApplicationFlowPhase.BlackTransition, harness.Flow.Phase);
 		Assert.Equal(1, harness.Flow.CurrentDemonstrationIndex);
 		Assert.Equal(1, harness.Flow.ActiveDemonstration!.StartingLevel);
 		Advance(harness.Flow, 15);
 		Assert.Equal(ApplicationFlowPhase.AttractDemo, harness.Flow.Phase);
 		Assert.Equal(1, harness.Flow.ActiveDemonstration.StartingLevel);
+	}
+
+	[Fact]
+	public void TitleCompletionPredicateControlsHoldWithoutFixedAnimationDuration()
+	{
+		AttractFlowHarness harness = new(
+			titleCompletion: elapsedTicks => elapsedTicks >= 750);
+		PlaceInPhase(harness.Flow, ApplicationFlowPhase.AttractTitle);
+
+		Advance(harness.Flow, 750);
+		Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
+		Assert.Equal(750, harness.Flow.PhaseElapsedTicks);
+		Advance(harness.Flow,
+			AttractFlowCoordinator.FinalWhiteTitleHoldTicks - 1);
+		Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
+		harness.Flow.Update();
+
+		Assert.Equal(ApplicationFlowPhase.BlackTransition, harness.Flow.Phase);
+		Assert.Equal(0, harness.Flow.PhaseElapsedTicks);
+		Assert.Equal(1, harness.Flow.CurrentDemonstrationIndex);
+	}
+
+	[Fact]
+	public void RepeatedTitleCyclesRestartAtTickZeroBeforeCompletion()
+	{
+		AttractFlowHarness harness = new(
+			demoTicks: 1,
+			titleCompletion: elapsedTicks => elapsedTicks >= 2);
+
+		for (int cycle = 0; cycle < 3; cycle++)
+		{
+			AdvanceTo(harness.Flow, ApplicationFlowPhase.AttractTitle);
+			Assert.Equal(0, harness.Flow.PhaseElapsedTicks);
+			Advance(harness.Flow, 2);
+			Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
+			AdvanceThroughFinalWhiteTitleHold(harness.Flow);
+			Assert.Equal(ApplicationFlowPhase.BlackTransition, harness.Flow.Phase);
+			AdvanceTo(harness.Flow, ApplicationFlowPhase.AttractDemo);
+		}
+	}
+
+	[Fact]
+	public void FinalWhiteTitleFrameIsDisplayedForExactlyOneHundredEightyFrames()
+	{
+		AttractFlowHarness harness = new();
+		PlaceInPhase(harness.Flow, ApplicationFlowPhase.AttractTitle);
+		AdvanceToNaturalTitleCompletion(harness.Flow);
+		AttractTitleVectorLine[] expected =
+			AttractTitleVectorRenderer.Render(harness.Flow.PhaseElapsedTicks).ToArray();
+
+		Assert.NotEmpty(expected);
+		Assert.All(expected, line => Assert.Equal(Raylib_cs.Color.White, line.Color));
+		for (int displayedFrame = 1;
+			displayedFrame <= AttractFlowCoordinator.FinalWhiteTitleHoldTicks;
+			displayedFrame++)
+		{
+			Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
+			Assert.True(AttractTitleVectorRenderer.IsComplete(
+				harness.Flow.PhaseElapsedTicks));
+			Assert.Equal(expected, AttractTitleVectorRenderer.Render(
+				harness.Flow.PhaseElapsedTicks));
+
+			harness.Flow.Update();
+
+			if (displayedFrame < AttractFlowCoordinator.FinalWhiteTitleHoldTicks)
+				Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
+		}
+
+		Assert.Equal(ApplicationFlowPhase.BlackTransition, harness.Flow.Phase);
+	}
+
+	[Fact]
+	public void FirstAndLastTwoFinalWhiteTitleFramesKeepTheCoordinatorInTitle()
+	{
+		AttractFlowHarness harness = new();
+		PlaceInPhase(harness.Flow, ApplicationFlowPhase.AttractTitle);
+		AdvanceToNaturalTitleCompletion(harness.Flow);
+		int terminalTick = harness.Flow.PhaseElapsedTicks;
+
+		harness.Flow.Update();
+		Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
+		Assert.Equal(terminalTick, harness.Flow.PhaseElapsedTicks);
+
+		Advance(harness.Flow, AttractFlowCoordinator.FinalWhiteTitleHoldTicks - 3);
+		Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
+		Assert.Equal(terminalTick, harness.Flow.PhaseElapsedTicks);
+		harness.Flow.Update();
+		Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
+		Assert.Equal(terminalTick, harness.Flow.PhaseElapsedTicks);
+		harness.Flow.Update();
+
+		Assert.Equal(ApplicationFlowPhase.BlackTransition, harness.Flow.Phase);
+	}
+
+	[Fact]
+	public void StartInterruptsImmediatelyDuringFinalWhiteTitleHold()
+	{
+		AttractFlowHarness harness = new();
+		PlaceInPhase(harness.Flow, ApplicationFlowPhase.AttractTitle);
+		AdvanceToNaturalTitleCompletion(harness.Flow);
+		Advance(harness.Flow, 100);
+		Assert.Equal(ApplicationFlowPhase.AttractTitle, harness.Flow.Phase);
+
+		harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+
+		Assert.Equal(ApplicationFlowPhase.PlayerGame, harness.Flow.Phase);
+		Assert.Equal(1, harness.PlayerGamesCreated);
 	}
 
 	[Fact]
@@ -241,6 +437,51 @@ public sealed class AttractModeTests
 		}
 
 		Assert.Equal([7, 1, 2, 5, 7], observed);
+	}
+
+	[Fact]
+	public void PressStartVisibilityFollowsOnlyAllFourAttractDemonstrations()
+	{
+		AttractFlowHarness harness = new(demoTicks: 1);
+		List<int> visibleLevels = [];
+
+		for (int demonstration = 0; demonstration < 4; demonstration++)
+		{
+			AdvanceTo(harness.Flow, ApplicationFlowPhase.AttractDemo);
+			Assert.True(harness.Flow.IsAttractDemonstration);
+			visibleLevels.Add(harness.Flow.ActiveDemonstration!.StartingLevel);
+			AdvanceThroughDemoLeaderboardAndTitle(harness.Flow);
+		}
+
+		Assert.Equal([7, 1, 2, 5], visibleLevels);
+		Assert.False(harness.Flow.IsAttractDemonstration);
+	}
+
+	[Fact]
+	public void PressStartVisibilityExcludesEveryNonDemonstrationPresentation()
+	{
+		AttractFlowHarness harness = new(demoTicks: 1);
+
+		Assert.False(harness.Flow.IsAttractDemonstration);
+		PlaceInPhase(harness.Flow, ApplicationFlowPhase.AttractLeaderboard);
+		Assert.False(harness.Flow.IsAttractDemonstration);
+		PlaceInPhase(harness.Flow, ApplicationFlowPhase.AttractTitle);
+		Assert.False(harness.Flow.IsAttractDemonstration);
+		PlaceInPhase(harness.Flow, ApplicationFlowPhase.AttractDemo);
+		Assert.True(harness.Flow.IsAttractDemonstration);
+
+		harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+		Assert.Equal(ApplicationFlowPhase.PlayerGame, harness.Flow.Phase);
+		Assert.False(harness.Flow.IsAttractDemonstration);
+	}
+
+	[Fact]
+	public void OrdinaryPlaybackRemainsOutsideAttractDemonstrationPresentation()
+	{
+		Assert.False(ApplicationStartupPolicy.UsesAttractMode(
+			["--playback-file", "ordinary-gameplay.json"]));
+		Assert.False(ApplicationStartupPolicy.UsesAttractMode(
+			["--headless-playback", "ordinary-gameplay.json"]));
 	}
 
 	[Theory]
@@ -428,29 +669,6 @@ public sealed class AttractModeTests
 	}
 
 	[Fact]
-	public void TitleFitPreservesAspectRatioAndCentersWithoutClipping()
-	{
-		Rectangle destination = PngAttractTitleRenderer.FitWithinViewport(
-			imageWidth: 1_200,
-			imageHeight: 800,
-			viewportLeft: 320,
-			viewportTop: 0,
-			viewportWidth: 960,
-			viewportHeight: 1_280);
-
-		Assert.Equal(1.5f, destination.Width / destination.Height, 5);
-		Assert.Equal(320, destination.X);
-		Assert.Equal(960, destination.Width);
-		Assert.InRange(destination.Y, 0, 1_280);
-		Assert.True(destination.X >= 320);
-		Assert.True(destination.X + destination.Width <= 1_280);
-		Assert.True(destination.Y + destination.Height <= 1_280);
-		Assert.Equal(new Vector2(800, 640),
-			new Vector2(destination.X + destination.Width / 2,
-				destination.Y + destination.Height / 2));
-	}
-
-	[Fact]
 	public void MissingRecordingFailsClearlyInsteadOfSubstitutingAnAsset()
 	{
 		string directory = Path.Combine(
@@ -458,9 +676,6 @@ public sealed class AttractModeTests
 		Directory.CreateDirectory(directory);
 		try
 		{
-			File.WriteAllText(
-				Path.Combine(directory, AttractDemonstrationCatalog.TitleFileName),
-				"x");
 			FileNotFoundException exception = Assert.Throws<FileNotFoundException>(() =>
 				AttractDemonstrationCatalog.LoadRequired(directory));
 
@@ -470,6 +685,79 @@ public sealed class AttractModeTests
 		{
 			Directory.Delete(directory, recursive: true);
 		}
+	}
+
+	private void ReportContentWarnings(RequiredAttractAssets assets)
+	{
+		foreach (AttractRecordingContentWarning warning in assets.ContentWarnings)
+			output.WriteLine($"WARNING: {warning.Message}");
+	}
+
+	private static void ValidateAllNaturalPlayback(RequiredAttractAssets assets)
+	{
+		foreach (AttractDemonstrationDefinition definition in assets.Demonstrations)
+		{
+			ValidateNaturalPlayback(
+				new RecordedAttractDemonstration(definition),
+				definition.ExpectedStartingLevel,
+				definition.Recording.Replay.DurationTicks);
+		}
+	}
+
+	private static void ValidateNaturalPlayback(
+		IAttractDemonstration demonstration,
+		int expectedStartingLevel,
+		int expectedDurationTicks)
+	{
+		Assert.True(expectedDurationTicks > 0);
+		Assert.Equal(expectedStartingLevel, demonstration.StartingLevel);
+		Assert.Equal(
+			expectedStartingLevel,
+			demonstration.Game.CurrentLevel.Configuration.DisplayedLevel);
+		int steps = 0;
+		while (!demonstration.IsComplete)
+		{
+			try
+			{
+				demonstration.Step();
+			}
+			catch (Exception exception)
+			{
+				throw new InvalidDataException(
+					$"The Level {expectedStartingLevel} attract recording could not " +
+					$"advance at tick {steps}.", exception);
+			}
+			steps++;
+			Assert.True(steps <= expectedDurationTicks,
+				"The attract recording exceeded its declared duration.");
+		}
+
+		Assert.Equal(expectedDurationTicks, steps);
+		demonstration.Step();
+		Assert.True(demonstration.IsComplete);
+	}
+
+	private static RecordingDirectory CopyAttractRecordings()
+	{
+		RecordingDirectory directory = new();
+		foreach (string file in Directory.EnumerateFiles(
+			AttractAssetDirectory, "level-*.json"))
+			File.Copy(file, Path.Combine(directory.Path, Path.GetFileName(file)));
+		return directory;
+	}
+
+	private static void ModifyRecording(
+		RecordingDirectory directory,
+		string fileName,
+		Action<JsonObject> modify)
+	{
+		string path = Path.Combine(directory.Path, fileName);
+		JsonObject document = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+		modify(document);
+		File.WriteAllText(path, document.ToJsonString(new()
+		{
+			WriteIndented = true
+		}));
 	}
 
 	private static void PlaceInPhase(
@@ -502,6 +790,25 @@ public sealed class AttractModeTests
 			flow.Update();
 	}
 
+	private static void AdvanceToNaturalTitleCompletion(AttractFlowCoordinator flow)
+	{
+		int guard = 0;
+		while (!AttractTitleVectorRenderer.IsComplete(flow.PhaseElapsedTicks))
+		{
+			flow.Update();
+			guard++;
+			Assert.True(guard < 1_000, "The ROM title state did not complete.");
+		}
+	}
+
+	private static void AdvanceThroughFinalWhiteTitleHold(
+		AttractFlowCoordinator flow)
+	{
+		Advance(flow, AttractFlowCoordinator.FinalWhiteTitleHoldTicks - 1);
+		Assert.Equal(ApplicationFlowPhase.AttractTitle, flow.Phase);
+		flow.Update();
+	}
+
 	private static void AdvanceThroughDemoLeaderboardAndTitle(
 		AttractFlowCoordinator flow)
 	{
@@ -520,7 +827,8 @@ public sealed class AttractModeTests
 			InMemoryLeaderboardStore? store = null,
 			Func<TempestGame>? playerGameFactory = null,
 			IAudioSessionControl? audioSession = null,
-			IAudioEvents? demoAudio = null)
+			IAudioEvents? demoAudio = null,
+			Func<int, bool>? titleCompletion = null)
 		{
 			this.demoTicks = demoTicks;
 			RequiredAttractAssets assets =
@@ -543,7 +851,8 @@ public sealed class AttractModeTests
 					return playerGameFactory?.Invoke() ?? new TempestGame();
 				},
 				PostGame,
-				audioSession: audioSession);
+				audioSession: audioSession,
+				titleCompletion: titleCompletion);
 		}
 
 		public AttractFlowCoordinator Flow { get; }
@@ -593,6 +902,35 @@ public sealed class AttractModeTests
 			PlayedEvents.Add(audioEvent);
 
 		public void Clear() => PlayedEvents.Clear();
+	}
+
+	private sealed class FailingDemonstration(int startingLevel) : IAttractDemonstration
+	{
+		public TempestGame Game { get; } =
+			new(startingProductionLevel: startingLevel);
+		public bool IsComplete { get; private set; }
+		public int StartingLevel { get; } = startingLevel;
+
+		public void Step() =>
+			throw new InvalidOperationException("Synthetic playback failure.");
+	}
+
+	private sealed class RecordingDirectory : IDisposable
+	{
+		public RecordingDirectory()
+		{
+			Path = System.IO.Path.Combine(
+				System.IO.Path.GetTempPath(),
+				$"tempest-attract-{Guid.NewGuid():N}");
+			Directory.CreateDirectory(Path);
+		}
+
+		public string Path { get; }
+
+		public void Dispose()
+		{
+			Directory.Delete(Path, recursive: true);
+		}
 	}
 
 	private sealed class InMemoryLeaderboardStore : ILeaderboardStore

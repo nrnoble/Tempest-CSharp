@@ -676,41 +676,63 @@ bursts were introduced.
   the repeated-shape levels 22, 38, 54, 70, and 86. This does not claim that
   every production level was individually tested.
 
-## Accepted attract-mode closeout (2026-12-18)
+## Accepted attract-mode closeout (2026-12-19)
 
 - **ROM-BACKED CONTEXT:** The original attract flow runs normal attract
   gameplay, then leaderboard and animated-title presentations, and Start
   interrupts it into normal play. The C# implementation is a
   recording-based **PROJECT TRANSLATION**, not a claim that it reproduces the
   ROM attract controller.
+- **ROM-BACKED TITLE / PROJECT TRANSLATION:** The title uses ROM-derived
+  rectangle and seven-letter TEMPEST vector geometry, the ROM-informed
+  contraction/expansion/convergence state sequence, and Atari copyright text.
+  C# maps each ROM display update to three fixed simulation ticks and maps ROM
+  extents into accepted host presentation coordinates; those host mappings are
+  project translations rather than ROM hardware emulation.
 - **MANUAL ACCEPTANCE — PASS:** Attract mode starts immediately. The fixed
   recording order is Level 7, Level 1, Level 2, and Level 5, repeating after
   each complete cycle. Every presentation is silent, existing R/P Start keys
   interrupt it, qualification and initials entry still work after a real
   game, normal gameplay audio returns on Start, and completed player gameplay
   returns to the attract cycle. No new bugs or gameplay regressions were
-  observed. Representative recording, playback, speed, and invincibility
-  command-line use was accepted; exhaustive option/combo testing is not
-  claimed.
-- **EXACT SEQUENCE:** 15 fixed black ticks, recording to natural endpoint,
-  15 black ticks, 700 leaderboard ticks, 15 black ticks, and 500 title ticks.
-  The demonstration and attract leaderboard do not qualify scores, write the
-  persistent leaderboard, or share input/random/game state with player play.
-  Start preserves ordinary gameplay configuration while specialized
-  recording/playback, headless, and diagnostic workflows retain immediate
-  execution behavior.
+  observed. The final white title, its three-second hold, and red PRESS START
+  overlay were manually accepted. Representative recording, playback, speed,
+  and invincibility command-line use was accepted; exhaustive option/combo
+  testing is not claimed.
+- **PROJECT-SELECTED RECORDINGS:** The demonstration order is selected by the
+  project and is not an arcade sequence. The accepted Level 7 replacement
+  starts with five lives and the accepted seed/duration; the Level 1, 2, and 5
+  recordings retain their previous accepted content. Each recording remains
+  subject to format, startup, starting-level, initialization, natural-endpoint,
+  duration, and full-playback compatibility validation.
+- **PROJECT-SELECTED TIMING / EXACT SEQUENCE:** 15 fixed black ticks, recording
+  to its natural endpoint, 15 black ticks, 700 leaderboard ticks, 15 black
+  ticks, natural title-animation completion, and a 180-tick/three-second
+  hold on the final all-white title frame. The demonstration and attract
+  leaderboard do not qualify scores, write the persistent leaderboard, or
+  share input/random/game state with player play. Start preserves ordinary
+  gameplay configuration while specialized recording/playback, headless, and
+  diagnostic workflows retain immediate execution behavior.
+- **PROJECT-SELECTED PRESS START:** A red vector `PRESS START` prompt is drawn
+  during all four attract demonstrations only. It uses the existing vector
+  font and is excluded from ordinary playback and every non-demonstration
+  presentation.
 - **AUDIO:** Entering or returning to attract clears pending output and mutes
   the demonstration and every attract presentation. Starting a player game
   clears pending attract output before unmuting, and the existing gameplay
   audio processing remains unchanged.
+- **RECORDING CONTENT POLICY:** The accepted manifest stores each required
+  filename, starting level/lives compatibility, and a normalized-content
+  SHA-256 baseline. A fingerprint mismatch is a visible warning that includes
+  the old/new fingerprint and available metadata, then functional validation
+  continues. Missing, malformed, unsupported, incompatible, non-initializing,
+  wrong-order, wrong-level, wrong-duration, or failing-playback recordings
+  remain hard failures. Fingerprints are not updated automatically.
 - **QUIT:** Window-close, Escape through Raylib's close request, and Enter
   retain the existing application quit behavior during the attract flow.
-- **TITLE DEFERRED:** `AttractMode-Title.png` is accepted only as the current
-  temporary 500-tick title placeholder. Rendered title animation is unfinished
-  and belongs to a separate milestone. That future work should reuse the
-  existing title-rendering boundary and Neal's already measured MAME timing
-  information; it must not require redesigning the attract coordinator or
-  changing the accepted presentation sequence.
+- **ACCEPTANCE STATUS:** Neal completed manual acceptance for the rendered
+  title animation, natural completion, final-frame hold, PRESS START overlay,
+  and complete attract flow. No additional gameplay acceptance is pending.
 
 Random attract-recording selection, adaptive Test Player demonstrations,
 machine-learning self-play, a shared C#/MAME autonomous controller, optional
