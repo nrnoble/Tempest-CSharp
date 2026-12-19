@@ -676,10 +676,47 @@ bursts were introduced.
   the repeated-shape levels 22, 38, 54, 70, and 86. This does not claim that
   every production level was individually tested.
 
-Full arcade-style attract mode, optional leaderboard dates, advanced Test
-Player strategy work, and further enemy-firing timing investigation remain
+## Accepted attract-mode closeout (2026-12-18)
+
+- **ROM-BACKED CONTEXT:** The original attract flow runs normal attract
+  gameplay, then leaderboard and animated-title presentations, and Start
+  interrupts it into normal play. The C# implementation is a
+  recording-based **PROJECT TRANSLATION**, not a claim that it reproduces the
+  ROM attract controller.
+- **MANUAL ACCEPTANCE — PASS:** Attract mode starts immediately. The fixed
+  recording order is Level 7, Level 1, Level 2, and Level 5, repeating after
+  each complete cycle. Every presentation is silent, existing R/P Start keys
+  interrupt it, qualification and initials entry still work after a real
+  game, normal gameplay audio returns on Start, and completed player gameplay
+  returns to the attract cycle. No new bugs or gameplay regressions were
+  observed. Representative recording, playback, speed, and invincibility
+  command-line use was accepted; exhaustive option/combo testing is not
+  claimed.
+- **EXACT SEQUENCE:** 15 fixed black ticks, recording to natural endpoint,
+  15 black ticks, 700 leaderboard ticks, 15 black ticks, and 500 title ticks.
+  The demonstration and attract leaderboard do not qualify scores, write the
+  persistent leaderboard, or share input/random/game state with player play.
+  Start preserves ordinary gameplay configuration while specialized
+  recording/playback, headless, and diagnostic workflows retain immediate
+  execution behavior.
+- **AUDIO:** Entering or returning to attract clears pending output and mutes
+  the demonstration and every attract presentation. Starting a player game
+  clears pending attract output before unmuting, and the existing gameplay
+  audio processing remains unchanged.
+- **QUIT:** Window-close, Escape through Raylib's close request, and Enter
+  retain the existing application quit behavior during the attract flow.
+- **TITLE DEFERRED:** `AttractMode-Title.png` is accepted only as the current
+  temporary 500-tick title placeholder. Rendered title animation is unfinished
+  and belongs to a separate milestone. That future work should reuse the
+  existing title-rendering boundary and Neal's already measured MAME timing
+  information; it must not require redesigning the attract coordinator or
+  changing the accepted presentation sequence.
+
+Random attract-recording selection, adaptive Test Player demonstrations,
+machine-learning self-play, a shared C#/MAME autonomous controller, optional
+leaderboard dates, and further enemy-firing timing investigation remain
 separate deferred work. The accepted 20 Hz production firing cadence is
-unchanged by this closeout.
+unchanged.
 
 ## Egg Terminology and Behavior
 

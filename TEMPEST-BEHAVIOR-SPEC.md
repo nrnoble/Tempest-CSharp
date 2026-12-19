@@ -692,6 +692,57 @@ or UNRESOLVED.
   white highlighting. No functional leaderboard problems remain. Optional
   dates beside entries remain deferred.
 
+### Attract mode (manually accepted 2026-12-18)
+
+- **ROM-BACKED CONTEXT:** The original arcade alternates ordinary attract
+  gameplay, leaderboard presentation, and an animated title. A Start action
+  interrupts that front-end cycle and initializes player-controlled play.
+  This establishes the broad behavior, not exact C# tick durations or the
+  recording-based demonstration controller.
+- **PROJECT DECISION / ACCEPTED PROJECT TRANSLATION:** C# starts attract mode
+  automatically, including ordinary gameplay-configuration launches. It uses
+  existing recordings in the fixed order Level 7, Level 1, Level 2, and
+  Level 5, then repeats. Each demonstration cycle is 15 fixed ticks of black,
+  recording playback to its natural endpoint, 15 fixed ticks of black, 700
+  fixed ticks of the accepted leaderboard, 15 fixed ticks of black, and 500
+  fixed ticks of title presentation. This is deliberately not claimed to be
+  a literal reproduction of the ROM's attract controller.
+- **ACCEPTED C# FLOW:** The existing R and P Start aliases interrupt every
+  attract presentation and begin a fresh player game. Requested ordinary
+  gameplay options are preserved for that game; for example, `--level 10
+  --lives 5` still begins attract mode and applies Level 10 with five lives
+  after Start. The window-close request, Escape through Raylib's close path,
+  and Enter retain the existing quit behavior.
+- **ISOLATION:** Demonstrations never enter human score qualification,
+  initials entry, or persistent leaderboard mutation. Their recording,
+  random, score, lives, and input state are not shared with the player game.
+  Completed real gameplay still uses the accepted qualification and initials
+  flow; after its completed 700-tick leaderboard display, attract mode returns
+  at the first Level 7 cycle.
+- **AUDIO / ACCEPTED C# BEHAVIOR:** All attract presentations are silent.
+  Pending demonstration/output audio is cleared when attract mode begins or
+  resumes. Starting a real game clears pending attract audio and restores
+  normal gameplay output. Existing gameplay effects and audio processing are
+  unchanged.
+- **TEMPORARY TITLE / DEFERRED:** The 500-tick title phase currently displays
+  `AttractMode-Title.png`, accepted only as a temporary integration
+  placeholder. A rendered title animation remains unfinished and is a separate
+  future milestone. Its implementation should replace the existing title
+  rendering boundary without redesigning the accepted coordinator or sequence,
+  and should reuse Neal's existing MAME timing measurements. The 500-tick
+  phase and current PNG remain unchanged during this closeout.
+- **MANUAL ACCEPTANCE — PASS (2026-12-18):** Neal verified immediate attract
+  startup, the four-recording loop, Start interruption, post-game initials
+  qualification and entry, silent demonstrations, restoration of gameplay
+  audio, post-game return to attract, representative recording/playback,
+  speed and invincibility options, and no observed gameplay regressions. This
+  does not claim every command-line option or combination was tested.
+- **DEFERRED:** Randomly selected recordings, adaptive Test Player demos,
+  machine-learning self-play, a shared C#/MAME autonomous controller, and
+  leaderboard score dates remain separate work. Enemy-firing timing
+  investigation is closed for now; the accepted 20 Hz production cadence is
+  unchanged.
+
 ### Game Over tube placement (manually accepted 2026-12-18)
 
 - **CORRECTION:** A legacy Level 6 Game Over state exception had substituted a

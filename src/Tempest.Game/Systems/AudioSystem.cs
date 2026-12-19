@@ -71,6 +71,19 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         }
     }
 
+    public void StopAllSounds()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        foreach (Sound[] voices in sounds.Values)
+        {
+            foreach (Sound voice in voices)
+            {
+                if (Raylib.IsSoundValid(voice) && Raylib.IsSoundPlaying(voice))
+                    Raylib.StopSound(voice);
+            }
+        }
+    }
+
     public void ConfigurePlaybackRate(AudioEvent audioEvent, float rate)
     {
         ObjectDisposedException.ThrowIf(disposed, this);

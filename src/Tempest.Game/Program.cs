@@ -43,6 +43,7 @@ using Tempest.Game.Debug;
 using Tempest.Game.Levels;
 using Tempest.Game.Gameplay;
 using Tempest.Game.Leaderboard;
+using Tempest.Game.AttractMode;
 
 if (args.Contains("--help", StringComparer.Ordinal))
 {
@@ -74,6 +75,8 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "  --background-opacity <0..1> changes only the black background transparency for manual overlay calibration; it does not fade vectors or load/align a reference image (default 1).");
     return 0;
 }
+
+bool attractModeEnabled = ApplicationStartupPolicy.UsesAttractMode(args);
 
 if (args.Contains("--level1-four-flipper-cap-test", StringComparer.Ordinal))
 {
@@ -534,10 +537,28 @@ catch (Exception exception) when (exception is IOException or UnauthorizedAccess
     return 2;
 }
 
+RequiredAttractAssets? requiredAttractAssets = null;
+if (attractModeEnabled)
+{
+    try
+    {
+        requiredAttractAssets = AttractDemonstrationCatalog.LoadRequired(
+            Path.Combine(AppContext.BaseDirectory, "AttractMode"));
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+        InvalidDataException or NotSupportedException)
+    {
+        Console.Error.WriteLine($"Could not prepare attract mode: {exception.Message}");
+        return 2;
+    }
+}
+
 int? deterministicSeed = gameplayStartupConfiguration?.RandomSeed ??
     playback?.RandomSeed ?? recording?.RandomSeed;
 backgroundOpacityOptions.ConfigureBeforeWindowInitialization(Raylib.SetConfigFlags);
 Raylib.InitWindow(VectorRenderer.ScreenWidth, VectorRenderer.ScreenHeight,
+    attractModeEnabled
+        ? "Tempest C# - Attract Mode" :
     recording is not null
         ? $"Tempest C# - Recording Level {recording.StartupConfiguration.StartingDisplayedLevel}" :
     playback is not null
@@ -553,6 +574,8 @@ Raylib.InitWindow(VectorRenderer.ScreenWidth, VectorRenderer.ScreenHeight,
     "Tempest C# - Level 1");
 Raylib.DisableCursor();
 Raylib.SetTargetFPS(speedOptions.TargetFramesPerSecond);
+AttractFlowCoordinator? attractFlow = null;
+IAttractTitleRenderer? attractTitleRenderer = null;
 
 try
 {
@@ -561,6 +584,9 @@ try
         throw new InvalidOperationException("Raylib could not initialize the audio device.");
 
     using AudioSystem audio = new();
+    AudioOutputSession audioSession = new(audio, audio.StopAllSounds);
+    if (attractModeEnabled)
+        audioSession.Mute();
     if (gameplayFileCommand is { Mode: GameplayFileMode.Playback })
     {
         GameplayStartupConfiguration startup = gameplayStartupConfiguration ??
@@ -580,9 +606,16 @@ try
             startup, replay, audio, invincible));
     }
 
-    TempestGame game = visiblePlaybackController?.Session.Game ??
-        (gameplayStartupConfiguration is not null
-            ? new TempestGame(gameplayStartupConfiguration, audioEvents: audio,
+    IAttractDemonstration? initialAttractDemonstration =
+        attractModeEnabled
+            ? new RecordedAttractDemonstration(
+                requiredAttractAssets?.Demonstrations[0] ??
+                    throw new InvalidOperationException("Attract demonstrations were not loaded."),
+                audioSession)
+            : null;
+    TempestGame CreateConfiguredPlayerGame() =>
+        gameplayStartupConfiguration is not null
+            ? new TempestGame(gameplayStartupConfiguration, audioEvents: audioSession,
                 invincible: invincible)
             : new TempestGame(DebugController.UseSpikerWave(args),
                 random: deterministicSeed is int seed ? new Random(seed) : null,
@@ -595,7 +628,7 @@ try
                 level3Test: level3Test,
                 level3GeometryTest: level3GeometryTest,
                 level4Test: level4Test || level4Playback,
-                audioEvents: audio,
+                audioEvents: audioSession,
                 level6Test: level6Test,
                 level7Test: level7Test,
                 rimSpeedMultiplier: rimSpeedMultiplier,
@@ -610,7 +643,10 @@ try
                 level14EnemyShotHoldoffRequestedMilliseconds:
                     level14EnemyShotHoldoffRequestedMilliseconds,
                 level14EnemyShotHoldoffUpdates: level14EnemyShotHoldoffUpdates,
-                enemyFiringOpportunityHz: enemyFiringOpportunityHz));
+                enemyFiringOpportunityHz: enemyFiringOpportunityHz);
+    TempestGame game = initialAttractDemonstration?.Game ??
+        visiblePlaybackController?.Session.Game ??
+        CreateConfiguredPlayerGame();
     if (game.Level14RomEnemyFiring)
     {
         Console.WriteLine(
@@ -693,6 +729,24 @@ try
             leaderboardStore,
             Console.Error.WriteLine);
     }
+    if (attractModeEnabled)
+    {
+        RequiredAttractAssets assets = requiredAttractAssets ??
+            throw new InvalidOperationException("Attract assets were not loaded.");
+        if (leaderboardPostGame is null)
+            throw new InvalidOperationException(
+                "Attract mode requires the accepted leaderboard front end.");
+
+        attractFlow = new AttractFlowCoordinator(
+            assets.Demonstrations,
+            definition => new RecordedAttractDemonstration(definition, audioSession),
+            CreateConfiguredPlayerGame,
+            leaderboardPostGame,
+            initialAttractDemonstration,
+            audioSession);
+        game = attractFlow.ActiveGame;
+        attractTitleRenderer = new PngAttractTitleRenderer(assets.TitlePath);
+    }
     VectorRenderer renderer = new(
         game, gameOverDensityMultiplier, atariPresentationEnabled,
         tubeYGainOptions.WasExplicitlySpecified ? tubeYGainOptions.Gain : null,
@@ -730,6 +784,132 @@ try
         {
             Console.WriteLine($"Exit reason: {quitReason}");
             break;
+        }
+
+        if (attractFlow is not null)
+        {
+            bool attractLiveScreenshotRequested = false;
+            captureRequestedThisStep = false;
+            if (attractFlow.IsPlayerGame)
+            {
+                LiveControlInput liveControls = input.ReadLiveControls();
+                livePaused = InputSystem.ToggleLivePause(
+                    livePaused, liveControls.PauseTogglePressed);
+                attractLiveScreenshotRequested = liveControls.ScreenshotPressed;
+                if (livePaused)
+                {
+                    input.DiscardMouseDelta();
+                }
+                else
+                {
+                    TempestGame playerGame = attractFlow.PlayerGame ??
+                        throw new InvalidOperationException("The player game is not active.");
+                    bool restartPressed = input.RestartPressed() &&
+                        (playerGame.GameOver || playerGame.LevelComplete);
+                    PlayerInput playerInput =
+                        playerGame.DeathTicks == 0 &&
+                        (!playerGame.IsExiting || playerGame.ExitMovementInputEnabled)
+                            ? input.ReadPlayer(spinnerSensitivityOptions.Multiplier)
+                            : default;
+                    attractFlow.Update(new ApplicationFlowInput(
+                        RestartPressed: restartPressed, PlayerInput: playerInput));
+                    simulationTick++;
+                    if (captureLiveAtTick >= 0 &&
+                        simulationTick == captureLiveAtTick &&
+                        !captureCompleted)
+                    {
+                        captureCompleted = true;
+                        captureRequestedThisStep = true;
+                    }
+                }
+            }
+            else if (attractFlow.IsPlayerPostGame)
+            {
+                if (!attractFlow.IsEnteringInitials &&
+                    input.RestartPressed())
+                {
+                    input.DiscardMouseDelta();
+                    input.ResetLeaderboardConfirmEdge();
+                    attractFlow.Update(new ApplicationFlowInput(StartPressed: true));
+                    livePaused = false;
+                    simulationTick = 0;
+                }
+                else
+                {
+                    LeaderboardInput leaderboardInput =
+                        input.ReadLeaderboard(spinnerSensitivityOptions.Multiplier);
+                    attractFlow.Update(new ApplicationFlowInput(
+                        LeaderboardInput: leaderboardInput));
+                }
+            }
+            else
+            {
+                bool startPressed = input.RestartPressed();
+                input.DiscardMouseDelta();
+                attractFlow.Update(new ApplicationFlowInput(StartPressed: startPressed));
+                if (startPressed)
+                {
+                    input.ResetLeaderboardConfirmEdge();
+                    livePaused = false;
+                    simulationTick = 0;
+                }
+            }
+
+            if (attractFlow.Presentation == ApplicationPresentation.Gameplay)
+            {
+                TempestGame activeGame = attractFlow.ActiveGame;
+                if (!ReferenceEquals(game, activeGame))
+                {
+                    game = activeGame;
+                    renderer.SetGame(game);
+                }
+            }
+            int displayedLevel = game.CurrentLevel.Configuration.DisplayedLevel;
+            if (displayedLevel != activeDisplayedLevel)
+            {
+                activeDisplayedLevel = displayedLevel;
+                Raylib.SetWindowTitle(
+                    attractFlow.IsPlayerGame
+                        ? $"Tempest C# - Level {activeDisplayedLevel}"
+                        : $"Tempest C# - Attract Mode - Level {activeDisplayedLevel}");
+            }
+
+            Action? attractScreenshotCaptureAfterRender = null;
+            if (attractLiveScreenshotRequested || captureRequestedThisStep)
+            {
+                attractScreenshotCaptureAfterRender = () =>
+                    screenshotCapture.TryCaptureLive(
+                        game.CurrentLevel.Configuration.DisplayedLevel, simulationTick);
+            }
+
+            switch (attractFlow.Presentation)
+            {
+                case ApplicationPresentation.Black:
+                    AttractBlackScreenRenderer.Draw(attractScreenshotCaptureAfterRender);
+                    break;
+                case ApplicationPresentation.Gameplay:
+                    renderer.Draw(null, attractScreenshotCaptureAfterRender, presentationMode);
+                    break;
+                case ApplicationPresentation.Leaderboard:
+                    LeaderboardScreenModel screen = attractFlow.IsPlayerPostGame
+                        ? attractFlow.PlayerPostGameScreen
+                        : attractFlow.AttractLeaderboardScreen;
+                    LeaderboardVectorRenderer.Draw(screen, attractScreenshotCaptureAfterRender);
+                    break;
+                case ApplicationPresentation.Title:
+                    (attractTitleRenderer ??
+                        throw new InvalidOperationException(
+                            "The attract title renderer is not available."))
+                        .Draw(attractScreenshotCaptureAfterRender);
+                    break;
+                default:
+                    throw new InvalidOperationException(
+                        $"Unsupported attract presentation {attractFlow.Presentation}.");
+            }
+
+            if (captureCompleted)
+                break;
+            continue;
         }
 
         bool liveScreenshotRequested = false;
@@ -931,6 +1111,7 @@ try
 }
 finally
 {
+    attractTitleRenderer?.Dispose();
     Raylib.EnableCursor();
     if (Raylib.IsAudioDeviceReady())
         Raylib.CloseAudioDevice();

@@ -1884,6 +1884,30 @@ public sealed class DebugController
 			"--pulsar-test" or "--enemy-bullets-test" or "--input-diagnostic" or
 			"--gameplay-playback" or "--gameplay-playback-level4";
 
+	public static bool RequiresImmediateExecution(IEnumerable<string> arguments)
+	{
+		ArgumentNullException.ThrowIfNull(arguments);
+		if (HeadlessGameplayPlaybackCli.IsRequested(arguments.ToArray()))
+			return true;
+
+		return arguments.Any(argument =>
+			IsGameplayScenarioOption(argument) ||
+			argument is "--record-gameplay" or "--playback-file" or
+				"--invincible" or "--capture-live-at-tick" or
+				"--level14-rom-enemy-firing" or "--level14-enemy-shot-holdoff-ms" or
+				"--level7-spiker-speed" or "--level9-spiker-speed" or
+				"--pulsar-cycle-ms" or "--pulsar-hazard-ms" or "--pulsar-audio-rate" or
+				"--baseline-portrait-presentation" or "--portrait-perspective" or
+				"--calibration-guides" or "--background-opacity" or
+				"--tube-y-gain" or "--tube-depth-y-gain" or
+				"--tube-scale" or "--tube-vertical-offset" or
+				"--game-over-density" or "--hud-score-x" or "--hud-score-y" or
+				"--hud-score-scale" or "--hud-high-x" or "--hud-high-y" or
+				"--hud-high-scale" or "--hud-level-x" or "--hud-level-y" or
+				"--hud-level-scale" or "--hud-lives-x" or "--hud-lives-y" or
+				"--hud-lives-scale" or "--hud-lives-advance");
+	}
+
 	public static bool UseInputDiagnostic(IEnumerable<string> arguments) =>
 		arguments.Contains("--input-diagnostic", StringComparer.Ordinal);
 

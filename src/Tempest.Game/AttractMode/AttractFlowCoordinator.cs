@@ -1,0 +1,253 @@
+using Tempest.Game.Leaderboard;
+using Tempest.Game.Systems;
+
+namespace Tempest.Game.AttractMode;
+
+public readonly record struct ApplicationFlowInput(
+	bool StartPressed = false,
+	PlayerInput PlayerInput = default,
+	bool RestartPressed = false,
+	LeaderboardInput LeaderboardInput = default);
+
+public sealed class AttractFlowCoordinator
+{
+	public const int BlackTransitionTicks = 15;
+	public const int LeaderboardTicks = 700;
+	public const int TitleTicks = 500;
+
+	private readonly IReadOnlyList<AttractDemonstrationDefinition> demonstrations;
+	private readonly Func<AttractDemonstrationDefinition, IAttractDemonstration> demoFactory;
+	private readonly Func<TempestGame> playerGameFactory;
+	private readonly LeaderboardPostGameController leaderboardPostGame;
+	private readonly IAudioSessionControl? audioSession;
+	private BlackTransitionTarget blackTransitionTarget;
+	private IAttractDemonstration? activeDemonstration;
+	private TempestGame? playerGame;
+
+	public AttractFlowCoordinator(
+		IReadOnlyList<AttractDemonstrationDefinition> demonstrations,
+		Func<AttractDemonstrationDefinition, IAttractDemonstration> demoFactory,
+		Func<TempestGame> playerGameFactory,
+		LeaderboardPostGameController leaderboardPostGame,
+		IAttractDemonstration? initialDemonstration = null,
+		IAudioSessionControl? audioSession = null)
+	{
+		ArgumentNullException.ThrowIfNull(demonstrations);
+		ArgumentNullException.ThrowIfNull(demoFactory);
+		ArgumentNullException.ThrowIfNull(playerGameFactory);
+		ArgumentNullException.ThrowIfNull(leaderboardPostGame);
+		if (demonstrations.Count == 0)
+			throw new ArgumentException(
+				"Attract mode requires at least one demonstration.", nameof(demonstrations));
+
+		this.demonstrations = demonstrations;
+		this.demoFactory = demoFactory;
+		this.playerGameFactory = playerGameFactory;
+		this.leaderboardPostGame = leaderboardPostGame;
+		this.audioSession = audioSession;
+		audioSession?.Mute();
+		if (initialDemonstration is not null &&
+			initialDemonstration.StartingLevel !=
+				demonstrations[CurrentDemonstrationIndex].ExpectedStartingLevel)
+			throw new ArgumentException(
+				"The initial attract demonstration does not match the first definition.",
+				nameof(initialDemonstration));
+
+		CurrentDemonstrationIndex = 0;
+		activeDemonstration = initialDemonstration;
+		BeginBlackTransition(BlackTransitionTarget.Demo);
+		if (activeDemonstration is null)
+			BeginFirstDemonstration();
+	}
+
+	public ApplicationFlowPhase Phase { get; private set; }
+	public int PhaseElapsedTicks { get; private set; }
+	public int CurrentDemonstrationIndex { get; private set; }
+	public IAttractDemonstration? ActiveDemonstration => activeDemonstration;
+	public TempestGame? PlayerGame => playerGame;
+	public TempestGame ActiveGame => Phase == ApplicationFlowPhase.PlayerGame ||
+		Phase == ApplicationFlowPhase.PlayerPostGame
+			? playerGame ?? throw new InvalidOperationException("The player game is not active.")
+			: activeDemonstration?.Game ??
+				throw new InvalidOperationException("The attract demonstration is not active.");
+	public bool IsPlayerGame => Phase == ApplicationFlowPhase.PlayerGame;
+	public bool IsPlayerPostGame => Phase == ApplicationFlowPhase.PlayerPostGame;
+	public bool IsEnteringInitials =>
+		Phase == ApplicationFlowPhase.PlayerPostGame &&
+		leaderboardPostGame.IsEnteringInitials;
+	public LeaderboardScreenModel AttractLeaderboardScreen => new(
+		LeaderboardScreenPhase.Display,
+		leaderboardPostGame.Current,
+		null,
+		0,
+		"   ",
+		0);
+	public LeaderboardScreenModel PlayerPostGameScreen => leaderboardPostGame.Screen;
+	public ApplicationPresentation Presentation => Phase switch
+	{
+		ApplicationFlowPhase.BlackTransition => ApplicationPresentation.Black,
+		ApplicationFlowPhase.AttractDemo => ApplicationPresentation.Gameplay,
+		ApplicationFlowPhase.AttractLeaderboard => ApplicationPresentation.Leaderboard,
+		ApplicationFlowPhase.AttractTitle => ApplicationPresentation.Title,
+		ApplicationFlowPhase.PlayerGame => ApplicationPresentation.Gameplay,
+		ApplicationFlowPhase.PlayerPostGame => ApplicationPresentation.Leaderboard,
+		_ => throw new ArgumentOutOfRangeException()
+	};
+
+	public void Update(ApplicationFlowInput input = default)
+	{
+		if (input.StartPressed && CanStartPlayerGame())
+		{
+			StartPlayerGame();
+			return;
+		}
+
+		switch (Phase)
+		{
+			case ApplicationFlowPhase.BlackTransition:
+				AdvanceBlackTransition();
+				break;
+			case ApplicationFlowPhase.AttractDemo:
+				AdvanceDemonstration();
+				break;
+			case ApplicationFlowPhase.AttractLeaderboard:
+				AdvanceTimedPresentation(LeaderboardTicks,
+					() => BeginBlackTransition(BlackTransitionTarget.Title));
+				break;
+			case ApplicationFlowPhase.AttractTitle:
+				AdvanceTimedPresentation(TitleTicks, AdvanceDemonstrationIndex);
+				break;
+			case ApplicationFlowPhase.PlayerGame:
+				AdvancePlayerGame(input);
+				break;
+			case ApplicationFlowPhase.PlayerPostGame:
+				AdvancePlayerPostGame(input);
+				break;
+			default:
+				throw new InvalidOperationException($"Unsupported application phase {Phase}.");
+		}
+	}
+
+	private bool CanStartPlayerGame() =>
+		Phase is ApplicationFlowPhase.BlackTransition or
+			ApplicationFlowPhase.AttractDemo or
+			ApplicationFlowPhase.AttractLeaderboard or
+			ApplicationFlowPhase.AttractTitle ||
+		Phase == ApplicationFlowPhase.PlayerPostGame &&
+			leaderboardPostGame.AllowsRestart;
+
+	public void StartPlayerGame()
+	{
+		activeDemonstration = null;
+		leaderboardPostGame.ResetForNewGame();
+		audioSession?.ClearAndUnmute();
+		playerGame = playerGameFactory();
+		Phase = ApplicationFlowPhase.PlayerGame;
+		PhaseElapsedTicks = 0;
+	}
+
+	private void AdvanceBlackTransition()
+	{
+		PhaseElapsedTicks++;
+		if (PhaseElapsedTicks < BlackTransitionTicks)
+			return;
+
+		PhaseElapsedTicks = 0;
+		Phase = blackTransitionTarget switch
+		{
+			BlackTransitionTarget.Demo => ApplicationFlowPhase.AttractDemo,
+			BlackTransitionTarget.Leaderboard => ApplicationFlowPhase.AttractLeaderboard,
+			BlackTransitionTarget.Title => ApplicationFlowPhase.AttractTitle,
+			_ => throw new InvalidOperationException(
+				$"Unsupported black-screen target {blackTransitionTarget}.")
+		};
+	}
+
+	private void AdvanceDemonstration()
+	{
+		IAttractDemonstration demonstration = activeDemonstration ??
+			throw new InvalidOperationException("The attract demo session is not active.");
+		demonstration.Step();
+		if (demonstration.IsComplete)
+		{
+			activeDemonstration = null;
+			BeginBlackTransition(BlackTransitionTarget.Leaderboard);
+		}
+	}
+
+	private void AdvanceTimedPresentation(int durationTicks, Action completed)
+	{
+		PhaseElapsedTicks++;
+		if (PhaseElapsedTicks < durationTicks)
+			return;
+
+		PhaseElapsedTicks = 0;
+		completed();
+	}
+
+	private void AdvanceDemonstrationIndex()
+	{
+		CurrentDemonstrationIndex =
+			(CurrentDemonstrationIndex + 1) % demonstrations.Count;
+		activeDemonstration =
+			demoFactory(demonstrations[CurrentDemonstrationIndex]);
+		BeginBlackTransition(BlackTransitionTarget.Demo);
+	}
+
+	private void AdvancePlayerGame(ApplicationFlowInput input)
+	{
+		TempestGame game = playerGame ??
+			throw new InvalidOperationException("The player game is not active.");
+		game.RunOneStep(input.PlayerInput, input.RestartPressed);
+		if (!game.GameOver)
+			return;
+
+		leaderboardPostGame.BeginCompletedGame(game.Score.Score);
+		Phase = ApplicationFlowPhase.PlayerPostGame;
+		PhaseElapsedTicks = 0;
+	}
+
+	private void AdvancePlayerPostGame(ApplicationFlowInput input)
+	{
+		if (leaderboardPostGame.IsEnteringInitials)
+		{
+			leaderboardPostGame.Update(input.LeaderboardInput);
+			PhaseElapsedTicks = 0;
+			return;
+		}
+
+		PhaseElapsedTicks++;
+		if (PhaseElapsedTicks >= LeaderboardTicks)
+		{
+			leaderboardPostGame.ResetForNewGame();
+			ReturnToAttractMode();
+		}
+	}
+
+	private void ReturnToAttractMode()
+	{
+		audioSession?.Mute();
+		CurrentDemonstrationIndex = 0;
+		playerGame = null;
+		BeginFirstDemonstration();
+		BeginBlackTransition(BlackTransitionTarget.Demo);
+	}
+
+	private void BeginFirstDemonstration() =>
+		activeDemonstration =
+			demoFactory(demonstrations[CurrentDemonstrationIndex]);
+
+	private void BeginBlackTransition(BlackTransitionTarget target)
+	{
+		blackTransitionTarget = target;
+		Phase = ApplicationFlowPhase.BlackTransition;
+		PhaseElapsedTicks = 0;
+	}
+
+	private enum BlackTransitionTarget
+	{
+		Demo,
+		Leaderboard,
+		Title
+	}
+}

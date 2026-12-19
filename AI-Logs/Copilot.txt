@@ -326,3 +326,18 @@ translation cause is unproven. Effective Tanker speed, six-versus-seven
 physical-slot semantics, and cargo re-entry/factory reachability also remain
 unresolved for a separate post-Level-99 correction phase. No gameplay fix was
 made during this closeout.
+
+## 2026-12-18 - Attract-mode final closeout
+
+Neal manually accepted the completed attract-mode functionality. Startup
+enters a silent 7/1/2/5 recording loop with 15-tick black gaps, 700-tick
+leaderboard, and 500-tick title phases. R/P Start interrupts attract mode and
+applies preserved ordinary gameplay options; completed player games return to
+attract after the accepted leaderboard flow. The static
+`AttractMode-Title.png` is a temporary accepted placeholder. Rendered title
+animation remains deferred as a separate milestone and should reuse the
+existing title-rendering boundary plus Neal's existing MAME timing
+measurements. Focused attract/refinement validation and Release builds passed;
+the earlier full-suite run retained 23 unrelated failures. Publication
+details are recorded in
+`AI-Logs/Reports/2026-12-18-full-attract-mode-formal-closeout-report.md`.
