@@ -5297,9 +5297,8 @@ unchanged.
 **ACCEPTED SCORE BEHAVIOR:** live gameplay score arithmetic continues above
 `999999` without rollover or clamp, and the active HUD renders the full decimal
 score. The existing leaderboard maximum remains `999999`; larger scores are
-not accepted by leaderboard qualification or persistence. A new score-threshold
-extra-life system is not implemented and remains a future arcade-fidelity
-milestone.
+not accepted by leaderboard qualification or persistence. Configurable
+score-threshold bonus lives are documented separately below.
 
 **NEAL MANUAL ACCEPTANCE - COMPLETE (2026-12-20):** Neal accepted all starting
 levels, the exact bonuses, four-column presentation, disabled countdown, Fire
@@ -5307,3 +5306,41 @@ startup, one-time bonus behavior, global F9/F10 integration, the `0.75` score
 scale, leaderboard right justification, six-digit display, live scores above
 `999999`, and rejection of those scores by the leaderboard. No further manual
 testing is required for this closeout.
+
+## Configurable score-based bonus lives (manually accepted 2026-12-20)
+
+**ARCADE-OBSERVED / ACCEPTED TIMING RELATIONSHIP:** a score-threshold bonus life
+is available before the next simulation tick's death processing. This preserves
+Neal's arcade observation that an earned life can prevent Game Over when the
+Blaster is lost on the immediately following tick.
+
+**PROJECT DECISION / ACCEPTED CONFIGURATION:** `--BonusLives` accepts exactly
+`0`, `5000`, `10000`, `15000`, and `20000`, with `20000` as the normal production
+default. `0` means no score-based bonus lives. All five configurations remain
+leaderboard-eligible; these supported values are project-selected policy rather
+than literal ROM behavior.
+
+**PROJECT TRANSLATION / ACCEPTED LIFE AWARD:** one normal score addition
+synchronously processes every newly crossed threshold and immediately updates
+the logical player-life count. The same path processes a successful selected
+starting-level completion bonus, including multiple thresholds, and awards that
+completion bonus only once. Death, reconstruction, transitions, pause/resume,
+rendering, and repeated processing do not duplicate awards.
+
+**DEVELOPMENT-ONLY / ACCEPTED STARTING SCORE:** `--StartingScore` seeds the score
+without retroactive life awards. Later normal score additions award only newly
+crossed thresholds. The existing HUD presentation displays up to 25 reserve-life
+symbols, while the underlying logical count retains every earned life.
+
+**PROJECT TRANSLATION / ACCEPTED LEADERBOARD AND RECORDING:** the established
+cyan centered leaderboard footer is configuration-driven: `NO BONUS LIVES` for
+`0`, otherwise `BONUS EVERY 5000`, `BONUS EVERY 10000`, `BONUS EVERY 15000`, or
+`BONUS EVERY 20000`. Its size, placement, rows, score alignment, ranking,
+persistence, and qualification behavior remain unchanged. New recordings store
+the effective interval. Legacy recordings lacking the metadata load with bonus
+lives disabled; accepted attract demonstrations remain isolated on that
+legacy-compatible path.
+
+**NEAL MANUAL ACCEPTANCE — PASS (2026-12-20):** Neal confirmed the default,
+threshold override, expected gameplay, and no new bugs or regressions. No
+additional manual acceptance remains pending for this milestone.

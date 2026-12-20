@@ -102,7 +102,8 @@ public sealed class AttractFlowCoordinator
 		null,
 		0,
 		"   ",
-		0);
+		0,
+		leaderboardPostGame.BonusLifeInterval);
 	public LeaderboardScreenModel PlayerPostGameScreen => leaderboardPostGame.Screen;
 	public StartingLevelSelectionSession StartingLevelSelection =>
 		startingLevelSelection ??

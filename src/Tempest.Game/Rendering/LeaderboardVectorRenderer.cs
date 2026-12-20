@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using Raylib_cs;
 using Tempest.Game.Leaderboard;
+using Tempest.Game.Systems;
 
 namespace Tempest.Game.Rendering;
 
@@ -99,7 +100,8 @@ public static class LeaderboardVectorRenderer
         }
         else
         {
-            AddCentered(lines, "BONUS EVERY 20000",
+            AddCentered(lines,
+                BonusLifeConfiguration.GetLeaderboardMessage(model.BonusLifeInterval),
                 new Vector2(DisplayConfiguration.PortraitLogicalWidth / 2f, 719), 2.4f,
                 PromptColor);
         }

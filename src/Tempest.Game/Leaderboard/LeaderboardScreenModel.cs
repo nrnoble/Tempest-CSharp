@@ -1,3 +1,5 @@
+using Tempest.Game.Systems;
+
 namespace Tempest.Game.Leaderboard;
 
 public enum LeaderboardScreenPhase
@@ -13,4 +15,5 @@ public readonly record struct LeaderboardScreenModel(
     int? HighlightedRank,
     int CursorIndex,
     string Initials,
-    int EnteredScore);
+    int EnteredScore,
+    int BonusLifeInterval = BonusLifeConfiguration.DefaultInterval);

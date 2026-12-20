@@ -6300,5 +6300,40 @@ the option is omitted.
 **ACCEPTED SCORE SEMANTICS:** normal gameplay score addition is not rolled over
 or clamped at one million. The HUD renders scores above `999999`; the existing
 leaderboard remains limited to `0` through `999999`, so a larger score does
-not qualify. Arcade score-threshold extra lives remain a separate deferred
-milestone.
+not qualify. Configurable score-threshold bonus lives are documented in the
+accepted closeout below.
+
+## Configurable score-based bonus lives final closeout (2026-12-20)
+
+**ARCADE-OBSERVED / ACCEPTED TIMING RELATIONSHIP:** Neal observed that earning a
+score-threshold extra life must take effect before subsequent death processing,
+so a player can earn a life and lose the Blaster on the following simulation
+tick without entering Game Over.
+
+**PROJECT DECISION / ACCEPTED CONFIGURATION:** `--BonusLives` supports `0`, `5000`,
+`10000`, `15000`, and `20000`; the production default is `20000`. Zero disables
+score-based extra lives. Every supported configuration remains eligible for the
+leaderboard. These values and the default are project-selected configuration,
+not claims about literal ROM table behavior.
+
+**ACCEPTED SCORE SEMANTICS:** normal score additions synchronously award one life
+for every newly crossed configured threshold, including multiple thresholds
+crossed by one addition. A successful starting-level completion bonus uses the
+same score-addition path, so its one-time additive award can produce immediate
+extra lives without duplication.
+
+**DEVELOPMENT-ONLY / ACCEPTED STARTING DIAGNOSTIC:** `--StartingScore` initializes
+the historical score baseline without retroactively awarding lives. Later
+ordinary additions award only newly crossed thresholds.
+
+**PROJECT TRANSLATION / ACCEPTED PRESENTATION AND RECORDING:** the leaderboard
+uses the effective gameplay interval to display `NO BONUS LIVES` or `BONUS EVERY
+<interval>` in the established cyan, size, centered position, and layout.
+New recordings store the interval; older recordings without bonus-life metadata
+load with score-based bonus lives disabled, while accepted attract demonstrations
+remain on that legacy-compatible path. The existing HUD still draws at most 25
+reserve-life symbols, but earned lives remain retained in the logical life count.
+
+**NEAL MANUAL ACCEPTANCE — PASS (2026-12-20):** Neal confirmed the 20,000-point
+default, the `--BonusLives` threshold override, expected gameplay, and no new
+bugs or regressions. No additional manual testing is pending for this milestone.

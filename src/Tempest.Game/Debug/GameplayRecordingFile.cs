@@ -17,6 +17,9 @@ public static class GameplayRecordingFile
 	public const string Level1Scenario = "level1";
 	public const string ProductionScenario = "production";
 
+	// Existing recordings predate score-based bonus lives; absent metadata preserves replay behavior.
+	private const int LegacyBonusLifeInterval = BonusLifeConfiguration.Disabled;
+
 	private static readonly JsonSerializerOptions SerializerOptions = new()
 	{
 		WriteIndented = true,
@@ -87,6 +90,8 @@ public static class GameplayRecordingFile
 				GameplayStartupConfiguration.DefaultEnemyFiringOpportunityHz
 					? null
 					: recording.StartupConfiguration.EnemyFiringOpportunityHz,
+			BonusLifeInterval =
+				recording.StartupConfiguration.BonusLifeInterval,
 			DurationTicks = recording.DurationTicks,
 			Frames = ToRecordedFrames(recording.Frames)
 		};
@@ -149,7 +154,8 @@ public static class GameplayRecordingFile
 				$"Unsupported version-1 gameplay recording starting scenario '{document.StartingScenario}'.");
 
 		GameplayStartupConfiguration startup = new(1, Player.DefaultStartingLives, 1.0,
-			document.RandomSeed);
+			document.RandomSeed,
+			bonusLifeInterval: LegacyBonusLifeInterval);
 		PlayerInputFrame[] frames = ParseFrames(document.Frames, document.DurationTicks);
 		return new GameplayRecording(startup, new PlayerInputReplay(document.RandomSeed,
 			document.DurationTicks, frames, startup.ResolveStartingConfiguration()));
@@ -193,7 +199,8 @@ public static class GameplayRecordingFile
 				document.Level14EnemyShotHoldoffRequestedMilliseconds,
 				document.Level14EnemyShotHoldoffUpdates,
 				document.EnemyFiringOpportunityHz ??
-					GameplayStartupConfiguration.DefaultEnemyFiringOpportunityHz);
+					GameplayStartupConfiguration.DefaultEnemyFiringOpportunityHz,
+				document.BonusLifeInterval ?? LegacyBonusLifeInterval);
 		}
 		catch (ArgumentException exception)
 		{
@@ -313,6 +320,8 @@ public static class GameplayRecordingFile
 		// DEVELOPMENT ONLY: candidate firing-opportunity cadence override.
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public double? EnemyFiringOpportunityHz { get; init; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public int? BonusLifeInterval { get; init; }
 		public required int DurationTicks { get; init; }
 		public required RecordedFrame?[]? Frames { get; init; }
 	}

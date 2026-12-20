@@ -216,9 +216,11 @@ public static class AttractDemonstrationCatalog
 		string fileName,
 		GameplayStartupConfiguration startup)
 	{
+		// Accepted demonstrations were recorded before bonus lives were introduced.
 		bool isCompatible =
 			startup.RimSpeedMultiplier == 1.0 &&
 			startup.EnemyFiringOpportunityHz == 20.0 &&
+			startup.BonusLifeInterval == BonusLifeConfiguration.Disabled &&
 			startup.Level7SpikerSpeedOverride is null &&
 			!startup.Level7SpikerMatchesTankerSpeed &&
 			startup.Level9SpikerSpeedOverride is null &&

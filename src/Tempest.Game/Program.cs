@@ -58,6 +58,7 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "  --pulsar-hazard-ms <value> sets the destructive interval for that production/session cycle.\n" +
         "  --pulsar-audio-rate <value> changes only complete pulse.wav playback for Levels 17-99 or 200.\n" +
         "  --StartingScore <value> starts a direct diagnostic game at a score from 0 through 999999.\n" +
+        "  --BonusLives <value> awards one life per score interval: 0, 5000, 10000, 15000, or 20000 (default 20000).\n" +
         "  --ScoreSize <value> scales only the active gameplay score; default 0.75, range 0.5 through 1.5.\n" +
         "  --enemy-firing-hz <value> sets the candidate shared Flipper/Tanker/Spiker firing-opportunity cadence; default 27.34375 Hz is PROJECT TRANSLATION, not an arcade/MAME measurement.\n" +
         "  --level14-rom-enemy-firing enables the DEVELOPMENT-ONLY Level 14 ROM-shaped Tanker firing governor; requires --level 14 or --start-level 14.\n" +
@@ -191,6 +192,14 @@ if (!DebugController.TryParseStartingScore(args,
     Console.Error.WriteLine(startingScoreError);
     return 2;
 }
+if (!DebugController.TryParseBonusLives(args,
+    out int bonusLifeInterval, out string? bonusLivesError))
+{
+    Console.Error.WriteLine(bonusLivesError);
+    return 2;
+}
+bool bonusLivesExplicitlySpecified =
+    args.Contains("--BonusLives", StringComparer.Ordinal);
 
 // Keep deterministic file analysis ahead of every Raylib window, input, audio and pacing setup.
 if (headlessPlaybackAnalysis)
@@ -532,7 +541,8 @@ try
             level14EnemyShotHoldoffRequestedMilliseconds:
                 level14EnemyShotHoldoffRequestedMilliseconds,
             level14EnemyShotHoldoffUpdates: level14EnemyShotHoldoffUpdates,
-            enemyFiringOpportunityHz: enemyFiringOpportunityHz);
+            enemyFiringOpportunityHz: enemyFiringOpportunityHz,
+            bonusLifeInterval: bonusLifeInterval);
         recording = new PlayerInputRecorder(gameplayStartupConfiguration);
         Console.WriteLine(
             $"Gameplay recording active: {recordingPath} (Level {gameplayStartupConfiguration.StartingDisplayedLevel}, " +
@@ -547,6 +557,12 @@ try
         gameplayStartupConfiguration = file.StartupConfiguration with {
             EnemyFiringOpportunityHz = enemyFiringOpportunityHz
         };
+        if (bonusLivesExplicitlySpecified)
+        {
+            gameplayStartupConfiguration = gameplayStartupConfiguration with {
+                BonusLifeInterval = bonusLifeInterval
+            };
+        }
         playback = file.Replay;
         loadedPlaybackPath = playbackPath;
         Console.WriteLine($"Gameplay file playback active: {playbackPath}");
@@ -634,7 +650,8 @@ try
         PlayerInputReplay replay = playback ??
             throw new InvalidOperationException("The Level 1 playback profile was not initialized.");
         GameplayStartupConfiguration startup = new(1, Player.DefaultStartingLives,
-            1.0, replay.RandomSeed);
+            1.0, replay.RandomSeed,
+            bonusLifeInterval: bonusLifeInterval);
         visiblePlaybackController = new(new GameplayPlaybackSession(
             startup, replay, audio, invincible));
     }
@@ -679,6 +696,7 @@ try
                     level14EnemyShotHoldoffRequestedMilliseconds,
                 level14EnemyShotHoldoffUpdates: level14EnemyShotHoldoffUpdates,
                 enemyFiringOpportunityHz: enemyFiringOpportunityHz,
+                bonusLifeInterval: bonusLifeInterval,
                 startingLevelCompletionBonus: selectedStartingLevel is
                     StartingLevelChoice selected
                     ? new StartingLevelCompletionBonus(
@@ -768,7 +786,8 @@ try
         leaderboardPostGame = new LeaderboardPostGameController(
             loadResult.Leaderboard,
             leaderboardStore,
-            Console.Error.WriteLine);
+            Console.Error.WriteLine,
+            bonusLifeInterval);
     }
     if (attractModeEnabled)
     {

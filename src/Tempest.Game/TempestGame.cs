@@ -356,7 +356,8 @@ public sealed class TempestGame
         double enemyFiringOpportunityHz =
             EnemyFiringOpportunityScheduler.DefaultOpportunityHz,
         StartingLevelCompletionBonus? startingLevelCompletionBonus = null,
-        int startingScore = 0)
+        int startingScore = 0,
+        int bonusLifeInterval = BonusLifeConfiguration.DefaultInterval)
     {
         if (!double.IsFinite(rimSpeedMultiplier) || rimSpeedMultiplier <= 0)
             throw new ArgumentOutOfRangeException(nameof(rimSpeedMultiplier),
@@ -449,6 +450,7 @@ public sealed class TempestGame
         if (!double.IsFinite(enemyFiringOpportunityHz) || enemyFiringOpportunityHz <= 0)
             throw new ArgumentOutOfRangeException(nameof(enemyFiringOpportunityHz),
                 "The enemy-firing opportunity cadence must be finite and positive.");
+        BonusLifeConfiguration.Validate(bonusLifeInterval);
         if (startingProductionLevel is not null && directConfiguration is null)
             throw new ArgumentOutOfRangeException(nameof(startingProductionLevel),
                 "The selected direct-start level is not implemented.");
@@ -467,9 +469,10 @@ public sealed class TempestGame
             throw new ArgumentException("Level 2, Level 3 mixed, Level 4 candidate, Level 6 production, Level 7 production, Level 3 geometry, Tanker, Spiker, Fuseball and Pulsar development scenarios cannot be combined.");
 
         this.random = random ?? Random.Shared;
-        Score = new ScoreSystem(startingScore);
         GameOverEffect = new GameOverVectorBurstSequence(NextRandomInclusive);
         this.startingLives = startingLives > 0 ? startingLives : Player.DefaultStartingLives;
+        Player = new Player(this.startingLives);
+        Score = new ScoreSystem(startingScore, bonusLifeInterval, AwardBonusLives);
         this.rimSpeedMultiplier = rimSpeedMultiplier;
         this.level7SpikerSpeedOverride = level7SpikerSpeedOverride;
         this.level9SpikerSpeedOverride = level9SpikerSpeedOverride;
@@ -535,7 +538,6 @@ public sealed class TempestGame
         FuseballTest = fuseballTest;
         PulsarTest = pulsarTest;
         Level2Test = level2Test;
-        Player = new Player(this.startingLives);
         InitializeFreshWave(launchConfiguration);
     }
 
@@ -641,14 +643,16 @@ public sealed class TempestGame
         float? level9SpikerSpeedOverride = null,
         bool invincible = false,
         double enemyFiringOpportunityHz =
-            EnemyFiringOpportunityScheduler.DefaultOpportunityHz)
+            EnemyFiringOpportunityScheduler.DefaultOpportunityHz,
+        int bonusLifeInterval = BonusLifeConfiguration.DefaultInterval)
         : this(spikerDevelopmentWave: false, random: random, startingLives: startingLives,
             startingConfiguration: startingConfiguration ??
                 throw new ArgumentNullException(nameof(startingConfiguration)),
             audioEvents: audioEvents, rimSpeedMultiplier: rimSpeedMultiplier,
             level9SpikerSpeedOverride: level9SpikerSpeedOverride,
             invincible: invincible,
-            enemyFiringOpportunityHz: enemyFiringOpportunityHz)
+            enemyFiringOpportunityHz: enemyFiringOpportunityHz,
+            bonusLifeInterval: bonusLifeInterval)
     {
     }
 
@@ -672,7 +676,8 @@ public sealed class TempestGame
             level14EnemyShotHoldoffUpdates:
                 startupConfiguration.Level14EnemyShotHoldoffUpdates,
             enemyFiringOpportunityHz:
-                startupConfiguration.EnemyFiringOpportunityHz)
+                startupConfiguration.EnemyFiringOpportunityHz,
+            bonusLifeInterval: startupConfiguration.BonusLifeInterval)
     {
     }
 
@@ -948,6 +953,15 @@ public sealed class TempestGame
         InitializeFreshWave(naturalProgressionEnabled
             ? LevelConfiguration.Level1
             : launchConfiguration);
+    }
+
+    private void AwardBonusLives(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        checked
+        {
+            Player.Lives += count;
+        }
     }
 
     // Fresh initialization installs a new Level; life reconstruction deliberately retains it.

@@ -14,14 +14,18 @@ public sealed class LeaderboardPostGameController
     public LeaderboardPostGameController(
         ArcadeLeaderboard leaderboard,
         ILeaderboardStore? store = null,
-        Action<string>? warningSink = null)
+        Action<string>? warningSink = null,
+        int bonusLifeInterval = BonusLifeConfiguration.DefaultInterval)
     {
         Current = leaderboard ?? throw new ArgumentNullException(nameof(leaderboard));
+        BonusLifeConfiguration.Validate(bonusLifeInterval);
+        BonusLifeInterval = bonusLifeInterval;
         this.store = store;
         this.warningSink = warningSink;
     }
 
     public ArcadeLeaderboard Current { get; private set; }
+    public int BonusLifeInterval { get; }
     public LeaderboardScreenPhase Phase { get; private set; } = LeaderboardScreenPhase.Hidden;
     public bool IsActive => Phase != LeaderboardScreenPhase.Hidden;
     public bool IsEnteringInitials => Phase == LeaderboardScreenPhase.EnteringInitials;
@@ -37,7 +41,8 @@ public sealed class LeaderboardPostGameController
                 initialsEntry?.Rank,
                 initialsEntry?.CursorIndex ?? 0,
                 initialsEntry?.Initials ?? "   ",
-                completedScore);
+                completedScore,
+                BonusLifeInterval);
         }
     }
 

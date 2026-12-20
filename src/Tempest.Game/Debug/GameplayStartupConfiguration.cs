@@ -1,5 +1,6 @@
 using Tempest.Game.Levels;
 using Tempest.Game.Gameplay;
+using Tempest.Game.Systems;
 
 namespace Tempest.Game.Debug;
 
@@ -23,6 +24,7 @@ public sealed record GameplayStartupConfiguration
 	public int? PulsarHazardUpdates { get; }
 	public float PulsarPulseAudioRate { get; }
 	public double EnemyFiringOpportunityHz { get; init; }
+	public int BonusLifeInterval { get; init; }
 	// DEVELOPMENT ONLY: opt-in Level 14 ROM-shaped Tanker firing governor.
 	public bool Level14RomEnemyFiring { get; }
 	public float? Level14EnemyShotHoldoffRequestedMilliseconds { get; }
@@ -41,7 +43,8 @@ public sealed record GameplayStartupConfiguration
 		bool level14RomEnemyFiring = false,
 		float? level14EnemyShotHoldoffRequestedMilliseconds = null,
 		int? level14EnemyShotHoldoffUpdates = null,
-		double enemyFiringOpportunityHz = DefaultEnemyFiringOpportunityHz)
+		double enemyFiringOpportunityHz = DefaultEnemyFiringOpportunityHz,
+		int bonusLifeInterval = BonusLifeConfiguration.DefaultInterval)
 	{
 		if (LevelProgression.GetDirectStartLevel(startingDisplayedLevel) is null)
 			throw new ArgumentOutOfRangeException(nameof(startingDisplayedLevel),
@@ -127,6 +130,7 @@ public sealed record GameplayStartupConfiguration
 		if (!double.IsFinite(enemyFiringOpportunityHz) || enemyFiringOpportunityHz <= 0)
 			throw new ArgumentOutOfRangeException(nameof(enemyFiringOpportunityHz),
 				"The enemy-firing opportunity cadence must be finite and positive.");
+		BonusLifeConfiguration.Validate(bonusLifeInterval);
 		if (level14RomEnemyFiring)
 		{
 			level14EnemyShotHoldoffRequestedMilliseconds ??=
@@ -150,6 +154,7 @@ public sealed record GameplayStartupConfiguration
 			level14EnemyShotHoldoffRequestedMilliseconds;
 		Level14EnemyShotHoldoffUpdates = level14EnemyShotHoldoffUpdates;
 		EnemyFiringOpportunityHz = enemyFiringOpportunityHz;
+		BonusLifeInterval = bonusLifeInterval;
 	}
 
 	public LevelConfiguration ResolveStartingConfiguration() =>

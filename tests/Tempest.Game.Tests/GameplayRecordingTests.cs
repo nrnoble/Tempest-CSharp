@@ -422,7 +422,8 @@ public sealed class GameplayRecordingTests
 			File.WriteAllText(path, CreateJson(version: 1));
 			GameplayRecording file = GameplayRecordingFile.LoadRecording(path);
 
-			Assert.Equal(new GameplayStartupConfiguration(1, 3, 1.0, 1981),
+			Assert.Equal(new GameplayStartupConfiguration(1, 3, 1.0, 1981,
+				bonusLifeInterval: BonusLifeConfiguration.Disabled),
 				file.StartupConfiguration);
 			Assert.Same(LevelConfiguration.Level1, file.Replay.StartingConfiguration);
 			Assert.Equal(new PlayerInputFrame(0,

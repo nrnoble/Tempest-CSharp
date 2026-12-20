@@ -1310,6 +1310,52 @@ public sealed class DebugController
 		return true;
 	}
 
+	public static bool TryParseBonusLives(
+		IReadOnlyList<string> arguments,
+		out int interval,
+		out string? error)
+	{
+		interval = BonusLifeConfiguration.DefaultInterval;
+		error = null;
+		int optionIndex = -1;
+
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			string argument = arguments[index];
+			if (!argument.Equals("--BonusLives", StringComparison.Ordinal) &&
+				!argument.StartsWith("--BonusLives=", StringComparison.Ordinal))
+				continue;
+			if (argument.Contains('='))
+			{
+				error = "--BonusLives requires a separate value argument.";
+				return false;
+			}
+			if (optionIndex >= 0)
+			{
+				error = "--BonusLives may be specified only once.";
+				return false;
+			}
+			optionIndex = index;
+		}
+
+		if (optionIndex < 0)
+			return true;
+		const string requirement =
+			"--BonusLives requires one of: 0, 5000, 10000, 15000, 20000.";
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--", StringComparison.Ordinal) ||
+			!int.TryParse(arguments[optionIndex + 1], NumberStyles.Integer,
+				CultureInfo.InvariantCulture, out int parsed) ||
+			!BonusLifeConfiguration.IsSupported(parsed))
+		{
+			error = requirement;
+			return false;
+		}
+
+		interval = parsed;
+		return true;
+	}
+
 	public static bool TryParseGameOverDensityMultiplier(
 		IReadOnlyList<string> arguments,
 		out double multiplier,
@@ -1721,6 +1767,8 @@ public sealed class DebugController
 			return false;
 		if (!TryParseScoreSizeOptions(arguments, out _, out error))
 			return false;
+		if (!TryParseBonusLives(arguments, out _, out error))
+			return false;
 		int pathIndex = optionIndex + 1;
 		if (pathIndex >= arguments.Count || string.IsNullOrWhiteSpace(arguments[pathIndex]) ||
 			arguments[pathIndex].StartsWith("--", StringComparison.Ordinal))
@@ -1844,6 +1892,13 @@ public sealed class DebugController
 			}
 
 			if (option == "--speed")
+			{
+				if (!TryReadOptionValue(arguments, ref index, option, out _, out error))
+					return false;
+				continue;
+			}
+
+			if (option == "--BonusLives")
 			{
 				if (!TryReadOptionValue(arguments, ref index, option, out _, out error))
 					return false;
