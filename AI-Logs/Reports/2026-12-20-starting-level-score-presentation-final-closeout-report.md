@@ -2,7 +2,7 @@
 
 ## Executive summary
 
-**AUTOMATED CLOSEOUT PASS; Git closeout pending.** Neal completed manual
+**COMPLETE.** Neal completed manual
 acceptance for the starting-level selection, global F9/F10, gameplay-score
 presentation, leaderboard alignment, and `--StartingScore` milestones. The final
 authorized code adjustment promotes the production gameplay score multiplier
@@ -73,14 +73,45 @@ line-ending warning for `Tempest Headless Test Player Design Plan.md`.
 
 ## Git disposition
 
-Selective staging and staged-diff verification are pending at report creation.
-The closeout will exclude pre-existing enemy-firing, Test Player, MAME MCP,
-timing-experiment, recording, temporary, and other unrelated changes. Commit,
-push, and synchronization results will be recorded in the continuation update.
+Selective staging and staged-diff review included only the authorized
+starting-level, global F9/F10, score-rendering, leaderboard, ScoreSize,
+StartingScore, focused-test, durable-document, and relevant AI-Log work.
+
+Milestone commit:
+
+```text
+e15ec851e4781b8358190736a11fc005f22e0f74
+Complete starting-level selection and score presentation
+```
+
+Push command:
+
+```text
+git push origin master
+```
+
+Result:
+
+```text
+To https://github.com/nrnoble/Tempest-CSharp.git
+   3f2ba8f..e15ec85  master -> master
+```
+
+Post-push verification fetched `origin` and confirmed:
+
+- branch `master`, upstream `origin/master`;
+- local HEAD and remote-tracking `e15ec851e4781b8358190736a11fc005f22e0f74`;
+- `git rev-list --left-right --count HEAD...origin/master`: `0 0`;
+- clean index with no staged paths;
+- 17 intentionally retained tracked worktree modifications;
+- 126 intentionally retained untracked files.
+
+The remaining tracked changes are the pre-existing enemy-firing, Test Player,
+MAME MCP, timing/recording, mixed continuity, and unrelated documents observed
+before this closeout. No such change was staged with the milestone commit.
 
 ## Remaining work
 
-- Selectively stage and review the authorized milestone.
-- Commit and push the accepted closeout.
-- Record the exact commit/push verification and remaining unrelated worktree
-  state.
+- No automated validation or Git closeout work remains.
+- Manual acceptance is complete; do not launch the interactive game for
+  additional closeout testing.
