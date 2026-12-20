@@ -94,6 +94,7 @@ public sealed class TempestGame
     private readonly double rimSpeedMultiplier;
     private readonly float? level7SpikerSpeedOverride;
     private readonly float? level9SpikerSpeedOverride;
+    private readonly StartingLevelCompletionBonus? startingLevelCompletionBonus;
     private IAudioEvents audioEvents;
     // New-game restarts target the original selection even after natural progression changes the active Level.
     private readonly LevelConfiguration launchConfiguration;
@@ -146,7 +147,9 @@ public sealed class TempestGame
     public float EnemyRetractionProgress => State == LevelState.PlayerDying
         ? DeathPresentation.EnemyRetractionProgress
         : 0;
-    public ScoreSystem Score { get; } = new();
+    public ScoreSystem Score { get; }
+    public StartingLevelCompletionBonus? StartingLevelCompletionBonus =>
+        startingLevelCompletionBonus;
     public SuperZapperSystem SuperZapper { get; } = new();
     public IReadOnlyList<Shot> Shots => shots;
     internal bool CanPlayerFire =>
@@ -351,7 +354,9 @@ public sealed class TempestGame
         float? level14EnemyShotHoldoffRequestedMilliseconds = null,
         int? level14EnemyShotHoldoffUpdates = null,
         double enemyFiringOpportunityHz =
-            EnemyFiringOpportunityScheduler.DefaultOpportunityHz)
+            EnemyFiringOpportunityScheduler.DefaultOpportunityHz,
+        StartingLevelCompletionBonus? startingLevelCompletionBonus = null,
+        int startingScore = 0)
     {
         if (!double.IsFinite(rimSpeedMultiplier) || rimSpeedMultiplier <= 0)
             throw new ArgumentOutOfRangeException(nameof(rimSpeedMultiplier),
@@ -462,6 +467,7 @@ public sealed class TempestGame
             throw new ArgumentException("Level 2, Level 3 mixed, Level 4 candidate, Level 6 production, Level 7 production, Level 3 geometry, Tanker, Spiker, Fuseball and Pulsar development scenarios cannot be combined.");
 
         this.random = random ?? Random.Shared;
+        Score = new ScoreSystem(startingScore);
         GameOverEffect = new GameOverVectorBurstSequence(NextRandomInclusive);
         this.startingLives = startingLives > 0 ? startingLives : Player.DefaultStartingLives;
         this.rimSpeedMultiplier = rimSpeedMultiplier;
@@ -498,6 +504,17 @@ public sealed class TempestGame
             : level3GeometryTest
                 ? LevelConfiguration.Level3Plus
             : LevelConfiguration.Level1);
+        if (startingLevelCompletionBonus is { IsPending: false })
+            throw new ArgumentException(
+                "A starting-level completion bonus must be fresh and pending.",
+                nameof(startingLevelCompletionBonus));
+        if (startingLevelCompletionBonus is not null &&
+            startingLevelCompletionBonus.StartingLevel !=
+                launchConfiguration.DisplayedLevel)
+            throw new ArgumentException(
+                "The starting-level completion bonus must match the launched level.",
+                nameof(startingLevelCompletionBonus));
+        this.startingLevelCompletionBonus = startingLevelCompletionBonus;
         this.spikerDevelopmentWave = spikerDevelopmentWave;
         this.enemyBulletsTest = enemyBulletsTest;
         this.tankerTest = tankerTest;
@@ -924,6 +941,7 @@ public sealed class TempestGame
 
     private void ResetGame()
     {
+        startingLevelCompletionBonus?.Expire();
         simulationUpdate = 0;
         Score.Reset();
         Player.Lives = startingLives;
@@ -4912,6 +4930,8 @@ public sealed class TempestGame
 
     private void CompleteSuccessfulExit()
     {
+        startingLevelCompletionBonus?.AwardIfApplicable(
+            CurrentLevel.Configuration.DisplayedLevel, Score);
         // Wave clear only starts travel; production progression commits after successful travel.
         if (CurrentLevel.Configuration.IsTerminalDiagnostic)
         {

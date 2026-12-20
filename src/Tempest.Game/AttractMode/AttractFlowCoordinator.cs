@@ -7,7 +7,10 @@ public readonly record struct ApplicationFlowInput(
 	bool StartPressed = false,
 	PlayerInput PlayerInput = default,
 	bool RestartPressed = false,
-	LeaderboardInput LeaderboardInput = default);
+	LeaderboardInput LeaderboardInput = default,
+	StartingLevelSelectionInput StartingLevelSelectionInput = default,
+	bool PauseTogglePressed = false,
+	bool ScreenshotPressed = false);
 
 public sealed class AttractFlowCoordinator
 {
@@ -18,12 +21,15 @@ public sealed class AttractFlowCoordinator
 	private readonly IReadOnlyList<AttractDemonstrationDefinition> demonstrations;
 	private readonly Func<AttractDemonstrationDefinition, IAttractDemonstration> demoFactory;
 	private readonly Func<TempestGame> playerGameFactory;
+	private readonly Func<StartingLevelChoice, TempestGame>? selectedPlayerGameFactory;
 	private readonly Func<int, bool> titleIsComplete;
+	private readonly bool startingLevelSelectionCountdownEnabled;
 	private readonly LeaderboardPostGameController leaderboardPostGame;
 	private readonly IAudioSessionControl? audioSession;
 	private BlackTransitionTarget blackTransitionTarget;
 	private IAttractDemonstration? activeDemonstration;
 	private TempestGame? playerGame;
+	private StartingLevelSelectionSession? startingLevelSelection;
 	private int finalWhiteTitleFramesDisplayed;
 
 	public AttractFlowCoordinator(
@@ -33,7 +39,10 @@ public sealed class AttractFlowCoordinator
 		LeaderboardPostGameController leaderboardPostGame,
 		IAttractDemonstration? initialDemonstration = null,
 		IAudioSessionControl? audioSession = null,
-		Func<int, bool>? titleCompletion = null)
+		Func<int, bool>? titleCompletion = null,
+		Func<StartingLevelChoice, TempestGame>? selectedPlayerGameFactory = null,
+		bool startingLevelSelectionCountdownEnabled =
+			StartingLevelSelectionSession.CountdownEnabledByDefault)
 	{
 		ArgumentNullException.ThrowIfNull(demonstrations);
 		ArgumentNullException.ThrowIfNull(demoFactory);
@@ -46,8 +55,11 @@ public sealed class AttractFlowCoordinator
 		this.demonstrations = demonstrations;
 		this.demoFactory = demoFactory;
 		this.playerGameFactory = playerGameFactory;
+		this.selectedPlayerGameFactory = selectedPlayerGameFactory;
 		this.leaderboardPostGame = leaderboardPostGame;
 		this.audioSession = audioSession;
+		this.startingLevelSelectionCountdownEnabled =
+			startingLevelSelectionCountdownEnabled;
 		titleIsComplete = titleCompletion ?? AttractTitleVectorRenderer.IsComplete;
 		audioSession?.Mute();
 		if (initialDemonstration is not null &&
@@ -75,11 +87,15 @@ public sealed class AttractFlowCoordinator
 			: activeDemonstration?.Game ??
 				throw new InvalidOperationException("The attract demonstration is not active.");
 	public bool IsPlayerGame => Phase == ApplicationFlowPhase.PlayerGame;
+	public bool IsStartingLevelSelection =>
+		Phase == ApplicationFlowPhase.StartingLevelSelection;
 	public bool IsPlayerPostGame => Phase == ApplicationFlowPhase.PlayerPostGame;
 	public bool IsAttractDemonstration => Phase == ApplicationFlowPhase.AttractDemo;
 	public bool IsEnteringInitials =>
 		Phase == ApplicationFlowPhase.PlayerPostGame &&
 		leaderboardPostGame.IsEnteringInitials;
+	public bool IsPaused { get; private set; }
+	public bool ScreenshotRequested { get; private set; }
 	public LeaderboardScreenModel AttractLeaderboardScreen => new(
 		LeaderboardScreenPhase.Display,
 		leaderboardPostGame.Current,
@@ -88,12 +104,18 @@ public sealed class AttractFlowCoordinator
 		"   ",
 		0);
 	public LeaderboardScreenModel PlayerPostGameScreen => leaderboardPostGame.Screen;
+	public StartingLevelSelectionSession StartingLevelSelection =>
+		startingLevelSelection ??
+		throw new InvalidOperationException(
+			"The starting-level selection session is not active.");
 	public ApplicationPresentation Presentation => Phase switch
 	{
 		ApplicationFlowPhase.BlackTransition => ApplicationPresentation.Black,
 		ApplicationFlowPhase.AttractDemo => ApplicationPresentation.Gameplay,
 		ApplicationFlowPhase.AttractLeaderboard => ApplicationPresentation.Leaderboard,
 		ApplicationFlowPhase.AttractTitle => ApplicationPresentation.Title,
+		ApplicationFlowPhase.StartingLevelSelection =>
+			ApplicationPresentation.StartingLevelSelection,
 		ApplicationFlowPhase.PlayerGame => ApplicationPresentation.Gameplay,
 		ApplicationFlowPhase.PlayerPostGame => ApplicationPresentation.Leaderboard,
 		_ => throw new ArgumentOutOfRangeException()
@@ -101,9 +123,18 @@ public sealed class AttractFlowCoordinator
 
 	public void Update(ApplicationFlowInput input = default)
 	{
+		ScreenshotRequested = input.ScreenshotPressed;
+		if (input.PauseTogglePressed)
+		{
+			IsPaused = !IsPaused;
+			return;
+		}
+		if (IsPaused)
+			return;
+
 		if (input.StartPressed && CanStartPlayerGame())
 		{
-			StartPlayerGame();
+			BeginPlayerStart();
 			return;
 		}
 
@@ -121,6 +152,9 @@ public sealed class AttractFlowCoordinator
 				break;
 			case ApplicationFlowPhase.AttractTitle:
 				AdvanceTitle();
+				break;
+			case ApplicationFlowPhase.StartingLevelSelection:
+				AdvanceStartingLevelSelection(input.StartingLevelSelectionInput);
 				break;
 			case ApplicationFlowPhase.PlayerGame:
 				AdvancePlayerGame(input);
@@ -144,9 +178,45 @@ public sealed class AttractFlowCoordinator
 	public void StartPlayerGame()
 	{
 		activeDemonstration = null;
+		startingLevelSelection = null;
 		leaderboardPostGame.ResetForNewGame();
 		audioSession?.ClearAndUnmute();
 		playerGame = playerGameFactory();
+		Phase = ApplicationFlowPhase.PlayerGame;
+		PhaseElapsedTicks = 0;
+	}
+
+	private void BeginPlayerStart()
+	{
+		if (selectedPlayerGameFactory is null)
+		{
+			StartPlayerGame();
+			return;
+		}
+
+		activeDemonstration = null;
+		leaderboardPostGame.ResetForNewGame();
+		startingLevelSelection = new StartingLevelSelectionSession(
+			startingLevelSelectionCountdownEnabled);
+		Phase = ApplicationFlowPhase.StartingLevelSelection;
+		PhaseElapsedTicks = 0;
+	}
+
+	private void AdvanceStartingLevelSelection(
+		StartingLevelSelectionInput input)
+	{
+		StartingLevelSelectionSession selection = StartingLevelSelection;
+		selection.Update(input.SpinnerDirection, input.ConfirmPressed);
+		PhaseElapsedTicks++;
+		if (!selection.IsConfirmed)
+			return;
+
+		StartingLevelChoice choice = selection.SelectedChoice;
+		activeDemonstration = null;
+		audioSession?.ClearAndUnmute();
+		playerGame = selectedPlayerGameFactory!(
+			choice);
+		startingLevelSelection = null;
 		Phase = ApplicationFlowPhase.PlayerGame;
 		PhaseElapsedTicks = 0;
 	}

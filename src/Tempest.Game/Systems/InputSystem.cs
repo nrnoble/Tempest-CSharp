@@ -9,6 +9,9 @@ public readonly record struct PlayerInput(
 public readonly record struct LeaderboardInput(
 	int SpinnerDirection, bool ConfirmPressed);
 
+public readonly record struct StartingLevelSelectionInput(
+	int SpinnerDirection, bool ConfirmPressed);
+
 public readonly record struct PlaybackControlInput(
 	bool PauseTogglePressed, bool ForwardNavigationPressed, bool ShiftDown,
 	bool BackwardNavigationPressed = false);
@@ -39,6 +42,8 @@ public sealed class InputSystem
 	// Avoid drift from a centered left stick; keyboard and spinner movement are unchanged.
 	private const float ControllerDeadZone = 0.15f;
 	private readonly PressEdge leaderboardConfirmEdge = new(requireReleaseFirst: true);
+	private readonly PressEdge startingLevelSelectionConfirmEdge =
+		new(requireReleaseFirst: true);
 
 	public bool RestartPressed() => IsRestartPressed(
 		Raylib.IsKeyPressed(KeyboardKey.R), Raylib.IsKeyPressed(KeyboardKey.P));
@@ -157,6 +162,54 @@ public sealed class InputSystem
 
 	public void ResetLeaderboardConfirmEdge() =>
 		leaderboardConfirmEdge.Reset();
+
+	public StartingLevelSelectionInput ReadStartingLevelSelection(
+		float spinnerSensitivityMultiplier = 1.0f) =>
+		ReadMenuInput(spinnerSensitivityMultiplier, startingLevelSelectionConfirmEdge);
+
+	public void ResetStartingLevelSelectionConfirmEdge() =>
+		startingLevelSelectionConfirmEdge.Reset();
+
+	private StartingLevelSelectionInput ReadMenuInput(
+		float spinnerSensitivityMultiplier,
+		PressEdge confirmEdge)
+	{
+		float mouseDeltaX = ScaleMouseDeltaX(
+			Raylib.GetMouseDelta().X, spinnerSensitivityMultiplier);
+		float controllerAxis = Raylib.IsGamepadAvailable(0)
+			? Raylib.GetGamepadAxisMovement(0, GamepadAxis.LeftX)
+			: 0;
+		if (MathF.Abs(controllerAxis) < ControllerDeadZone)
+			controllerAxis = 0;
+
+		float direction = mouseDeltaX + controllerAxis +
+			(Raylib.IsKeyDown(KeyboardKey.Right) ? 1 : 0) -
+			(Raylib.IsKeyDown(KeyboardKey.Left) ? 1 : 0);
+		bool fireDown = IsFireDown();
+		return new StartingLevelSelectionInput(
+			Math.Sign(direction),
+			confirmEdge.Observe(fireDown));
+	}
+
+	public bool IsFireDown() =>
+		Raylib.IsKeyDown(KeyboardKey.LeftControl) ||
+		Raylib.IsKeyDown(KeyboardKey.RightControl) ||
+		Raylib.IsMouseButtonDown(MouseButton.Left);
+
+	public static PlayerInput ApplyStartingLevelSelectionFireReleaseGate(
+		PlayerInput input,
+		ref bool suppressUntilReleased)
+	{
+		if (!suppressUntilReleased)
+			return input;
+		if (!input.Fire)
+		{
+			suppressUntilReleased = false;
+			return input;
+		}
+
+		return input with { Fire = false };
+	}
 
 	public static float ScaleMouseDeltaX(float mouseDeltaX, float multiplier) =>
 		mouseDeltaX * multiplier;

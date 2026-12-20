@@ -8,6 +8,7 @@ public enum ApplicationFlowPhase
 	AttractDemo,
 	AttractLeaderboard,
 	AttractTitle,
+	StartingLevelSelection,
 	PlayerGame,
 	PlayerPostGame
 }
@@ -17,7 +18,8 @@ public enum ApplicationPresentation
 	Black,
 	Gameplay,
 	Leaderboard,
-	Title
+	Title,
+	StartingLevelSelection
 }
 
 public static class ApplicationStartupPolicy

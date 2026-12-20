@@ -119,6 +119,94 @@ public sealed class LeaderboardRenderingTests
     }
 
     [Fact]
+    public void RowsUseOneCommonRightEdgeForFiveSixAndSevenDigitScores()
+    {
+        (int Score, string Initials)[] values =
+        [
+            (99_999, "NRN"),
+            (100_000, "ABC"),
+            (141_925, "DEF"),
+            (999_999, "GHI"),
+            (9_999_999, "XYZ")
+        ];
+        LeaderboardVectorLine[][] rows = values
+            .Select((value, index) =>
+                LeaderboardVectorRenderer.RenderPresentationRow(
+                    index,
+                    value.Score,
+                    value.Initials).ToArray())
+            .ToArray();
+
+        float[] rightEdges = rows.Select((row, index) =>
+            GetBounds(row, values[index].Score.ToString(
+                System.Globalization.CultureInfo.InvariantCulture)).Max.X).ToArray();
+
+        Assert.All(rightEdges, right => Assert.Equal(rightEdges[0], right, precision: 3));
+        Assert.All(rows, row => Assert.All(row, line =>
+        {
+            Assert.InRange(line.Start.X, 0, DisplayConfiguration.PortraitLogicalWidth);
+            Assert.InRange(line.End.X, 0, DisplayConfiguration.PortraitLogicalWidth);
+        }));
+        Assert.All(rows, row =>
+            Assert.Contains(row, line => line.Color == Color.Blue));
+        Assert.All(rows, row => Assert.True(
+            GetBounds(row, row.First().Text).Min.X > 0));
+        for (int index = 0; index < rows.Length; index++)
+        {
+            Assert.True(GetBounds(
+                rows[index],
+                values[index].Score.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture)).Min.X > 310);
+        }
+    }
+
+    [Fact]
+    public void SevenDigitScoreHasTwoCharacterInitialsGapAndStableRowLayout()
+    {
+        LeaderboardVectorLine[] lines =
+            LeaderboardVectorRenderer.RenderPresentationRow(
+                0, 9_999_999, "WWW").ToArray();
+        (Vector2 Min, Vector2 Max) initials = GetBounds(lines, "WWW");
+        (Vector2 Min, Vector2 Max) score = GetBounds(lines, "9999999");
+        (Vector2 Min, Vector2 Max) rank = GetBounds(lines, "1.");
+
+        Assert.Equal(210.2f, rank.Min.X, precision: 3);
+        Assert.Equal(240, initials.Min.X, precision: 3);
+        Assert.True(score.Min.X - initials.Max.X >=
+            2 * VectorFont.CharacterAdvance * 2.2f);
+        Assert.True(score.Max.X < DisplayConfiguration.PortraitLogicalWidth);
+    }
+
+    [Fact]
+    public void DisplayAndInitialsEntryShareCorrectedScoreAlignment()
+    {
+        ArcadeLeaderboard original = ArcadeLeaderboard.CreateFactoryDefaults();
+        Assert.True(original.TryInsert(141_925, "NRN",
+            out ArcadeLeaderboard leaderboard, out int rank));
+        LeaderboardScreenModel display = new(
+            LeaderboardScreenPhase.Display,
+            leaderboard,
+            null,
+            0,
+            "   ",
+            141_925);
+        LeaderboardScreenModel initials = display with
+        {
+            Phase = LeaderboardScreenPhase.EnteringInitials,
+            HighlightedRank = rank,
+            CursorIndex = 0,
+            Initials = "NRN"
+        };
+
+        float displayRight =
+            GetBounds(LeaderboardVectorRenderer.Render(display), "141925").Max.X;
+        float initialsRight =
+            GetBounds(LeaderboardVectorRenderer.Render(initials), "141925").Max.X;
+
+        Assert.Equal(displayRight, initialsRight, precision: 3);
+    }
+
+    [Fact]
     public void HudUsesInjectedPersistedHighScoreAndInitials()
     {
         TempestGame game = new();

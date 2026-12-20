@@ -6241,3 +6241,47 @@ exhaustive level-by-level MAME comparisons for Levels 49-64. Later detailed
 comparison may identify minor per-level configuration tuning. This is
 deferred work, not a current bug, regression, acceptance failure, or blocker.
 Do not describe every individual parameter as manually arcade-verified.
+
+## Starting-level selection and score presentation final closeout (2026-12-20)
+
+**MANUAL ACCEPTANCE - PASS:** Neal completed manual testing of starting-level
+selection, global F9/F10 controls, gameplay score presentation, leaderboard
+alignment, and the `--StartingScore` diagnostic. No additional gameplay
+acceptance is pending for this milestone.
+
+**ROM-BACKED / PROJECT DECISION:** the ordinary Start path offers the exact
+28 ROM-defined displayed levels `1, 3, 5, 7, 9, 11, 13, 15, 17, 20, 22, 24,
+26, 28, 31, 33, 36, 40, 44, 47, 49, 52, 56, 60, 63, 65, 73, 81` with their
+exact completion-bonus values. Four complete choices are visible at once.
+Spinner navigation is clamped and scrolls the window; Fire confirms and starts
+the selected production level. A selected-level bonus is added exactly once
+after that starting level is successfully completed. It is not awarded for
+death, Game Over, or direct-level startup.
+
+**PROJECT DECISION / TEMPORARILY DISABLED:** the selector retains its
+ten-second, fixed-update countdown implementation, but production countdown and
+timeout presentation are hidden and disabled. Fire confirmation remains
+required.
+
+**ACCEPTED APPLICATION CONTROL:** F9 pause/resume and F10 screenshot capture
+apply throughout all visible attract, selection, gameplay, Game Over, and
+leaderboard presentations without changing their existing destinations or
+capture behavior.
+
+**PROJECT TRANSLATION / ACCEPTED PRESENTATION:** active gameplay score text is
+right-anchored from actual rendered glyph bounds. The production `--ScoreSize`
+multiplier default is `0.75`; the supported development diagnostic remains
+available over `0.5` through `1.5`, and explicit values continue to override
+the default. Leaderboard score rows use a common geometry-derived right edge
+with enough separation for six digits.
+
+**DEVELOPMENT-ONLY:** `--StartingScore` remains supported for direct diagnostic
+startup from `0` through `999999` and composes with existing direct-level,
+speed, invincibility, and score-size options. Normal startup is unchanged when
+the option is omitted.
+
+**ACCEPTED SCORE SEMANTICS:** normal gameplay score addition is not rolled over
+or clamped at one million. The HUD renders scores above `999999`; the existing
+leaderboard remains limited to `0` through `999999`, so a larger score does
+not qualify. Arcade score-threshold extra lives remain a separate deferred
+milestone.

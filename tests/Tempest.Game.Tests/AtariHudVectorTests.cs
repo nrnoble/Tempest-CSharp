@@ -388,7 +388,9 @@ public sealed class AtariHudVectorTests
 		AtariHudCalibrationOptions calibration = new();
 		Assert.Equal(AtariHudVector.ScoreRight, calibration.ResolvedScoreRight);
 		Assert.Equal(AtariHudVector.ScoreBaselineY, calibration.ResolvedScoreBaselineY);
-		Assert.Equal(AtariHudVector.HudGlyphScale, calibration.ResolvedScoreScale);
+		Assert.Equal(
+			AtariHudVector.HudGlyphScale * AtariHudVector.DefaultScoreSizeMultiplier,
+			calibration.ResolvedScoreScale);
 		Assert.Equal(AtariHudVector.HighScoreStartX, calibration.ResolvedHighScoreStartX);
 		Assert.Equal(AtariHudVector.SecondaryBaselineY, calibration.ResolvedHighScoreBaselineY);
 		Assert.Equal(AtariHudVector.HighScoreGlyphScale, calibration.ResolvedHighScoreScale);
@@ -429,6 +431,99 @@ public sealed class AtariHudVectorTests
 		Assert.Equal(
 			baseline.Where(line => line.Color != AtariHudVector.ScoreColor),
 			calibrated.Where(line => line.Color != AtariHudVector.ScoreColor));
+	}
+
+	[Fact]
+	public void ScoreSizeScalesOnlyActiveGameplayScore()
+	{
+		TempestGame game = new(startingProductionLevel: 1);
+		game.Score.Add(123_269);
+		IReadOnlyList<AtariHudLine> baseline = AtariHudVector.Render(game);
+		IReadOnlyList<AtariHudLine> scaled = AtariHudVector.Render(
+			game,
+			new AtariHudCalibrationOptions(ScoreSizeMultiplier: 0.9f));
+
+		bool IsActiveScore(AtariHudLine line) =>
+			line.Color == AtariHudVector.ScoreColor &&
+			MathF.Max(line.Start.X, line.End.X) <= AtariHudVector.ScoreRight &&
+			(line.Start.Y >= AtariHudVector.ScoreBaselineY -
+				AtariHudVector.DigitHeight * AtariHudVector.HudGlyphScale ||
+				line.End.Y >= AtariHudVector.ScoreBaselineY -
+				AtariHudVector.DigitHeight * AtariHudVector.HudGlyphScale) &&
+			(line.Start.Y <= AtariHudVector.ScoreBaselineY ||
+				line.End.Y <= AtariHudVector.ScoreBaselineY);
+
+		Assert.NotEqual(
+			baseline.Where(IsActiveScore),
+			scaled.Where(IsActiveScore));
+		Assert.Equal(
+			baseline.Where(line => !IsActiveScore(line)),
+			scaled.Where(line => !IsActiveScore(line)));
+	}
+
+	[Fact]
+	public void GameplayScoreRightEdgeIsStableAcrossDigitCountsAndScales()
+	{
+		foreach (float scaleMultiplier in new[] { 1f, 0.9f, 0.8f })
+		{
+			float scale = AtariHudVector.HudGlyphScale * scaleMultiplier;
+			foreach (int score in new[] { 99_999, 100_000, 123_269, 999_999, 9_999_999 })
+			{
+				IReadOnlyList<AtariHudLine> lines =
+					AtariHudVector.RenderGameplayScore(
+						score,
+						AtariHudVector.ScoreRight,
+						AtariHudVector.ScoreBaselineY,
+						scale,
+						AtariHudVector.ScoreColor);
+
+				Assert.NotEmpty(lines);
+				Assert.Equal(
+					AtariHudVector.ScoreRight,
+					lines.Max(line => MathF.Max(line.Start.X, line.End.X)),
+					precision: 3);
+			}
+		}
+	}
+
+	[Theory]
+	[InlineData(99_999, 1f)]
+	[InlineData(100_000, 0.9f)]
+	[InlineData(123_269, 0.9f)]
+	[InlineData(999_999, 0.9f)]
+	[InlineData(9_999_999, 0.8f)]
+	public void GameplayScoresRemainInsidePortraitAtTestedScale(
+		int score,
+		float sizeMultiplier)
+	{
+		IReadOnlyList<AtariHudLine> lines = AtariHudVector.RenderGameplayScore(
+			score,
+			AtariHudVector.ScoreRight,
+			AtariHudVector.ScoreBaselineY,
+			AtariHudVector.HudGlyphScale * sizeMultiplier,
+			AtariHudVector.ScoreColor);
+
+		Assert.All(lines, line =>
+		{
+			Assert.InRange(
+				line.Start.X,
+				0,
+				AtariHudVector.ScoreRight);
+			Assert.InRange(
+				line.End.X,
+				0,
+				AtariHudVector.ScoreRight);
+		});
+		Assert.True(lines.Min(line => MathF.Min(line.Start.X, line.End.X)) < 25);
+		Assert.True(lines.Max(line => MathF.Max(line.Start.X, line.End.X)) <
+			AtariHudVector.LevelStartX);
+	}
+
+	[Fact]
+	public void GameplayScoreFormattingPreservesSevenDigitPresentationFixture()
+	{
+		Assert.Equal("9999999", AtariHudVector.FormatGameplayScore(9_999_999));
+		Assert.Equal("0", AtariHudVector.FormatGameplayScore(0));
 	}
 
 	[Fact]

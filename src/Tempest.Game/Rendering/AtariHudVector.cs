@@ -19,11 +19,14 @@ public readonly record struct AtariHudCalibrationOptions(
 	float? ReserveLifeStartX = null,
 	float? ReserveLifeBaselineY = null,
 	float? ReserveLifeScale = null,
-	float? ReserveLifeAdvance = null)
+	float? ReserveLifeAdvance = null,
+	float? ScoreSizeMultiplier = null)
 {
 	public float ResolvedScoreRight => ScoreRight ?? AtariHudVector.ScoreRight;
 	public float ResolvedScoreBaselineY => ScoreBaselineY ?? AtariHudVector.ScoreBaselineY;
-	public float ResolvedScoreScale => ScoreScale ?? AtariHudVector.HudGlyphScale;
+	public float ResolvedScoreScale =>
+		(ScoreScale ?? AtariHudVector.HudGlyphScale) *
+		(ScoreSizeMultiplier ?? AtariHudVector.DefaultScoreSizeMultiplier);
 	public float ResolvedHighScoreStartX => HighScoreStartX ?? AtariHudVector.HighScoreStartX;
 	public float ResolvedHighScoreBaselineY =>
 		HighScoreBaselineY ?? AtariHudVector.SecondaryBaselineY;
@@ -54,7 +57,8 @@ public readonly record struct AtariHudCalibrationOptions(
 		ReserveLifeStartX is not null ||
 		ReserveLifeBaselineY is not null ||
 		ReserveLifeScale is not null ||
-		ReserveLifeAdvance is not null;
+		ReserveLifeAdvance is not null ||
+		ScoreSizeMultiplier is not null;
 }
 
 public static class AtariHudVector
@@ -73,6 +77,7 @@ public static class AtariHudVector
 	public const float ScoreRight = 192.5f;
 	public const float ScoreBaselineY = 75;
 	public const float HudGlyphScale = 1.50f;
+	public const float DefaultScoreSizeMultiplier = 0.75f;
 
 	public const float HighScoreStartX = 270;
 	public const float HighScoreInitialsGap = 10;
@@ -182,6 +187,9 @@ public static class AtariHudVector
 		return field;
 	}
 
+	public static string FormatGameplayScore(int score) =>
+		Math.Abs((long)score).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
 	public static char[] FormatFixedTwoPositionLevel(int displayedLevel)
 	{
 		long magnitude = displayedLevel < 0 ? -(long)displayedLevel : displayedLevel;
@@ -287,8 +295,7 @@ public static class AtariHudVector
 		Color levelColor = ResolveLevelColor(paletteLevel);
 		Color reserveLifeColor = ResolveReserveLifeColor(paletteLevel);
 
-		char[] scoreField = FormatFixedSixPositionScore(game.Score.Score);
-		DrawRightJustifiedField(scoreField,
+		DrawRightJustifiedScore(game.Score.Score,
 			calibration.ResolvedScoreRight,
 			calibration.ResolvedScoreBaselineY,
 			calibration.ResolvedScoreScale,
@@ -355,22 +362,51 @@ public static class AtariHudVector
 		return lines;
 	}
 
-	private static void DrawRightJustifiedField(
-		IReadOnlyList<char> field,
+	public static IReadOnlyList<AtariHudLine> RenderGameplayScore(
+		int score,
+		float right,
+		float baselineY,
+		float scale,
+		Color color)
+	{
+		if (!float.IsFinite(right) || !float.IsFinite(baselineY) ||
+			!float.IsFinite(scale) || scale <= 0)
+			throw new ArgumentOutOfRangeException(
+				nameof(scale),
+				"Gameplay score coordinates must be finite and scale must be positive.");
+
+		List<AtariHudLine> lines = [];
+		DrawRightJustifiedScore(score, right, baselineY, scale, color, lines);
+		return lines;
+	}
+
+	private static void DrawRightJustifiedScore(
+		int score,
 		float right,
 		float baselineY,
 		float scale,
 		Color color,
 		List<AtariHudLine> lines)
 	{
-		// A ROM glyph occupies 16 of its 24-unit advance cell; retain the 8-unit trailing
-		// bearing inside the fixed field so visible strokes end at the stable right edge.
-		float x = right - (field.Count * 24 - 8) * scale;
-		foreach (char character in field)
+		string text = FormatGameplayScore(score);
+		float visibleRight = 0;
+		float originX = 0;
+		foreach (char character in text)
 		{
-			if (character != ' ')
-				AddGlyph(character, x, baselineY, scale, color, lines);
-			x += 24 * scale;
+			if (!RomHudGlyphStrokes.TryGetValue(character, out Vector2[][]? strokes))
+				throw new InvalidOperationException(
+					$"Gameplay score contains an unsupported glyph '{character}'.");
+			foreach (Vector2[] stroke in strokes)
+			foreach (Vector2 point in stroke)
+				visibleRight = MathF.Max(visibleRight, originX + point.X);
+			originX += DigitAdvance;
+		}
+
+		float x = right - visibleRight * scale;
+		foreach (char character in text)
+		{
+			AddGlyph(character, x, baselineY, scale, color, lines);
+			x += DigitAdvance * scale;
 		}
 	}
 

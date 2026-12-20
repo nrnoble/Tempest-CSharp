@@ -5226,3 +5226,62 @@ acceptance.
 See the final closeout and the linked investigation/correction reports under
 `AI-Logs/Reports/2026-12-07-level81-99-*` for validation and evidence
 provenance.
+
+## Starting-level selection, global controls, and score presentation
+
+**ROM-BACKED / ACCEPTED STARTING-LEVEL CATALOG:** ordinary Start presents the
+28 ROM-defined choices and completion bonuses implemented in
+`StartingLevelCatalog`: displayed Levels 1, 3, 5, 7, 9, 11, 13, 15, 17, 20, 22,
+24, 26, 28, 31, 33, 36, 40, 44, 47, 49, 52, 56, 60, 63, 65, 73, and 81.
+The catalog and bonus values are mechanically covered and were manually
+accepted by Neal.
+
+**PROJECT DECISION / ACCEPTED SELECTION PRESENTATION:** four complete
+fixed-width choice columns are visible in the portrait viewport. Spinner
+movement is clamped, the four-choice window scrolls one selection at a time,
+and Fire confirms the highlighted level. The retained ten-second fixed-update
+countdown is disabled and hidden by default; explicit enabled construction is
+preserved only as a reactivation seam.
+
+**PROJECT DECISION / ACCEPTED BONUS LIFECYCLE:** a selected-level bonus is
+additive and available only for the selected starting level's first
+successful completion. Completion awards once through ordinary score addition;
+death, Game Over, direct-level startup, recording/playback, and diagnostic
+startup do not award it.
+
+**PROJECT DECISION / ACCEPTED GLOBAL CONTROL:** F9 toggles application-level
+pause/resume and F10 requests the existing screenshot path throughout visible
+attract, title, selection, gameplay, Game Over, and leaderboard phases.
+Paused state freezes simulation and presentation without catch-up, while F10
+remains available.
+
+**PROJECT TRANSLATION / ACCEPTED HUD GEOMETRY:** the active gameplay score is
+right-anchored using actual visible glyph bounds, so additional digits extend
+leftward without moving the stable right edge. Production `ScoreSize`
+multiplier is `0.75`; the `--ScoreSize` diagnostic remains supported from
+`0.5` through `1.5` and an explicit value overrides production default.
+This geometry affects only the active gameplay score.
+
+**PROJECT TRANSLATION / ACCEPTED LEADERBOARD GEOMETRY:** leaderboard rows
+derive a shared score right edge, shift the column rightward, preserve initials
+separation, and display six-digit accepted scores correctly. Ranking,
+qualification, score storage, and persistence formats are unchanged.
+
+**DEVELOPMENT-ONLY / ACCEPTED DIAGNOSTIC:** `--StartingScore` accepts an initial
+direct-game score from `0` through `999999`, composes with existing direct
+diagnostic options, applies it once, and leaves omitted ordinary startup
+unchanged.
+
+**ACCEPTED SCORE BEHAVIOR:** live gameplay score arithmetic continues above
+`999999` without rollover or clamp, and the active HUD renders the full decimal
+score. The existing leaderboard maximum remains `999999`; larger scores are
+not accepted by leaderboard qualification or persistence. A new score-threshold
+extra-life system is not implemented and remains a future arcade-fidelity
+milestone.
+
+**NEAL MANUAL ACCEPTANCE - COMPLETE (2026-12-20):** Neal accepted all starting
+levels, the exact bonuses, four-column presentation, disabled countdown, Fire
+startup, one-time bonus behavior, global F9/F10 integration, the `0.75` score
+scale, leaderboard right justification, six-digit display, live scores above
+`999999`, and rejection of those scores by the leaderboard. No further manual
+testing is required for this closeout.

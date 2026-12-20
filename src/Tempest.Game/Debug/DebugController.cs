@@ -3,6 +3,7 @@ using System.Globalization;
 using Tempest.Game.Gameplay;
 using Tempest.Game.Levels;
 using Tempest.Game.Rendering;
+using Tempest.Game.Systems;
 
 public enum GameplayFileMode
 {
@@ -63,6 +64,16 @@ public readonly record struct TubeVerticalOffsetOptions(
 	float Offset, bool WasExplicitlySpecified)
 {
 	public const float DefaultOffset = 0f;
+}
+
+public readonly record struct ScoreSizeOptions(float Multiplier, bool WasExplicitlySpecified)
+{
+	public const float DefaultMultiplier = AtariHudVector.DefaultScoreSizeMultiplier;
+	public const float MinimumMultiplier = 0.5f;
+	public const float MaximumMultiplier = 1.5f;
+
+	public static ScoreSizeOptions Default { get; } =
+		new(DefaultMultiplier, WasExplicitlySpecified: false);
 }
 
 /// <summary>
@@ -1198,6 +1209,107 @@ public sealed class DebugController
 		return true;
 	}
 
+	public static bool TryParseScoreSizeOptions(
+		IReadOnlyList<string> arguments,
+		out ScoreSizeOptions options,
+		out string? error)
+	{
+		options = ScoreSizeOptions.Default;
+		error = null;
+		int optionIndex = -1;
+
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			string argument = arguments[index];
+			if (!argument.Equals("--ScoreSize", StringComparison.Ordinal) &&
+				!argument.StartsWith("--ScoreSize=", StringComparison.Ordinal))
+				continue;
+			if (argument.Contains('='))
+			{
+				error = "--ScoreSize requires a separate value argument.";
+				return false;
+			}
+			if (optionIndex >= 0)
+			{
+				error = "--ScoreSize may be specified only once.";
+				return false;
+			}
+			optionIndex = index;
+		}
+
+		if (optionIndex < 0)
+			return true;
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--", StringComparison.Ordinal))
+		{
+			error = "--ScoreSize requires a finite multiplier from 0.5 through 1.5.";
+			return false;
+		}
+		if (!float.TryParse(arguments[optionIndex + 1], NumberStyles.Float,
+				CultureInfo.InvariantCulture, out float multiplier) ||
+			!float.IsFinite(multiplier) ||
+			multiplier < ScoreSizeOptions.MinimumMultiplier ||
+			multiplier > ScoreSizeOptions.MaximumMultiplier)
+		{
+			error = "--ScoreSize requires a finite multiplier from 0.5 through 1.5.";
+			return false;
+		}
+
+		options = new ScoreSizeOptions(multiplier, WasExplicitlySpecified: true);
+		return true;
+	}
+
+	public static bool TryParseStartingScore(
+		IReadOnlyList<string> arguments,
+		out int? startingScore,
+		out string? error)
+	{
+		startingScore = null;
+		error = null;
+		int optionIndex = -1;
+
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			string argument = arguments[index];
+			if (!argument.Equals("--StartingScore", StringComparison.Ordinal) &&
+				!argument.StartsWith("--StartingScore=", StringComparison.Ordinal))
+				continue;
+			if (argument.Contains('='))
+			{
+				error = "--StartingScore requires a separate value argument.";
+				return false;
+			}
+			if (optionIndex >= 0)
+			{
+				error = "--StartingScore may be specified only once.";
+				return false;
+			}
+			optionIndex = index;
+		}
+
+		if (optionIndex < 0)
+			return true;
+		string requirement =
+			$"--StartingScore requires an integer value from 0 through " +
+			$"{ScoreSystem.MaximumInitialScore}.";
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--", StringComparison.Ordinal))
+		{
+			error = requirement;
+			return false;
+		}
+		if (!int.TryParse(arguments[optionIndex + 1], NumberStyles.Integer,
+				CultureInfo.InvariantCulture, out int parsed) ||
+			parsed is < 0 or > ScoreSystem.MaximumInitialScore)
+		{
+			error = requirement;
+			return false;
+		}
+
+		startingScore = parsed;
+		return true;
+	}
+
 	public static bool TryParseGameOverDensityMultiplier(
 		IReadOnlyList<string> arguments,
 		out double multiplier,
@@ -1607,6 +1719,8 @@ public sealed class DebugController
 			return false;
 		if (!TryParseAtariHudCalibrationOptions(arguments, out _, out error))
 			return false;
+		if (!TryParseScoreSizeOptions(arguments, out _, out error))
+			return false;
 		int pathIndex = optionIndex + 1;
 		if (pathIndex >= arguments.Count || string.IsNullOrWhiteSpace(arguments[pathIndex]) ||
 			arguments[pathIndex].StartsWith("--", StringComparison.Ordinal))
@@ -1893,7 +2007,7 @@ public sealed class DebugController
 		return arguments.Any(argument =>
 			IsGameplayScenarioOption(argument) ||
 			argument is "--record-gameplay" or "--playback-file" or
-				"--invincible" or "--capture-live-at-tick" or
+				"--invincible" or "--StartingScore" or "--capture-live-at-tick" or
 				"--level14-rom-enemy-firing" or "--level14-enemy-shot-holdoff-ms" or
 				"--level7-spiker-speed" or "--level9-spiker-speed" or
 				"--pulsar-cycle-ms" or "--pulsar-hazard-ms" or "--pulsar-audio-rate" or

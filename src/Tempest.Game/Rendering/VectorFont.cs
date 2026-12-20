@@ -4,6 +4,9 @@ namespace Tempest.Game.Rendering;
 
 public static class VectorFont
 {
+    public const float CharacterAdvance = 6;
+    public const float SpaceAdvance = 4;
+
     private static readonly IReadOnlyDictionary<char, Vector2[][]> GlyphStrokes =
         new Dictionary<char, Vector2[][]>
         {
@@ -247,8 +250,44 @@ public static class VectorFont
                 }
             }
 
-            x += (character == ' ' ? 4 : 6) * scale;
+            x += (character == ' ' ? SpaceAdvance : CharacterAdvance) * scale;
         }
+    }
+
+    public static float GetVisibleRight(string text, float scale = 1)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (!float.IsFinite(scale) || scale <= 0)
+            throw new ArgumentOutOfRangeException(nameof(scale));
+
+        float x = 0;
+        float visibleRight = float.NegativeInfinity;
+        foreach (char character in text)
+        {
+            if (GlyphStrokes.TryGetValue(character, out Vector2[][]? strokes))
+            {
+                foreach (Vector2[] stroke in strokes)
+                foreach (Vector2 point in stroke)
+                    visibleRight = MathF.Max(visibleRight, x + point.X * scale);
+            }
+            x += (character == ' ' ? SpaceAdvance : CharacterAdvance) * scale;
+        }
+        return float.IsNegativeInfinity(visibleRight) ? 0 : visibleRight;
+    }
+
+    public static void DrawRightAlignedText(
+        string text,
+        Vector2 rightPosition,
+        float scale,
+        Action<Vector2, Vector2> drawLine)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(drawLine);
+        DrawText(
+            text,
+            new Vector2(rightPosition.X - GetVisibleRight(text, scale), rightPosition.Y),
+            scale,
+            drawLine);
     }
 
     public static float GetAdvanceWidth(string text)
@@ -256,6 +295,7 @@ public static class VectorFont
         ArgumentNullException.ThrowIfNull(text);
         return text.Length == 0
             ? 0
-            : text.Sum(character => character == ' ' ? 4 : 6) - 1;
+            : text.Sum(character =>
+                character == ' ' ? SpaceAdvance : CharacterAdvance) - 1;
     }
 }

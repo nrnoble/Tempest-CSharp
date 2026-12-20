@@ -19,6 +19,10 @@ public static class LeaderboardVectorRenderer
     private const float RankStartX = 208;
     private const float InitialsStartX = 240;
     private const float ScoreStartX = 310;
+    private static readonly float ScoreColumnRightX =
+        ScoreStartX +
+        2 * VectorFont.CharacterAdvance * RowScale +
+        VectorFont.GetVisibleRight("999999", RowScale);
     private static readonly Color TitleColor = Color.Red;
     private static readonly Color RowColor = Color.Blue;
     private static readonly Color HighlightColor = Color.White;
@@ -54,11 +58,7 @@ public static class LeaderboardVectorRenderer
         {
             LeaderboardEntry entry = model.Leaderboard.Entries[index];
             Color color = model.HighlightedRank == index ? HighlightColor : RowColor;
-            float y = RowStartY + index * RowAdvance;
-            AddText(lines, $"{index + 1}.", new Vector2(RankStartX, y), RowScale, color);
-            AddText(lines, entry.Initials, new Vector2(InitialsStartX, y), RowScale, color);
-            char[] score = AtariHudVector.FormatFixedSixPositionScore(entry.Score);
-            AddText(lines, new string(score), new Vector2(ScoreStartX, y), RowScale, color);
+            AddRow(lines, index, entry.Score, entry.Initials, color);
         }
 
         if (model.Phase == LeaderboardScreenPhase.EnteringInitials)
@@ -89,6 +89,30 @@ public static class LeaderboardVectorRenderer
                 PromptColor);
         }
 
+        return lines;
+    }
+
+    public static IReadOnlyList<LeaderboardVectorLine> RenderPresentationRow(
+        int rank,
+        int score,
+        string initials,
+        bool highlighted = false)
+    {
+        if (rank is < 0 or >= ArcadeLeaderboard.Capacity)
+            throw new ArgumentOutOfRangeException(nameof(rank));
+        if (score < 0)
+            throw new ArgumentOutOfRangeException(nameof(score));
+        if (!LeaderboardEntry.AreInitialsValid(initials))
+            throw new ArgumentException("Initials must be a valid three-character field.",
+                nameof(initials));
+
+        List<LeaderboardVectorLine> lines = [];
+        AddRow(
+            lines,
+            rank,
+            score,
+            initials,
+            highlighted ? HighlightColor : RowColor);
         return lines;
     }
 
@@ -133,6 +157,36 @@ public static class LeaderboardVectorRenderer
         VectorFont.DrawText(
             text,
             position,
+            scale,
+            (start, end) => lines.Add(new(start, end, color, text)));
+
+    private static void AddRow(
+        List<LeaderboardVectorLine> lines,
+        int rank,
+        int score,
+        string initials,
+        Color color)
+    {
+        float y = RowStartY + rank * RowAdvance;
+        AddText(lines, $"{rank + 1}.", new Vector2(RankStartX, y), RowScale, color);
+        AddText(lines, initials, new Vector2(InitialsStartX, y), RowScale, color);
+        AddRightAlignedText(
+            lines,
+            score.ToString(CultureInfo.InvariantCulture),
+            new Vector2(ScoreColumnRightX, y),
+            RowScale,
+            color);
+    }
+
+    private static void AddRightAlignedText(
+        List<LeaderboardVectorLine> lines,
+        string text,
+        Vector2 rightPosition,
+        float scale,
+        Color color) =>
+        VectorFont.DrawRightAlignedText(
+            text,
+            rightPosition,
             scale,
             (start, end) => lines.Add(new(start, end, color, text)));
 }

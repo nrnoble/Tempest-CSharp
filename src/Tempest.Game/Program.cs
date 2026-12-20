@@ -57,6 +57,8 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "  --pulsar-cycle-ms <value> sets the total Pulsar global cycle for production Levels 17-99 or Level 200.\n" +
         "  --pulsar-hazard-ms <value> sets the destructive interval for that production/session cycle.\n" +
         "  --pulsar-audio-rate <value> changes only complete pulse.wav playback for Levels 17-99 or 200.\n" +
+        "  --StartingScore <value> starts a direct diagnostic game at a score from 0 through 999999.\n" +
+        "  --ScoreSize <value> scales only the active gameplay score; default 0.75, range 0.5 through 1.5.\n" +
         "  --enemy-firing-hz <value> sets the candidate shared Flipper/Tanker/Spiker firing-opportunity cadence; default 27.34375 Hz is PROJECT TRANSLATION, not an arcade/MAME measurement.\n" +
         "  --level14-rom-enemy-firing enables the DEVELOPMENT-ONLY Level 14 ROM-shaped Tanker firing governor; requires --level 14 or --start-level 14.\n" +
         "  --level14-enemy-shot-holdoff-ms <value> quantizes the successful-shot recharge for that diagnostic (default 683.333 ms / 41 updates).\n" +
@@ -166,6 +168,27 @@ if (!DebugController.TryParseAtariHudCalibrationOptions(args,
     out string? hudCalibrationError))
 {
     Console.Error.WriteLine(hudCalibrationError);
+    return 2;
+}
+
+if (!DebugController.TryParseScoreSizeOptions(args,
+    out ScoreSizeOptions scoreSizeOptions, out string? scoreSizeError))
+{
+    Console.Error.WriteLine(scoreSizeError);
+    return 2;
+}
+if (scoreSizeOptions.WasExplicitlySpecified)
+{
+    hudCalibrationOptions = hudCalibrationOptions with
+    {
+        ScoreSizeMultiplier = scoreSizeOptions.Multiplier
+    };
+}
+
+if (!DebugController.TryParseStartingScore(args,
+    out int? startingScore, out string? startingScoreError))
+{
+    Console.Error.WriteLine(startingScoreError);
     return 2;
 }
 
@@ -443,6 +466,13 @@ if (hudCalibrationOptions.HasExplicitOverrides)
         "HUD X/Y values use 600x800 portrait logical coordinates, positive X moves right, and positive Y moves down.");
 }
 
+if (scoreSizeOptions.WasExplicitlySpecified)
+{
+    Console.WriteLine(
+        $"DEVELOPMENT ONLY — gameplay score size {scoreSizeOptions.Multiplier.ToString("G", CultureInfo.InvariantCulture)}; " +
+        "the rightmost digit remains anchored and other HUD elements are unchanged.");
+}
+
 if (level7SpikerSpeedOverride is float fixedSpikerSpeed)
 {
     Console.WriteLine(
@@ -616,7 +646,8 @@ try
                     throw new InvalidOperationException("Attract demonstrations were not loaded."),
                 audioSession)
             : null;
-    TempestGame CreateConfiguredPlayerGame() =>
+    TempestGame CreateConfiguredPlayerGame(
+        StartingLevelChoice? selectedStartingLevel = null) =>
         gameplayStartupConfiguration is not null
             ? new TempestGame(gameplayStartupConfiguration, audioEvents: audioSession,
                 invincible: invincible)
@@ -635,7 +666,8 @@ try
                 level6Test: level6Test,
                 level7Test: level7Test,
                 rimSpeedMultiplier: rimSpeedMultiplier,
-                startingProductionLevel: startingProductionLevel,
+                startingProductionLevel:
+                    selectedStartingLevel?.DisplayedLevel ?? startingProductionLevel,
                 level7SpikerSpeedOverride: level7SpikerSpeedOverride,
                 level9SpikerSpeedOverride: level9SpikerSpeedOverride,
                 invincible: invincible,
@@ -646,7 +678,13 @@ try
                 level14EnemyShotHoldoffRequestedMilliseconds:
                     level14EnemyShotHoldoffRequestedMilliseconds,
                 level14EnemyShotHoldoffUpdates: level14EnemyShotHoldoffUpdates,
-                enemyFiringOpportunityHz: enemyFiringOpportunityHz);
+                enemyFiringOpportunityHz: enemyFiringOpportunityHz,
+                startingLevelCompletionBonus: selectedStartingLevel is
+                    StartingLevelChoice selected
+                    ? new StartingLevelCompletionBonus(
+                        selected.DisplayedLevel, selected.CompletionBonus)
+                    : null,
+                startingScore: startingScore ?? 0);
     TempestGame game = initialAttractDemonstration?.Game ??
         visiblePlaybackController?.Session.Game ??
         CreateConfiguredPlayerGame();
@@ -743,10 +781,13 @@ try
         attractFlow = new AttractFlowCoordinator(
             assets.Demonstrations,
             definition => new RecordedAttractDemonstration(definition, audioSession),
-            CreateConfiguredPlayerGame,
+            () => CreateConfiguredPlayerGame(),
             leaderboardPostGame,
             initialAttractDemonstration,
-            audioSession);
+            audioSession,
+            selectedPlayerGameFactory: startingProductionLevel is null
+                ? selected => CreateConfiguredPlayerGame(selected)
+                : null);
         game = attractFlow.ActiveGame;
         attractTitleRenderer = new AttractTitleVectorRenderer();
     }
@@ -776,6 +817,7 @@ try
     int activeDisplayedLevel = game.CurrentLevel.Configuration.DisplayedLevel;
     int simulationTick = 0;
     bool livePaused = false;
+    bool suppressPlayerFireUntilReleased = false;
     bool playbackCompletionReported = false;
     bool captureCompleted = false;
     bool captureRequestedThisStep = false;
@@ -791,39 +833,51 @@ try
 
         if (attractFlow is not null)
         {
-            bool attractLiveScreenshotRequested = false;
+            LiveControlInput liveControls = input.ReadLiveControls();
             captureRequestedThisStep = false;
-            if (attractFlow.IsPlayerGame)
+            if (liveControls.PauseTogglePressed)
             {
-                LiveControlInput liveControls = input.ReadLiveControls();
-                livePaused = InputSystem.ToggleLivePause(
-                    livePaused, liveControls.PauseTogglePressed);
-                attractLiveScreenshotRequested = liveControls.ScreenshotPressed;
-                if (livePaused)
+                attractFlow.Update(new ApplicationFlowInput(
+                    PauseTogglePressed: true,
+                    ScreenshotPressed: liveControls.ScreenshotPressed));
+                input.DiscardMouseDelta();
+                input.ResetLeaderboardConfirmEdge();
+                input.ResetStartingLevelSelectionConfirmEdge();
+                if (attractFlow.IsPaused)
+                    suppressPlayerFireUntilReleased = true;
+            }
+            else if (attractFlow.IsPaused)
+            {
+                input.DiscardMouseDelta();
+                input.ResetLeaderboardConfirmEdge();
+                input.ResetStartingLevelSelectionConfirmEdge();
+                attractFlow.Update(new ApplicationFlowInput(
+                    ScreenshotPressed: liveControls.ScreenshotPressed));
+            }
+            else if (attractFlow.IsPlayerGame)
+            {
+                TempestGame playerGame = attractFlow.PlayerGame ??
+                    throw new InvalidOperationException("The player game is not active.");
+                bool restartPressed = input.RestartPressed() &&
+                    (playerGame.GameOver || playerGame.LevelComplete);
+                PlayerInput playerInput =
+                    playerGame.DeathTicks == 0 &&
+                    (!playerGame.IsExiting || playerGame.ExitMovementInputEnabled)
+                        ? input.ReadPlayer(spinnerSensitivityOptions.Multiplier)
+                        : default;
+                playerInput =
+                    InputSystem.ApplyStartingLevelSelectionFireReleaseGate(
+                        playerInput, ref suppressPlayerFireUntilReleased);
+                attractFlow.Update(new ApplicationFlowInput(
+                    RestartPressed: restartPressed, PlayerInput: playerInput,
+                    ScreenshotPressed: liveControls.ScreenshotPressed));
+                simulationTick++;
+                if (captureLiveAtTick >= 0 &&
+                    simulationTick == captureLiveAtTick &&
+                    !captureCompleted)
                 {
-                    input.DiscardMouseDelta();
-                }
-                else
-                {
-                    TempestGame playerGame = attractFlow.PlayerGame ??
-                        throw new InvalidOperationException("The player game is not active.");
-                    bool restartPressed = input.RestartPressed() &&
-                        (playerGame.GameOver || playerGame.LevelComplete);
-                    PlayerInput playerInput =
-                        playerGame.DeathTicks == 0 &&
-                        (!playerGame.IsExiting || playerGame.ExitMovementInputEnabled)
-                            ? input.ReadPlayer(spinnerSensitivityOptions.Multiplier)
-                            : default;
-                    attractFlow.Update(new ApplicationFlowInput(
-                        RestartPressed: restartPressed, PlayerInput: playerInput));
-                    simulationTick++;
-                    if (captureLiveAtTick >= 0 &&
-                        simulationTick == captureLiveAtTick &&
-                        !captureCompleted)
-                    {
-                        captureCompleted = true;
-                        captureRequestedThisStep = true;
-                    }
+                    captureCompleted = true;
+                    captureRequestedThisStep = true;
                 }
             }
             else if (attractFlow.IsPlayerPostGame)
@@ -833,8 +887,10 @@ try
                 {
                     input.DiscardMouseDelta();
                     input.ResetLeaderboardConfirmEdge();
-                    attractFlow.Update(new ApplicationFlowInput(StartPressed: true));
-                    livePaused = false;
+                    input.ResetStartingLevelSelectionConfirmEdge();
+                    attractFlow.Update(new ApplicationFlowInput(
+                        StartPressed: true,
+                        ScreenshotPressed: liveControls.ScreenshotPressed));
                     simulationTick = 0;
                 }
                 else
@@ -842,18 +898,36 @@ try
                     LeaderboardInput leaderboardInput =
                         input.ReadLeaderboard(spinnerSensitivityOptions.Multiplier);
                     attractFlow.Update(new ApplicationFlowInput(
-                        LeaderboardInput: leaderboardInput));
+                        LeaderboardInput: leaderboardInput,
+                        ScreenshotPressed: liveControls.ScreenshotPressed));
+                }
+            }
+            else if (attractFlow.IsStartingLevelSelection)
+            {
+                StartingLevelSelectionInput selectionInput =
+                    input.ReadStartingLevelSelection(
+                        spinnerSensitivityOptions.Multiplier);
+                attractFlow.Update(new ApplicationFlowInput(
+                    StartingLevelSelectionInput: selectionInput,
+                    ScreenshotPressed: liveControls.ScreenshotPressed));
+                if (attractFlow.IsPlayerGame)
+                {
+                    suppressPlayerFireUntilReleased = true;
+                    input.ResetStartingLevelSelectionConfirmEdge();
+                    simulationTick = 0;
                 }
             }
             else
             {
                 bool startPressed = input.RestartPressed();
                 input.DiscardMouseDelta();
-                attractFlow.Update(new ApplicationFlowInput(StartPressed: startPressed));
+                attractFlow.Update(new ApplicationFlowInput(
+                    StartPressed: startPressed,
+                    ScreenshotPressed: liveControls.ScreenshotPressed));
                 if (startPressed)
                 {
                     input.ResetLeaderboardConfirmEdge();
-                    livePaused = false;
+                    input.ResetStartingLevelSelectionConfirmEdge();
                     simulationTick = 0;
                 }
             }
@@ -878,7 +952,7 @@ try
             }
 
             Action? attractScreenshotCaptureAfterRender = null;
-            if (attractLiveScreenshotRequested || captureRequestedThisStep)
+            if (attractFlow.ScreenshotRequested || captureRequestedThisStep)
             {
                 attractScreenshotCaptureAfterRender = () =>
                     screenshotCapture.TryCaptureLive(
@@ -916,6 +990,11 @@ try
                         .Draw(
                             attractFlow.PhaseElapsedTicks,
                             attractScreenshotCaptureAfterRender);
+                    break;
+                case ApplicationPresentation.StartingLevelSelection:
+                    StartingLevelSelectionVectorRenderer.Draw(
+                        attractFlow.StartingLevelSelection,
+                        attractScreenshotCaptureAfterRender);
                     break;
                 default:
                     throw new InvalidOperationException(

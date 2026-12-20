@@ -733,4 +733,82 @@ public sealed class DebugControllerTests
         Assert.Equal(0.8f, options.ResolvedReserveLifeScale);
         Assert.Equal(AtariHudVector.ReserveLifeAdvance, options.ResolvedReserveLifeAdvance);
     }
+    [Fact]
+    public void ScoreSizeUsesInvariantDefaultAndAcceptsDiagnosticScales()
+    {
+        Assert.True(DebugController.TryParseScoreSizeOptions(
+            [], out ScoreSizeOptions defaultOptions, out string? defaultError));
+        Assert.Null(defaultError);
+        Assert.Equal(0.75f, defaultOptions.Multiplier);
+        Assert.False(defaultOptions.WasExplicitlySpecified);
+
+        foreach (float expected in new[] { 0.9f, 0.8f })
+        {
+            Assert.True(DebugController.TryParseScoreSizeOptions(
+                ["--ScoreSize", expected.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture)],
+                out ScoreSizeOptions options,
+                out string? error));
+            Assert.Null(error);
+            Assert.True(options.WasExplicitlySpecified);
+            Assert.Equal(expected, options.Multiplier);
+        }
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-0.1")]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("bad")]
+    [InlineData("0.49")]
+    [InlineData("1.51")]
+    public void ScoreSizeRejectsInvalidOrUnboundedValues(string value)
+    {
+        Assert.False(DebugController.TryParseScoreSizeOptions(
+            ["--ScoreSize", value],
+            out ScoreSizeOptions options,
+            out string? error));
+        Assert.NotNull(error);
+        Assert.Equal(ScoreSizeOptions.Default, options);
+    }
+
+    [Fact]
+    public void ScoreSizeRejectsMissingDuplicateAndEqualsValues()
+    {
+        foreach (string[] arguments in new[]
+        {
+            new[] { "--ScoreSize" },
+            new[] { "--ScoreSize=0.9" },
+            new[] { "--ScoreSize", "0.9", "--ScoreSize", "0.8" }
+        })
+        {
+            Assert.False(DebugController.TryParseScoreSizeOptions(
+                arguments, out _, out string? error));
+            Assert.NotNull(error);
+        }
+    }
+
+    [Fact]
+    public void ScoreSizeParsingIgnoresCurrentNumericCulture()
+    {
+        System.Globalization.CultureInfo original =
+            System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture =
+                System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+            Assert.True(DebugController.TryParseScoreSizeOptions(
+                ["--ScoreSize", "0.9"],
+                out ScoreSizeOptions options,
+                out string? error));
+            Assert.Null(error);
+            Assert.Equal(0.9f, options.Multiplier);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = original;
+        }
+    }
+
 }

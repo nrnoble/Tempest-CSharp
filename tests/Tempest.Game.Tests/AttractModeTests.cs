@@ -542,6 +542,141 @@ public sealed class AttractModeTests
 	}
 
 	[Fact]
+	public void OrdinaryStartOpensFreshSelectionAndFireStartsSelectedLevel()
+	{
+		AttractFlowHarness harness = new(
+			selectedPlayerGameFactory: choice => new TempestGame(
+				startingProductionLevel: choice.DisplayedLevel,
+				startingLives: 5,
+				startingLevelCompletionBonus: new(
+					choice.DisplayedLevel, choice.CompletionBonus)));
+
+		harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+		Assert.Equal(ApplicationFlowPhase.StartingLevelSelection, harness.Flow.Phase);
+		Assert.Equal(1, harness.Flow.StartingLevelSelection.SelectedChoice.DisplayedLevel);
+		Assert.Equal(10, harness.Flow.StartingLevelSelection.DisplayedCountdown);
+		Assert.Equal(0, harness.PlayerGamesCreated);
+
+		harness.Flow.Update(new ApplicationFlowInput(
+			StartingLevelSelectionInput: new(1, false)));
+		harness.Flow.Update(new ApplicationFlowInput(
+			StartingLevelSelectionInput: new(1, true)));
+
+		Assert.Equal(ApplicationFlowPhase.PlayerGame, harness.Flow.Phase);
+		Assert.Equal(1, harness.PlayerGamesCreated);
+		Assert.Equal(5, harness.Flow.PlayerGame!.CurrentLevel.Configuration.DisplayedLevel);
+		Assert.Equal(5, harness.Flow.PlayerGame.Player.Lives);
+		Assert.Equal(16_000,
+			harness.Flow.PlayerGame.StartingLevelCompletionBonus!.Points);
+		Assert.Empty(harness.Flow.PlayerGame.Shots);
+		Assert.Equal(new StartingLevelChoice(5, 16_000),
+			harness.LastSelectedChoice);
+	}
+
+	[Fact]
+	public void SelectionTimeoutStartsTheCurrentChoiceAndDoesNotConfirmTwice()
+	{
+		AttractFlowHarness harness = new(
+			selectedPlayerGameFactory: choice => new TempestGame(
+				startingProductionLevel: choice.DisplayedLevel,
+				startingLevelCompletionBonus: new(
+					choice.DisplayedLevel, choice.CompletionBonus)),
+			startingLevelSelectionCountdownEnabled: true);
+		harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+		harness.Flow.Update(new ApplicationFlowInput(
+			StartingLevelSelectionInput: new(1, false)));
+		for (int tick = 1; tick < StartingLevelSelectionSession.CountdownUpdates; tick++)
+		{
+			harness.Flow.Update();
+		}
+		Assert.Equal(ApplicationFlowPhase.PlayerGame, harness.Flow.Phase);
+
+		harness.Flow.Update(new ApplicationFlowInput(
+			StartingLevelSelectionInput: new(-1, true)));
+
+		Assert.Equal(1, harness.PlayerGamesCreated);
+		Assert.Equal(3,
+			harness.Flow.PlayerGame!.CurrentLevel.Configuration.DisplayedLevel);
+	}
+
+	[Fact]
+	public void SelectionCountdownIsDisabledByDefaultWithoutBlockingFire()
+	{
+		AttractFlowHarness harness = new(
+			selectedPlayerGameFactory: choice => new TempestGame(
+				startingProductionLevel: choice.DisplayedLevel,
+				startingLevelCompletionBonus: new(
+					choice.DisplayedLevel, choice.CompletionBonus)));
+		harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+
+		Advance(harness.Flow,
+			StartingLevelSelectionSession.CountdownUpdates + 60);
+
+		Assert.Equal(ApplicationFlowPhase.StartingLevelSelection, harness.Flow.Phase);
+		Assert.False(harness.Flow.StartingLevelSelection.IsConfirmed);
+		Assert.Equal(10, harness.Flow.StartingLevelSelection.DisplayedCountdown);
+		harness.Flow.Update(new ApplicationFlowInput(
+			StartingLevelSelectionInput: new(0, true)));
+		Assert.Equal(ApplicationFlowPhase.PlayerGame, harness.Flow.Phase);
+	}
+
+	[Fact]
+	public void EnabledSelectionCountdownFreezesWhileGloballyPaused()
+	{
+		AttractFlowHarness harness = new(
+			selectedPlayerGameFactory: choice => new TempestGame(
+				startingProductionLevel: choice.DisplayedLevel),
+			startingLevelSelectionCountdownEnabled: true);
+		harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+		Advance(harness.Flow, 61);
+		int countdown = harness.Flow.StartingLevelSelection.DisplayedCountdown;
+
+		harness.Flow.Update(new ApplicationFlowInput(PauseTogglePressed: true));
+		AdvanceWithInput(
+			harness.Flow,
+			StartingLevelSelectionSession.CountdownUpdates,
+			new ApplicationFlowInput(
+				StartingLevelSelectionInput: new(1, true)));
+
+		Assert.True(harness.Flow.IsPaused);
+		Assert.Equal(countdown, harness.Flow.StartingLevelSelection.DisplayedCountdown);
+		Assert.False(harness.Flow.StartingLevelSelection.IsConfirmed);
+		Assert.Equal(0, harness.Flow.StartingLevelSelection.SelectedIndex);
+		harness.Flow.Update(new ApplicationFlowInput(PauseTogglePressed: true));
+		Assert.False(harness.Flow.IsPaused);
+		Assert.Equal(countdown, harness.Flow.StartingLevelSelection.DisplayedCountdown);
+	}
+
+	[Fact]
+	public void SelectionRemainsMutedUntilConfirmedPlayerGameStarts()
+	{
+		RecordingAudioOutput output = new();
+		AudioOutputSession audioSession = new(output, output.Clear);
+		AttractFlowHarness harness = new(
+			audioSession: audioSession,
+			demoAudio: audioSession,
+			selectedPlayerGameFactory: choice => new TempestGame(
+				startingProductionLevel: choice.DisplayedLevel,
+				audioEvents: audioSession,
+				startingLevelCompletionBonus: new(
+					choice.DisplayedLevel, choice.CompletionBonus)));
+
+		harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+		Assert.Equal(ApplicationFlowPhase.StartingLevelSelection, harness.Flow.Phase);
+		Assert.True(audioSession.IsMuted);
+		audioSession.Play(AudioEvent.PlayerShot);
+		Assert.Empty(output.PlayedEvents);
+
+		harness.Flow.Update(new ApplicationFlowInput(
+			StartingLevelSelectionInput: new(0, true)));
+
+		Assert.Equal(ApplicationFlowPhase.PlayerGame, harness.Flow.Phase);
+		Assert.False(audioSession.IsMuted);
+		audioSession.Play(AudioEvent.PlayerShot);
+		Assert.Equal([AudioEvent.PlayerShot], output.PlayedEvents);
+	}
+
+	[Fact]
 	public void NonStartAttractInputNeverReachesDemoOrCreatesPlayerGame()
 	{
 		AttractFlowHarness harness = new(demoTicks: 2);
@@ -668,6 +803,83 @@ public sealed class AttractModeTests
 		Assert.Equal(ApplicationPresentation.Leaderboard, harness.Flow.Presentation);
 	}
 
+	[Theory]
+	[InlineData(ApplicationFlowPhase.BlackTransition)]
+	[InlineData(ApplicationFlowPhase.AttractDemo)]
+	[InlineData(ApplicationFlowPhase.AttractLeaderboard)]
+	[InlineData(ApplicationFlowPhase.AttractTitle)]
+	[InlineData(ApplicationFlowPhase.StartingLevelSelection)]
+	[InlineData(ApplicationFlowPhase.PlayerGame)]
+	[InlineData(ApplicationFlowPhase.PlayerPostGame)]
+	public void GlobalPauseFreezesEveryApplicationPhaseAndRejectsAccumulatedInput(
+		ApplicationFlowPhase phase)
+	{
+		AttractFlowHarness harness = CreateHarnessInPhase(phase);
+		PhaseSnapshot before = Snapshot(harness.Flow);
+
+		harness.Flow.Update(new ApplicationFlowInput(PauseTogglePressed: true));
+		harness.Flow.Update(new ApplicationFlowInput(
+			StartPressed: true,
+			PlayerInput: new(true, 10_000, true, true, true, 1),
+			RestartPressed: true,
+			LeaderboardInput: new(1, true),
+			StartingLevelSelectionInput: new(1, true)));
+
+		Assert.True(harness.Flow.IsPaused);
+		Assert.Equal(before, Snapshot(harness.Flow));
+		harness.Flow.Update(new ApplicationFlowInput(PauseTogglePressed: true));
+		Assert.False(harness.Flow.IsPaused);
+		Assert.Equal(before, Snapshot(harness.Flow));
+	}
+
+	[Theory]
+	[InlineData(ApplicationFlowPhase.BlackTransition)]
+	[InlineData(ApplicationFlowPhase.AttractDemo)]
+	[InlineData(ApplicationFlowPhase.AttractLeaderboard)]
+	[InlineData(ApplicationFlowPhase.AttractTitle)]
+	[InlineData(ApplicationFlowPhase.StartingLevelSelection)]
+	[InlineData(ApplicationFlowPhase.PlayerGame)]
+	[InlineData(ApplicationFlowPhase.PlayerPostGame)]
+	public void GlobalScreenshotRequestIsAvailableInEveryApplicationPhaseWhilePaused(
+		ApplicationFlowPhase phase)
+	{
+		AttractFlowHarness harness = CreateHarnessInPhase(phase);
+		PhaseSnapshot before = Snapshot(harness.Flow);
+		harness.Flow.Update(new ApplicationFlowInput(PauseTogglePressed: true));
+
+		harness.Flow.Update(new ApplicationFlowInput(ScreenshotPressed: true));
+
+		Assert.True(harness.Flow.ScreenshotRequested);
+		Assert.Equal(before, Snapshot(harness.Flow));
+		harness.Flow.Update();
+		Assert.False(harness.Flow.ScreenshotRequested);
+		Assert.Equal(before, Snapshot(harness.Flow));
+	}
+
+	[Theory]
+	[InlineData(LevelState.GameOverPresentation)]
+	[InlineData(LevelState.GameOverAnimation)]
+	public void GlobalPauseFreezesGameOverPresentationAndVectorAnimation(
+		LevelState gameOverState)
+	{
+		AttractFlowHarness harness =
+			CreateHarnessInPhase(ApplicationFlowPhase.PlayerGame);
+		TempestGame game = harness.Flow.ActiveGame;
+		game.CurrentLevel.State = gameOverState;
+		if (gameOverState == LevelState.GameOverAnimation)
+			game.GameOverEffect.Start();
+		PhaseSnapshot before = Snapshot(harness.Flow);
+		int effectElapsedTicks = game.GameOverEffect.ElapsedTicks;
+		bool effectComplete = game.GameOverEffect.IsComplete;
+
+		harness.Flow.Update(new ApplicationFlowInput(PauseTogglePressed: true));
+		Advance(harness.Flow, 500);
+
+		Assert.Equal(before, Snapshot(harness.Flow));
+		Assert.Equal(effectElapsedTicks, game.GameOverEffect.ElapsedTicks);
+		Assert.Equal(effectComplete, game.GameOverEffect.IsComplete);
+	}
+
 	[Fact]
 	public void MissingRecordingFailsClearlyInsteadOfSubstitutingAnAsset()
 	{
@@ -784,6 +996,13 @@ public sealed class AttractModeTests
 			flow.Update();
 	}
 
+	private static void AdvanceWithInput(
+		AttractFlowCoordinator flow, int ticks, ApplicationFlowInput input)
+	{
+		for (int tick = 0; tick < ticks; tick++)
+			flow.Update(input);
+	}
+
 	private static void AdvanceThroughDemo(AttractFlowCoordinator flow)
 	{
 		while (flow.Phase == ApplicationFlowPhase.AttractDemo)
@@ -818,6 +1037,80 @@ public sealed class AttractModeTests
 		AdvanceTo(flow, ApplicationFlowPhase.BlackTransition);
 	}
 
+	private static AttractFlowHarness CreateHarnessInPhase(ApplicationFlowPhase phase)
+	{
+		AttractFlowHarness harness = new(
+			demoTicks: 10,
+			selectedPlayerGameFactory: choice => new TempestGame(
+				startingProductionLevel: choice.DisplayedLevel));
+		switch (phase)
+		{
+			case ApplicationFlowPhase.StartingLevelSelection:
+				harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+				break;
+			case ApplicationFlowPhase.PlayerGame:
+				harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+				harness.Flow.Update(new ApplicationFlowInput(
+					StartingLevelSelectionInput: new(0, true)));
+				break;
+			case ApplicationFlowPhase.PlayerPostGame:
+				harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+				harness.Flow.Update(new ApplicationFlowInput(
+					StartingLevelSelectionInput: new(0, true)));
+				harness.Flow.ActiveGame.CurrentLevel.State = LevelState.GameOver;
+				harness.Flow.Update();
+				break;
+			default:
+				PlaceInPhase(harness.Flow, phase);
+				break;
+		}
+
+		Assert.Equal(phase, harness.Flow.Phase);
+		return harness;
+	}
+
+	private static PhaseSnapshot Snapshot(AttractFlowCoordinator flow)
+	{
+		int? selectedIndex = flow.IsStartingLevelSelection
+			? flow.StartingLevelSelection.SelectedIndex
+			: null;
+		int? countdown = flow.IsStartingLevelSelection
+			? flow.StartingLevelSelection.DisplayedCountdown
+			: null;
+		int demoSteps = flow.ActiveDemonstration is FakeDemonstration fake
+			? fake.Steps
+			: 0;
+		LevelState? gameState = flow.Phase is
+			ApplicationFlowPhase.PlayerGame or
+			ApplicationFlowPhase.PlayerPostGame
+			? flow.ActiveGame.State
+			: null;
+		int? gameOverTicks = flow.Phase is
+			ApplicationFlowPhase.PlayerGame or
+			ApplicationFlowPhase.PlayerPostGame
+			? flow.ActiveGame.GameOverPresentationElapsedTicks
+			: null;
+		return new(
+			flow.Phase,
+			flow.PhaseElapsedTicks,
+			flow.CurrentDemonstrationIndex,
+			demoSteps,
+			selectedIndex,
+			countdown,
+			gameState,
+			gameOverTicks);
+	}
+
+	private sealed record PhaseSnapshot(
+		ApplicationFlowPhase Phase,
+		int PhaseElapsedTicks,
+		int DemonstrationIndex,
+		int DemonstrationSteps,
+		int? SelectedIndex,
+		int? Countdown,
+		LevelState? GameState,
+		int? GameOverTicks);
+
 	private sealed class AttractFlowHarness
 	{
 		private readonly int demoTicks;
@@ -826,9 +1119,12 @@ public sealed class AttractModeTests
 			int demoTicks = 1,
 			InMemoryLeaderboardStore? store = null,
 			Func<TempestGame>? playerGameFactory = null,
+			Func<StartingLevelChoice, TempestGame>? selectedPlayerGameFactory = null,
 			IAudioSessionControl? audioSession = null,
 			IAudioEvents? demoAudio = null,
-			Func<int, bool>? titleCompletion = null)
+			Func<int, bool>? titleCompletion = null,
+			bool startingLevelSelectionCountdownEnabled =
+				StartingLevelSelectionSession.CountdownEnabledByDefault)
 		{
 			this.demoTicks = demoTicks;
 			RequiredAttractAssets assets =
@@ -852,13 +1148,24 @@ public sealed class AttractModeTests
 				},
 				PostGame,
 				audioSession: audioSession,
-				titleCompletion: titleCompletion);
+				titleCompletion: titleCompletion,
+				selectedPlayerGameFactory: selectedPlayerGameFactory is null
+					? null
+					: choice =>
+					{
+						PlayerGamesCreated++;
+						LastSelectedChoice = choice;
+						return selectedPlayerGameFactory(choice);
+					},
+				startingLevelSelectionCountdownEnabled:
+					startingLevelSelectionCountdownEnabled);
 		}
 
 		public AttractFlowCoordinator Flow { get; }
 		public LeaderboardPostGameController PostGame { get; }
 		public List<FakeDemonstration> CreatedDemos { get; } = [];
 		public int PlayerGamesCreated { get; private set; }
+		public StartingLevelChoice? LastSelectedChoice { get; private set; }
 	}
 
 	private sealed class FakeDemonstration : IAttractDemonstration
