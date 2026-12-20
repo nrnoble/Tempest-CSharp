@@ -256,7 +256,8 @@ public sealed class Level16ProductionTests
     [Fact]
     public void TerminalLevelSixteenSpikerConvertsThroughTheProductionLedger()
     {
-        TempestGame game = new(startingProductionLevel: 16, random: new Random(1981));
+        TempestGame game = new(startingProductionLevel: 16, random: new Random(1981),
+            enemyFiringOpportunityHz: 27.34375);
         Level3WaveLedger ledger = game.CurrentLevel.Level3Ledger!;
         int spikerId = ledger.OriginalIdsInReserve().First();
         ledger.MarkOriginalEgg(spikerId);

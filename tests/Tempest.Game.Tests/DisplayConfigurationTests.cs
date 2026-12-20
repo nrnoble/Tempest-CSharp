@@ -175,6 +175,32 @@ public sealed class DisplayConfigurationTests
     }
 
     [Fact]
+    public void PortraitViewportBorderIsDisabledByDefaultAndCanBeEnabledExplicitly()
+    {
+        TempestGame game = new();
+        VectorRenderer defaultRenderer = new(game);
+        VectorRenderer diagnosticRenderer = new(
+            game, portraitViewportBorderEnabled: true);
+        List<(Rectangle Rectangle, float Thickness, Color Color)> submissions = [];
+
+        defaultRenderer.DrawPortraitViewportBorder((rectangle, thickness, color) =>
+            submissions.Add((rectangle, thickness, color)));
+        Assert.Empty(submissions);
+        Assert.False(defaultRenderer.PortraitViewportBorderEnabled);
+
+        diagnosticRenderer.DrawPortraitViewportBorder((rectangle, thickness, color) =>
+            submissions.Add((rectangle, thickness, color)));
+        (Rectangle Rectangle, float Thickness, Color Color) border =
+            Assert.Single(submissions);
+        Assert.True(diagnosticRenderer.PortraitViewportBorderEnabled);
+        Assert.Equal(DisplayConfiguration.PortraitViewport, border.Rectangle);
+        Assert.Equal(DisplayConfiguration.PortraitViewportBorderThickness, border.Thickness);
+        Assert.Equal(Color.Blue, border.Color);
+        Assert.Equal(960, DisplayConfiguration.PortraitViewportWidth);
+        Assert.Equal(320, DisplayConfiguration.PortraitViewportLeft);
+    }
+
+    [Fact]
     public void AcceptedAtariLevelPlacementsRemainLogicalCoordinates()
     {
         Assert.Equal(228.99702f, AtariPresentationAdapter.Level7VerticalPlacement);

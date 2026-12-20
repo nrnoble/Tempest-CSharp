@@ -741,18 +741,9 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
             1491869523,
             961028781
         ];
-        DirectoryInfo? repositoryDirectory =
-            new DirectoryInfo(AppContext.BaseDirectory);
-        while (repositoryDirectory is not null &&
-               !File.Exists(Path.Combine(
-                   repositoryDirectory.FullName,
-                   "TempestCSharp.slnx")))
-            repositoryDirectory = repositoryDirectory.Parent;
-        Assert.NotNull(repositoryDirectory);
-        ApplicationPaths paths =
-            new(repositoryDirectory.FullName);
-        string directory = paths.GameplayRecordingsDirectory;
-        Directory.CreateDirectory(directory);
+        using TemporaryArtifactDirectory temporary =
+            new("tempest-prospective-lane-recordings");
+        string directory = temporary.Path;
 
         foreach (int seed in seeds)
         {
@@ -837,18 +828,9 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
             1491869523,
             961028781
         ];
-        DirectoryInfo? repositoryDirectory =
-            new DirectoryInfo(AppContext.BaseDirectory);
-        while (repositoryDirectory is not null &&
-               !File.Exists(Path.Combine(
-                   repositoryDirectory.FullName,
-                   "TempestCSharp.slnx")))
-            repositoryDirectory = repositoryDirectory.Parent;
-        Assert.NotNull(repositoryDirectory);
-        ApplicationPaths paths =
-            new(repositoryDirectory.FullName);
-        string directory = paths.GameplayRecordingsDirectory;
-        Directory.CreateDirectory(directory);
+        using TemporaryArtifactDirectory temporary =
+            new("tempest-rim-flipper-recordings");
+        string directory = temporary.Path;
 
         foreach (int seed in seeds)
         {
@@ -933,18 +915,9 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
             1491869523,
             961028781
         ];
-        DirectoryInfo? repositoryDirectory =
-            new DirectoryInfo(AppContext.BaseDirectory);
-        while (repositoryDirectory is not null &&
-               !File.Exists(Path.Combine(
-                   repositoryDirectory.FullName,
-                   "TempestCSharp.slnx")))
-            repositoryDirectory = repositoryDirectory.Parent;
-        Assert.NotNull(repositoryDirectory);
-        ApplicationPaths paths =
-            new(repositoryDirectory.FullName);
-        string directory = paths.GameplayRecordingsDirectory;
-        Directory.CreateDirectory(directory);
+        using TemporaryArtifactDirectory temporary =
+            new("tempest-projectile-defense-recordings");
+        string directory = temporary.Path;
 
         foreach (int seed in seeds)
         {
@@ -1147,9 +1120,13 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
 
         foreach (int seed in seeds)
         {
+            AdaptiveLevelScenario scenario = CreateLevel7Scenario(seed) with
+            {
+                EnemyFiringOpportunityHz = 27.34375
+            };
             AdaptiveActorEventObserver observer = new();
             AdaptiveRunResult result = new AdaptiveHeadlessRunHarness(
-                CreateLevel7Scenario(seed),
+                scenario,
                 new CompletionFocusedLevel7Policy(),
                 [observer]).Run();
             runs.Add((result, observer));
@@ -1229,7 +1206,7 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
                 evt => Assert.True(evt.ConfirmedSource));
             AdaptiveRunTelemetry telemetry =
                 AdaptiveFixedSeedBankRunner.CreateTelemetry(
-                    CreateLevel7Scenario(seed),
+                    scenario,
                     result,
                     observer.Events,
                     histories,
@@ -1314,7 +1291,8 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
     [Fact]
     public void SameLaneTankerAndSpikerShotsRetainTheirActualActorIdentities()
     {
-        MixedEnemyProbe probe = CreateMixedEnemyProbe(tankers: 2, spikers: 1);
+        MixedEnemyProbe probe = CreateMixedEnemyProbe(
+            tankers: 2, spikers: 1, enemyFiringOpportunityHz: 27.34375);
         RunObservedSteps(probe.Game, probe.Observer, 3);
 
         AdaptiveActorEvent[] fires = probe.Observer.Events
@@ -1369,7 +1347,10 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
     public void CapacityRejectedTankerAttemptDoesNotCreateEventOrReloadDelay()
     {
         MixedEnemyProbe probe = CreateMixedEnemyProbe(
-            tankers: 1, spikers: 0, fillProjectileCapacity: true);
+            tankers: 1,
+            spikers: 0,
+            fillProjectileCapacity: true,
+            enemyFiringOpportunityHz: 27.34375);
         Tanker tanker = Assert.Single(probe.Game.Tankers);
         int priorPressureRolls = probe.Random.PressureRolls;
 
@@ -1385,7 +1366,8 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
     [Fact]
     public void UnknownAttributionRemainsUnknownForAnOtherwiseRealCapturedShot()
     {
-        MixedEnemyProbe probe = CreateMixedEnemyProbe(tankers: 1, spikers: 0);
+        MixedEnemyProbe probe = CreateMixedEnemyProbe(
+            tankers: 1, spikers: 0, enemyFiringOpportunityHz: 27.34375);
         RunObservedSteps(probe.Game, probe.Observer, 3);
         EnemyActorTelemetryEvent source = Assert.Single(
             probe.Game.EnemyActorTelemetryEvents,
@@ -1436,6 +1418,25 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
         return game;
     }
 
+    private sealed class TemporaryArtifactDirectory : IDisposable
+    {
+        public TemporaryArtifactDirectory(string namePrefix)
+        {
+            Path = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(),
+                $"{namePrefix}-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(Path);
+        }
+
+        public string Path { get; }
+
+        public void Dispose()
+        {
+            if (Directory.Exists(Path))
+                Directory.Delete(Path, recursive: true);
+        }
+    }
+
     private static AdaptiveLevelScenario CreateLevel7Scenario(int seed) =>
         new(
             Level: 7,
@@ -1453,12 +1454,15 @@ public sealed class HeadlessPlayerMilestone5Tests(ITestOutputHelper output)
     private static MixedEnemyProbe CreateMixedEnemyProbe(
         int tankers,
         int spikers,
-        bool fillProjectileCapacity = false)
+        bool fillProjectileCapacity = false,
+        double enemyFiringOpportunityHz =
+            GameplayStartupConfiguration.DefaultEnemyFiringOpportunityHz)
     {
         AlwaysSuccessfulRandom random = new();
         TempestGame game = new(
             LevelConfiguration.Level7Production,
-            random: random);
+            random: random,
+            enemyFiringOpportunityHz: enemyFiringOpportunityHz);
         List<Egg> eggs = GetPrivateList<Egg>(game.CurrentLevel, "eggs");
         Level3WaveLedger ledger = game.CurrentLevel.Level3Ledger!;
         List<Tanker> tankerActors = GetPrivateList<Tanker>(game, "tankers");

@@ -8,10 +8,15 @@ namespace Tempest.Game.Tests;
 
 public sealed class Level15FuseballPolicyTests
 {
+    // This legacy fixed-seed fixture predates shared production enemy firing.
+    private const double FixtureFiringOpportunityHz = 0.001;
+
     [Fact]
     public void LevelFifteenBaselineSelectsFuseballAndKeepsItNonterminalWhileSupplyRemains()
     {
-        TempestGame game = new(LevelConfiguration.Level15Production, random: new Random(4));
+        TempestGame game = new(LevelConfiguration.Level15Production,
+            random: new Random(4),
+            enemyFiringOpportunityHz: FixtureFiringOpportunityHz);
         Level3WaveLedger ledger = game.CurrentLevel.Level3Ledger!;
         for (int tick = 0; tick < 126; tick++)
             game.RunOneStep();

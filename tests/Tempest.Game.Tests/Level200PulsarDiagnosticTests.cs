@@ -200,7 +200,7 @@ public sealed class Level200PulsarDiagnosticTests
                 AtariHudVector.ResolveLevelColor(diagnostic.EffectivePresentationLevel),
                 AtariHudVector.ResolveReserveLifeColor(diagnostic.EffectivePresentationLevel)
             });
-        Assert.Equal("00",
+        Assert.Equal("0",
             new string(AtariHudVector.FormatFixedTwoPositionLevel(diagnostic.DisplayedLevel)));
         Assert.Contains(AtariHudVector.Render(diagnosticGame),
             line => line.Color == AtariHudVector.ResolveLevelColor(
@@ -343,7 +343,8 @@ public sealed class Level200PulsarDiagnosticTests
         TempestGame game = new(
             startingProductionLevel: 200,
             random: new Random(1981),
-            startingLives: 20);
+            startingLives: 20,
+            enemyFiringOpportunityHz: 0.001);
         Level3WaveLedger ledger = game.CurrentLevel.Level3Ledger
             ?? throw new InvalidOperationException("Diagnostic Level 200 has no identity ledger.");
         VectorRenderer renderer = new(game, atariPresentationEnabled: true);

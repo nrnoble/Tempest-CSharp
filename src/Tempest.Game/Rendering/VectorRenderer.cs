@@ -22,6 +22,12 @@ public readonly record struct ResolvedTubePrimitive(
 	bool Visible,
 	string Reason);
 
+public readonly record struct PresentationTextVectorLine(
+	Vector2 Start,
+	Vector2 End,
+	Color Color,
+	string Text);
+
 /// <summary>
 /// Draws the simulation as Atari-style vector line art via Raylib. Depth convention: gameplay
 /// Height runs from 0 (far end of the tube) up to the configured depth (near rim), so every entity
@@ -170,6 +176,7 @@ public sealed class VectorRenderer
 	private readonly float? tubeVerticalOffsetOverride;
 	private readonly AtariHudCalibrationOptions hudCalibration;
 	private readonly Func<LeaderboardEntry> highScoreProvider;
+	private readonly bool portraitViewportBorderEnabled;
 	private readonly ExitZoomFocalCompensation exitZoomFocalCompensation = new();
 	private readonly Func<Vector2, float, Vector2> projectFocalOpeningPoint;
 	private readonly HashSet<int> legacyFallbackLevels = [];
@@ -224,7 +231,8 @@ public sealed class VectorRenderer
 		AtariHudCalibrationOptions? hudCalibration = null,
 		float? tubeDepthYGain = null,
 		Color? backgroundClearColor = null,
-		Func<LeaderboardEntry>? highScoreProvider = null)
+		Func<LeaderboardEntry>? highScoreProvider = null,
+		bool portraitViewportBorderEnabled = false)
 	{
 		ArgumentNullException.ThrowIfNull(game);
 		if (!double.IsFinite(gameOverDensityMultiplier) || gameOverDensityMultiplier <= 0)
@@ -313,6 +321,7 @@ public sealed class VectorRenderer
 		this.hudCalibration = resolvedHudCalibration;
 		this.highScoreProvider = highScoreProvider ??
 			(() => ArcadeLeaderboard.CreateFactoryDefaults().TopEntry);
+		this.portraitViewportBorderEnabled = portraitViewportBorderEnabled;
 		projectFocalOpeningPoint = ProjectFocalOpeningPoint;
 	}
 
@@ -689,7 +698,8 @@ public sealed class VectorRenderer
 					DrawPortraitPlaybackStatus(portraitStatus);
 				DrawDevelopmentPortraitCalibrationGuides(
 					(start, end, color) => Raylib.DrawLineV(start, end, color));
-				DrawPortraitViewportBorder();
+				DrawPortraitViewportBorder((rectangle, thickness, color) =>
+					Raylib.DrawRectangleLinesEx(rectangle, thickness, color));
 			}
 			beforeEndDrawing?.Invoke();
 			Raylib.EndDrawing();
@@ -759,8 +769,9 @@ public sealed class VectorRenderer
 		DrawGameOverVectorRecords((start, end, color) => Raylib.DrawLineV(start, end, color));
 		if (!experimentalPortrait)
 		{
-			DrawRechargeMessage((text, y, size, color) =>
-				DrawCenteredText(text, y, size, color, presentationMode));
+			foreach (PresentationTextVectorLine line in
+				RenderRechargeMessage(presentationMode))
+				Raylib.DrawLineV(line.Start, line.End, line.Color);
 			DrawHud(presentationMode);
 		}
 		if (!experimentalPortrait && playbackStatus is PlaybackOverlayStatus pausedStatus)
@@ -773,7 +784,8 @@ public sealed class VectorRenderer
 			DrawPortraitOverlays(playbackStatus);
 			DrawDevelopmentPortraitCalibrationGuides(
 				(start, end, color) => Raylib.DrawLineV(start, end, color));
-			DrawPortraitViewportBorder();
+			DrawPortraitViewportBorder((rectangle, thickness, color) =>
+				Raylib.DrawRectangleLinesEx(rectangle, thickness, color));
 		}
 		// Raylib reads the completed back buffer here; EndDrawing swaps it for presentation.
 		beforeEndDrawing?.Invoke();
@@ -808,8 +820,9 @@ public sealed class VectorRenderer
 		DrawGameOverMessage((start, end, color) => Raylib.DrawLineV(start, end, color),
 			new Vector2(DisplayConfiguration.PortraitLogicalWidth / 2f,
 				DisplayConfiguration.PortraitLogicalHeight / 2f));
-		DrawRechargeMessage((text, y, size, color) =>
-			DrawCenteredText(text, y, size, color, PresentationMode.ExperimentalPortrait));
+		foreach (PresentationTextVectorLine line in
+			RenderRechargeMessage(PresentationMode.ExperimentalPortrait))
+			Raylib.DrawLineV(line.Start, line.End, line.Color);
 		DrawHud(PresentationMode.ExperimentalPortrait);
 		if (playbackStatus is PlaybackOverlayStatus status)
 			DrawPlaybackPausedStatus(status.Boundary, status.DurationTicks,
@@ -821,11 +834,19 @@ public sealed class VectorRenderer
 		DrawPortraitDevelopmentDiagnostics();
 	}
 
-	private static void DrawPortraitViewportBorder() =>
-		Raylib.DrawRectangleLinesEx(
+	public bool PortraitViewportBorderEnabled => portraitViewportBorderEnabled;
+
+	public void DrawPortraitViewportBorder(
+		Action<Rectangle, float, Color> drawRectangleLines)
+	{
+		ArgumentNullException.ThrowIfNull(drawRectangleLines);
+		if (!portraitViewportBorderEnabled)
+			return;
+		drawRectangleLines(
 			DisplayConfiguration.PortraitViewport,
 			DisplayConfiguration.PortraitViewportBorderThickness,
 			PortraitViewportBorderColor);
+	}
 
 	private static void DrawPortraitPlaybackStatus(PlaybackOverlayStatus status)
 	{
@@ -896,6 +917,27 @@ public sealed class VectorRenderer
 		ArgumentNullException.ThrowIfNull(drawCenteredText);
 		if (game.State == LevelState.Approach)
 			drawCenteredText("SUPERZAPPER RECHARGE", 540, 20, Color.White);
+	}
+
+	public IReadOnlyList<PresentationTextVectorLine> RenderRechargeMessage(
+		PresentationMode presentationMode)
+	{
+		List<PresentationTextVectorLine> lines = [];
+		DrawRechargeMessage((text, y, size, color) =>
+		{
+			bool portrait = presentationMode == PresentationMode.ExperimentalPortrait;
+			float logicalWidth = portrait
+				? DisplayConfiguration.PortraitLogicalWidth
+				: DisplayConfiguration.LogicalWidth;
+			float scale = size * .11f;
+			float top = y + (portrait ? 120 : 0);
+			VectorFont.DrawCenteredText(
+				text,
+				new Vector2(logicalWidth / 2, top + 3.5f * scale),
+				scale,
+				(start, end) => lines.Add(new(start, end, color, text)));
+		});
+		return lines;
 	}
 
 	public Vector2 ProjectFuseballCenter(Fuseball fuseball)
@@ -1991,6 +2033,14 @@ public sealed class VectorRenderer
 
 	private void DrawPortraitDevelopmentDiagnostics()
 	{
+		foreach (PresentationTextVectorLine line in
+			RenderPortraitDevelopmentDiagnostics())
+			Raylib.DrawLineV(line.Start, line.End, line.Color);
+	}
+
+	public IReadOnlyList<PresentationTextVectorLine> RenderPortraitDevelopmentDiagnostics()
+	{
+		List<PresentationTextVectorLine> lines = [];
 		IReadOnlyList<string> waveLines = GetWaveHudLines();
 		for (int index = 0; index < waveLines.Count; index++)
 		{
@@ -2000,19 +2050,39 @@ public sealed class VectorRenderer
 					: Color.Gray;
 			int y = DisplayConfiguration.DevelopmentDiagnosticHostTop +
 				index * DisplayConfiguration.DevelopmentDiagnosticHostLineAdvance;
-			Raylib.DrawText(waveLines[index],
-				DisplayConfiguration.DevelopmentDiagnosticHostLeft, y, 18, color);
+			AddHostDiagnosticText(lines, waveLines[index], y, color);
 		}
 
 		if (game.Level2Test)
-			Raylib.DrawText("LEVEL 2 TEST - DEVELOPMENT ONLY",
-				DisplayConfiguration.DevelopmentDiagnosticHostLeft, 120, 16, Color.Gray);
+			AddHostDiagnosticText(lines, "LEVEL 2 TEST - DEVELOPMENT ONLY", 120, Color.Gray);
 		else if (game.Level3Test)
-			Raylib.DrawText("LEVEL 3 MIXED WAVE TEST - DEVELOPMENT ONLY",
-				DisplayConfiguration.DevelopmentDiagnosticHostLeft, 144, 16, Color.Gray);
+			AddHostDiagnosticText(lines, "LEVEL 3 MIXED WAVE TEST - DEVELOPMENT ONLY",
+				144, Color.Gray);
 		else if (game.Level3GeometryTest)
-			Raylib.DrawText("LEVEL 3 GEOMETRY DIAGNOSTIC - DEVELOPMENT ONLY",
-				DisplayConfiguration.DevelopmentDiagnosticHostLeft, 120, 16, Color.Gray);
+			AddHostDiagnosticText(lines, "LEVEL 3 GEOMETRY DIAGNOSTIC - DEVELOPMENT ONLY",
+				120, Color.Gray);
+
+		return lines;
+	}
+
+	private static void AddHostDiagnosticText(
+		List<PresentationTextVectorLine> lines,
+		string text,
+		int y,
+		Color color)
+	{
+		const float preferredScale = 2;
+		float availableWidth = DisplayConfiguration.PortraitViewportLeft -
+			DisplayConfiguration.DevelopmentDiagnosticHostLeft - 1;
+		float visibleWidth = VectorFont.GetVisibleRight(text);
+		float scale = visibleWidth == 0
+			? preferredScale
+			: MathF.Min(preferredScale, availableWidth / visibleWidth);
+		VectorFont.DrawText(
+			text,
+			new Vector2(DisplayConfiguration.DevelopmentDiagnosticHostLeft, y),
+			scale,
+			(start, end) => lines.Add(new(start, end, color, text)));
 	}
 
 	public IReadOnlyList<string> GetWaveHudLines()

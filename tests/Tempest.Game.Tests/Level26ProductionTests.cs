@@ -10,6 +10,8 @@ namespace Tempest.Game.Tests;
 [Collection("Level 2 tests")]
 public sealed class Level26ProductionTests
 {
+    private const double FixtureFiringOpportunityHz = 0.001;
+
     [Fact]
     public void ProductionIdentityUsesLevelTenPresentationAndCycleOnePalette()
     {
@@ -367,7 +369,8 @@ public sealed class Level26ProductionTests
     {
         ReentryRandom random = new();
         TempestGame game = new(startingProductionLevel: 26,
-            random: random, startingLives: 99);
+            random: random, startingLives: 99,
+            enemyFiringOpportunityHz: FixtureFiringOpportunityHz);
         Level level = game.CurrentLevel;
         Level3WaveLedger ledger = level.Level3Ledger!;
         List<Egg> eggs = GetPrivateList<Egg>(level, "eggs");

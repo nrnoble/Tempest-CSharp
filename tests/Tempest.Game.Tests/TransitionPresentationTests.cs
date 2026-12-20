@@ -283,6 +283,18 @@ public sealed class TransitionPresentationTests
             Assert.InRange(message.Y, 500, DisplayConfiguration.LogicalHeight - message.Size);
             Assert.Equal(20, message.Size);
             Assert.Equal(Color.White, message.Color);
+            PresentationTextVectorLine[] vectorMessage =
+                renderer.RenderRechargeMessage(PresentationMode.ExperimentalPortrait).ToArray();
+            Assert.NotEmpty(vectorMessage);
+            Assert.All(vectorMessage, line =>
+            {
+                Assert.Equal("SUPERZAPPER RECHARGE", line.Text);
+                Assert.Equal(Color.White, line.Color);
+                Assert.InRange(line.Start.X, 0, DisplayConfiguration.PortraitLogicalWidth);
+                Assert.InRange(line.End.X, 0, DisplayConfiguration.PortraitLogicalWidth);
+                Assert.InRange(line.Start.Y, 655, 680);
+                Assert.InRange(line.End.Y, 655, 680);
+            });
             Assert.Empty(renderer.GetWaveHudLines());
             AssertPlayerAttachedToRim(game, renderer);
             playerMoved |= initialPlayer != (game.Player.EdgeIndex, game.Player.EdgePosition);

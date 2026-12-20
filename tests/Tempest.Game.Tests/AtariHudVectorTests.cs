@@ -383,6 +383,40 @@ public sealed class AtariHudVectorTests
 	}
 
 	[Fact]
+	public void PortraitDevelopmentDiagnosticsUseVectorLetteringOutsideViewport()
+	{
+		TempestGame game = new(tankerTest: true);
+		VectorRenderer renderer = new(game);
+
+		IReadOnlyList<PresentationTextVectorLine> lines =
+			renderer.RenderPortraitDevelopmentDiagnostics();
+		IReadOnlyList<string> expectedText = renderer.GetWaveHudLines();
+
+		Assert.NotEmpty(lines);
+		Assert.Equal(expectedText, lines.Select(line => line.Text).Distinct());
+		Assert.All(lines, line =>
+		{
+			Assert.True(line.Start.X >=
+				DisplayConfiguration.DevelopmentDiagnosticHostLeft);
+			Assert.True(line.End.X >=
+				DisplayConfiguration.DevelopmentDiagnosticHostLeft);
+			Assert.True(line.Start.X <
+				DisplayConfiguration.PortraitViewportLeft);
+			Assert.True(line.End.X <
+				DisplayConfiguration.PortraitViewportLeft);
+		});
+		Assert.All(
+			lines.Where(line => line.Text.StartsWith("ORIGINAL ", StringComparison.Ordinal)),
+			line => Assert.Equal(Color.Red, line.Color));
+		Assert.All(
+			lines.Where(line => line.Text.StartsWith("CARGO ", StringComparison.Ordinal)),
+			line => Assert.Equal(Color.Magenta, line.Color));
+		Assert.All(
+			lines.Where(line => line.Text.StartsWith("ACTIVE ", StringComparison.Ordinal)),
+			line => Assert.Equal(Color.Gray, line.Color));
+	}
+
+	[Fact]
 	public void OmittedHudCalibrationPreservesEveryRefinedDefault()
 	{
 		AtariHudCalibrationOptions calibration = new();

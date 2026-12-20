@@ -1190,7 +1190,10 @@ public sealed class HeadlessPlayerMilestone4Tests
                 "A",
                 "EnemyFiringOpportunityHz",
                 "27.34375",
-                scenario => scenario);
+                scenario => scenario with
+                {
+                    EnemyFiringOpportunityHz = 27.34375
+                });
         AdaptiveABVariant variantB =
             new(
                 "B",

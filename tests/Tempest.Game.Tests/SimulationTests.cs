@@ -3711,7 +3711,8 @@ public sealed class SimulationTests
     [Fact]
     public void ProductionLifeResetClearsBulletsAndRearmsFreshFlipper()
     {
-        TempestGame game = new(random: new BulletRandom(1, [76, 1]));
+        TempestGame game = new(random: new BulletRandom(1, [76, 1]),
+            enemyFiringOpportunityHz: 27.34375);
         MakeReady(game.Eggs[0], game.CurrentLevel);
         game.RunOneStep();
         Flipper previous = Assert.Single(game.Flippers);

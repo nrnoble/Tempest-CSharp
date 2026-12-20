@@ -662,6 +662,12 @@ bursts were introduced.
   second-pass presentation, and intentional white highlighting of the current
   qualifying score. No functional leaderboard problems remain. Dates beside
   scores are deferred.
+- **PRESENTATION / MANUAL ACCEPTANCE — PASS (2026-12-20):** The current green
+  leaderboard score uses the accepted gameplay-score geometry, size, and
+  placement. `SUPERZAPPER RECHARGE` and left-side development diagnostics use
+  Tempest vector lettering, and the blue gameplay viewport border is disabled
+  by default. These are accepted presentation decisions; the left-side
+  diagnostics remain development-only.
 - **HUD / MANUAL ACCEPTANCE — PASS:** The dynamic high score and initials now
   come from the active leaderboard. The rightmost high-score digit aligns with
   the current level number, visible spacing precedes initials, the active score
@@ -823,6 +829,17 @@ Actual-production presentation tests that read mutable process-global
 collection `Level 2 tests`. Preserve their output oracles; serialization
 prevents cross-test projection-state interference without changing production
 behavior.
+
+The 2026-12-20 automated test-suite maintenance corrected 23 previously
+failing tests without changing production gameplay. Artifact-generating tests
+use isolated temporary directories, cadence-sensitive historical fixtures
+declare their required cadence, A/B variants remain distinct, and the Level
+200 HUD assertion matches accepted formatting. The 0.001-Hz values are
+test-only fixture isolation, not arcade or production timing. The prior
+current-worktree Release baseline passed 3,050 tests with zero failures or
+skips. This closeout preserves the protected artifact safeguards and does not
+claim the maintenance baseline is fully committed when corrections remain
+inside unrelated untracked work.
 
 The Egg feature demonstrated this clearly: an early implementation passed its test suite but initially produced no visible Eggs in the running game because runtime integration still required correction.
 

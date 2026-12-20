@@ -80,6 +80,94 @@ public sealed class LeaderboardRenderingTests
     }
 
     [Fact]
+    public void EnteredScoreUsesAcceptedGameplayDigitGeometryScaleAndAnchor()
+    {
+        LeaderboardScreenModel model = new(
+            LeaderboardScreenPhase.Display,
+            ArcadeLeaderboard.CreateFactoryDefaults(),
+            null,
+            0,
+            "   ",
+            0);
+        AtariHudCalibrationOptions calibration = new();
+        AtariHudLine[] expected = AtariHudVector.RenderGameplayScore(
+            0,
+            calibration.ResolvedScoreRight,
+            134 + AtariHudVector.DigitHeight * calibration.ResolvedScoreScale,
+            calibration.ResolvedScoreScale,
+            AtariHudVector.ScoreColor).ToArray();
+
+        LeaderboardVectorLine[] actual = LeaderboardVectorRenderer.Render(model)
+            .Where(line => line.Text == "0")
+            .ToArray();
+
+        Assert.NotEmpty(actual);
+        Assert.Equal(expected.Length, actual.Length);
+        for (int index = 0; index < expected.Length; index++)
+        {
+            Assert.Equal(expected[index].Start, actual[index].Start);
+            Assert.Equal(expected[index].End, actual[index].End);
+            Assert.Equal(expected[index].Color, actual[index].Color);
+        }
+        Assert.Equal(calibration.ResolvedScoreRight,
+            actual.Max(line => MathF.Max(line.Start.X, line.End.X)), precision: 3);
+    }
+
+    [Fact]
+    public void DisplayAndInitialsEntryKeepSameEnteredScorePresentationAndRows()
+    {
+        ArcadeLeaderboard original = ArcadeLeaderboard.CreateFactoryDefaults();
+        Assert.True(original.TryInsert(141_925, "NRN",
+            out ArcadeLeaderboard leaderboard, out int rank));
+        LeaderboardScreenModel display = new(
+            LeaderboardScreenPhase.Display,
+            leaderboard,
+            null,
+            0,
+            "   ",
+            141_925);
+        LeaderboardScreenModel initials = display with
+        {
+            Phase = LeaderboardScreenPhase.EnteringInitials,
+            HighlightedRank = rank,
+            CursorIndex = 0,
+            Initials = "NRN"
+        };
+        LeaderboardVectorLine[] displayLines =
+            LeaderboardVectorRenderer.Render(display).ToArray();
+        LeaderboardVectorLine[] initialsLines =
+            LeaderboardVectorRenderer.Render(initials).ToArray();
+
+        Assert.Equal(
+            displayLines.Where(line =>
+                line.Text == "141925" && line.Color == AtariHudVector.ScoreColor),
+            initialsLines.Where(line =>
+                line.Text == "141925" && line.Color == AtariHudVector.ScoreColor));
+        for (int index = 0; index < ArcadeLeaderboard.Capacity; index++)
+        {
+            LeaderboardEntry entry = leaderboard.Entries[index];
+            bool selected = index == rank;
+            LeaderboardVectorLine[] expectedRow =
+                LeaderboardVectorRenderer.RenderPresentationRow(
+                    index, entry.Score, entry.Initials, selected).ToArray();
+            Color expectedRankColor = selected ? Color.White : Color.Blue;
+            float rowTop = 274 + index * 28;
+            LeaderboardVectorLine[] actualRow = initialsLines
+                .Where(line =>
+                    line.Color == expectedRankColor &&
+                    MathF.Max(line.Start.Y, line.End.Y) >= rowTop &&
+                    MathF.Min(line.Start.Y, line.End.Y) <= rowTop + 16 &&
+                    (line.Text == $"{index + 1}." ||
+                     line.Text == entry.Initials ||
+                     line.Text == entry.Score.ToString(
+                         System.Globalization.CultureInfo.InvariantCulture)))
+                .ToArray();
+
+            Assert.Equal(expectedRow, actualRow);
+        }
+    }
+
+    [Fact]
     public void InitialsEntryHighlightsQualifyingRowAndCurrentCharacter()
     {
         ArcadeLeaderboard original = ArcadeLeaderboard.CreateFactoryDefaults();

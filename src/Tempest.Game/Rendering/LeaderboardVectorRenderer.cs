@@ -16,6 +16,7 @@ public static class LeaderboardVectorRenderer
     private const float RowStartY = 274;
     private const float RowAdvance = 28;
     private const float RowScale = 2.2f;
+    private const float EnteredScoreTopY = 134;
     private const float RankStartX = 208;
     private const float InitialsStartX = 240;
     private const float ScoreStartX = 310;
@@ -45,8 +46,22 @@ public static class LeaderboardVectorRenderer
         AddCentered(lines, $"{new string(AtariHudVector.FormatFixedSixPositionScore(highScore.Score))} {highScore.Initials}",
             new Vector2(DisplayConfiguration.PortraitLogicalWidth / 2f, 120), 2.05f,
             InformationColor);
-        AddText(lines, model.EnteredScore.ToString(CultureInfo.InvariantCulture),
-            new Vector2(125, 134), 2.0f, InformationColor);
+        AtariHudCalibrationOptions gameplayScoreDefaults = new();
+        float enteredScoreBaselineY = EnteredScoreTopY +
+            AtariHudVector.DigitHeight * gameplayScoreDefaults.ResolvedScoreScale;
+        foreach (AtariHudLine line in AtariHudVector.RenderGameplayScore(
+            model.EnteredScore,
+            gameplayScoreDefaults.ResolvedScoreRight,
+            enteredScoreBaselineY,
+            gameplayScoreDefaults.ResolvedScoreScale,
+            AtariHudVector.ScoreColor))
+        {
+            lines.Add(new LeaderboardVectorLine(
+                line.Start,
+                line.End,
+                line.Color,
+                AtariHudVector.FormatGameplayScore(model.EnteredScore)));
+        }
         AddCentered(lines, "PRESS START",
             new Vector2(DisplayConfiguration.PortraitLogicalWidth / 2f, 157), 2.1f,
             TitleColor);

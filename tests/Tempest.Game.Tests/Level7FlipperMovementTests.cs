@@ -227,7 +227,8 @@ public sealed class Level7FlipperMovementTests
     public void DeepPlayerShotCargoUsesProgramAndDeathReconstructsItAsGenericSupplyWithoutOldRouteState()
     {
         TempestGame game = new(level7Test: true,
-            random: new Level7TankerSelectionRandom());
+            random: new Level7TankerSelectionRandom(),
+            enemyFiringOpportunityHz: 27.34375);
         Egg[] firstEntries = game.Eggs.Take(3).ToArray();
         foreach (Egg original in firstEntries.Take(2))
             MakeReady(original, game.CurrentLevel);

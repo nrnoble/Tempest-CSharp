@@ -691,6 +691,28 @@ or UNRESOLVED.
   persistence, accepted second-pass visual presentation, and intentional
   white highlighting. No functional leaderboard problems remain. Optional
   dates beside entries remain deferred.
+- **PRESENTATION DECISIONS / MANUAL ACCEPTANCE — PASS (2026-12-20):** The
+  current green leaderboard score matches the accepted gameplay score's
+  vector geometry, scale, and placement. `SUPERZAPPER RECHARGE` uses Tempest
+  vector lettering. Development-only left-side diagnostics also use that
+  lettering without changing their values or positions. The blue gameplay
+  viewport border is disabled by default; explicit diagnostic construction
+  may enable it. Gameplay, simulation timing, and scoring were unchanged.
+
+### Automated test-suite maintenance (2026-12-20)
+
+- **TEST-ONLY FIXTURE BEHAVIOR:** Historical deterministic fixtures explicitly
+  select the cadence they require. The 0.001-Hz cases isolate legacy
+  no-shared-firing fixtures and are not arcade, production, or presentation
+  timing values.
+- **DEVELOPMENT-ONLY SAFEGUARD:** Artifact-generating tests use unique temporary
+  directories and constrained cleanup instead of overwriting protected
+  recordings or AI artifacts. Meaningful assertions remain unchanged.
+- **VALIDATION BASELINE:** The accepted maintenance work corrected 23
+  historical failures, and the completed current-worktree Release suite passed
+  3,050 tests with zero failures and zero skips. No production gameplay
+  behavior changed. A closeout may identify that some maintenance corrections
+  remain uncommitted when they reside in unrelated untracked files.
 
 ### Attract mode (manually accepted 2026-12-19)
 

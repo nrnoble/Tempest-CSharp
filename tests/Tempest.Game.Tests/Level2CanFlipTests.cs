@@ -463,7 +463,8 @@ public sealed class Level2CanFlipTests
     public void LastSafePivotTickShotWinsOrDeathKeepsCanonicalRenderableState(bool bullets, bool shoot)
     {
         RecordingRandom random = new();
-        TempestGame game = new(level2Test: true, enemyBulletsTest: bullets, random: random);
+        TempestGame game = new(level2Test: true, enemyBulletsTest: bullets, random: random,
+            enemyFiringOpportunityHz: 27.34375);
         MakeReady(game.Eggs[0], game.CurrentLevel);
         game.RunOneStep();
         Flipper flipper = Assert.Single(game.Flippers);

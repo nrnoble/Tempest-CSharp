@@ -808,7 +808,8 @@ public sealed class Level3MixedWaveTests
     [Fact]
     public void ConsecutiveOrdinaryDeathsConserveSeveralCarriersCargoEggsAndReentryReserve()
     {
-        TempestGame game = CreateArtificialMultiCarrierGame();
+        TempestGame game = CreateArtificialMultiCarrierGame(
+            enemyFiringOpportunityHz: 27.34375);
         Assert.False(game.EnemyBulletsTest);
         Level level = game.CurrentLevel;
         Level3WaveLedger ledger = level.Level3Ledger!;
@@ -2056,7 +2057,10 @@ public sealed class Level3MixedWaveTests
         game.Player.Move(movement, laneCount);
     }
 
-    private static TempestGame CreateArtificialMultiCarrierGame(bool includeEnemyBullets = false)
+    private static TempestGame CreateArtificialMultiCarrierGame(
+        bool includeEnemyBullets = false,
+        double enemyFiringOpportunityHz =
+            EnemyFiringOpportunityScheduler.DefaultOpportunityHz)
     {
         BoundedCompositionRandom random = new(maximumCalls: 5000, variedLanes: true);
         // This copied configuration is an artificial multi-carrier lifecycle fixture, not the
@@ -2066,7 +2070,8 @@ public sealed class Level3MixedWaveTests
             spikerDevelopmentWave: false,
             random: random,
             enemyBulletsTest: includeEnemyBullets,
-            startingConfiguration: fixtureConfiguration);
+            startingConfiguration: fixtureConfiguration,
+            enemyFiringOpportunityHz: enemyFiringOpportunityHz);
         for (int tick = 0; tick < 200; tick++)
         {
             if (includeEnemyBullets)

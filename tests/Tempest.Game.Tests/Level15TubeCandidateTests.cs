@@ -9,6 +9,9 @@ namespace Tempest.Game.Tests;
 
 public sealed class Level15TubeCandidateTests
 {
+    // These legacy fixed-seed fixtures predate shared production enemy firing.
+    private const double FixtureFiringOpportunityHz = 0.001;
+
     [Fact]
     public void StartingSpikesUseTheLevelFifteenRomAlongCoordinateTranslation()
     {
@@ -55,7 +58,9 @@ public sealed class Level15TubeCandidateTests
     [Fact]
     public void SeededDirectStartCandidateWaveConservesEveryIdentityBeyondStartup()
     {
-        TempestGame game = new(LevelConfiguration.Level15Production, random: new Random(4));
+        TempestGame game = new(LevelConfiguration.Level15Production,
+            random: new Random(4),
+            enemyFiringOpportunityHz: FixtureFiringOpportunityHz);
         Level3WaveLedger ledger = game.CurrentLevel.Level3Ledger!;
         for (int tick = 0; tick < 126; tick++)
             game.RunOneStep();
@@ -99,7 +104,9 @@ public sealed class Level15TubeCandidateTests
     [Fact]
     public void DirectFuseballZapResolvesItsOriginalIdentity()
     {
-        TempestGame game = new(LevelConfiguration.Level15Production, random: new Random(4));
+        TempestGame game = new(LevelConfiguration.Level15Production,
+            random: new Random(4),
+            enemyFiringOpportunityHz: FixtureFiringOpportunityHz);
         for (int tick = 0; tick < 127; tick++)
             game.RunOneStep();
 
@@ -161,7 +168,9 @@ public sealed class Level15TubeCandidateTests
     [Fact]
     public void DirectFuseballReconstructsAsTheSameGenericOriginalAfterDeath()
     {
-        TempestGame game = new(LevelConfiguration.Level15Production, random: new Random(4));
+        TempestGame game = new(LevelConfiguration.Level15Production,
+            random: new Random(4),
+            enemyFiringOpportunityHz: FixtureFiringOpportunityHz);
         for (int tick = 0; tick < 127; tick++)
             game.RunOneStep();
         Level3WaveLedger ledger = game.CurrentLevel.Level3Ledger!;
@@ -186,7 +195,9 @@ public sealed class Level15TubeCandidateTests
     [Fact]
     public void DirectFuseballShotResolvesItsOriginalIdentity()
     {
-        TempestGame game = new(LevelConfiguration.Level15Production, random: new Random(4));
+        TempestGame game = new(LevelConfiguration.Level15Production,
+            random: new Random(4),
+            enemyFiringOpportunityHz: FixtureFiringOpportunityHz);
         for (int tick = 0; tick < 127; tick++)
             game.RunOneStep();
         Fuseball fuseball = Assert.Single(game.Fuseballs);
