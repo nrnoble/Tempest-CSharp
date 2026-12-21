@@ -149,6 +149,7 @@ public sealed class TempestGame
         ? DeathPresentation.EnemyRetractionProgress
         : 0;
     public ScoreSystem Score { get; }
+    public BonusLifeTubeColorAnimation BonusLifeTubeColorAnimation { get; } = new();
     public StartingLevelCompletionBonus? StartingLevelCompletionBonus =>
         startingLevelCompletionBonus;
     public SuperZapperSystem SuperZapper { get; } = new();
@@ -819,6 +820,7 @@ public sealed class TempestGame
     public void RunOneStep(PlayerInput input = default, bool restartPressed = false)
     {
         simulationUpdate++;
+        BonusLifeTubeColorAnimation.AdvanceDisplayStep();
         pulsarSafeCycleStartsNow = false;
         enemyShotAnimationSteps =
             (enemyShotAnimationSteps + 1) %
@@ -965,6 +967,7 @@ public sealed class TempestGame
     {
         startingLevelCompletionBonus?.Expire();
         simulationUpdate = 0;
+        BonusLifeTubeColorAnimation.Reset();
         Score.Reset();
         Player.Lives = startingLives;
         InitializeFreshWave(naturalProgressionEnabled
@@ -979,6 +982,8 @@ public sealed class TempestGame
         {
             Player.Lives += count;
         }
+        audioEvents.Play(AudioEvent.BonusLife);
+        BonusLifeTubeColorAnimation.Restart();
     }
 
     // Fresh initialization installs a new Level; life reconstruction deliberately retains it.
@@ -4986,8 +4991,16 @@ public sealed class TempestGame
 
     private void CompleteSuccessfulExit()
     {
-        startingLevelCompletionBonus?.AwardIfApplicable(
-            CurrentLevel.Configuration.DisplayedLevel, Score);
+        if (startingLevelCompletionBonus?.AwardIfApplicable(
+                CurrentLevel.Configuration.DisplayedLevel, Score) == true &&
+            startingLevelCompletionBonus.StartingLevel > 1)
+        {
+            checked
+            {
+                Player.Lives++;
+            }
+            audioEvents.Play(AudioEvent.BonusLife);
+        }
         // Wave clear only starts travel; production progression commits after successful travel.
         if (CurrentLevel.Configuration.IsTerminalDiagnostic)
         {

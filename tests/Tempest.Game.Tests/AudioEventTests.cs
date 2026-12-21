@@ -207,7 +207,7 @@ public sealed class AudioEventTests
     }
 
     [Fact]
-    public void ExitAndApproachTransitionsPlayOnceAndBonusLifeRemainsDeferred()
+    public void ExitAndApproachTransitionsPlayOnceAndBonusScoringStillAwards()
     {
         RecordingAudioEvents audio = new();
         TempestGame game = new(audioEvents: audio);
@@ -229,8 +229,9 @@ public sealed class AudioEventTests
         Assert.Equal(1, audio.Count(AudioEvent.ZoomIn));
         int livesBeforeBonusThreshold = game.Player.Lives;
         game.Score.Add(100_000);
-        Assert.Equal(livesBeforeBonusThreshold, game.Player.Lives);
-        Assert.Equal(0, audio.Count(AudioEvent.BonusLife));
+        Assert.Equal(livesBeforeBonusThreshold + 5, game.Player.Lives);
+        Assert.Equal(1, audio.Count(AudioEvent.BonusLife));
+        Assert.True(game.BonusLifeTubeColorAnimation.IsActive);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Reflection;
 using Tempest.Game.AttractMode;
+using Tempest.Game.Gameplay;
 using Tempest.Game.Levels;
 using Tempest.Game.Systems;
 using Xunit;
@@ -388,12 +389,14 @@ public sealed class StartingLevelSelectionTests
 		CompleteSuccessfulExit(game);
 
 		Assert.Equal(55_000, game.Score.Score);
+		Assert.Equal(4, game.Player.Lives);
 		Assert.False(bonus.IsPending);
 		Assert.True(bonus.IsAwarded);
 		Assert.Equal(10, game.CurrentLevel.Configuration.DisplayedLevel);
 
 		CompleteSuccessfulExit(game);
 		Assert.Equal(55_000, game.Score.Score);
+		Assert.Equal(4, game.Player.Lives);
 	}
 
 	[Fact]
@@ -439,6 +442,7 @@ public sealed class StartingLevelSelectionTests
 
 		Assert.True(bonus.IsAwarded);
 		Assert.Equal(0, game.Score.Score);
+		Assert.Equal(Player.DefaultStartingLives, game.Player.Lives);
 		Assert.Equal(2, game.CurrentLevel.Configuration.DisplayedLevel);
 	}
 

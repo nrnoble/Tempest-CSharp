@@ -1534,6 +1534,9 @@ public sealed class VectorRenderer
 		Color tubeColor = CyclePaletteResolver.ResolveTubeColor(
 			configuration.EffectivePresentationLevel);
 		Color railColor = ResolveSuperZapperRailColor();
+		bool animateBonusLifeColors =
+			game.BonusLifeTubeColorAnimation.IsActive &&
+			game.SuperZapper.FlashTicksRemaining == 0;
 		int playerLane = game.Player.EdgeIndex;
 		int nextPlayerLaneBoundary = game.CurrentLevel.NextEdge(playerLane);
 		bool highlightPlayerLane = ShouldHighlightPlayerLane;
@@ -1547,10 +1550,13 @@ public sealed class VectorRenderer
 			bool suppressOrdinary = configuration.SuppressOrdinaryTubeWireframe &&
 				!playerLaneBoundary &&
 				railColor == tubeColor;
+			Color ordinaryRailColor = animateBonusLifeColors
+				? game.BonusLifeTubeColorAnimation.ResolveBoundaryColor(i)
+				: railColor;
 			resolved.Add(new ResolvedTubePrimitive(
 				TubePrimitiveKind.LongitudinalBoundary,
 				i, -1,
-				playerLaneBoundary ? playerLaneColor : railColor,
+				playerLaneBoundary ? playerLaneColor : ordinaryRailColor,
 				!suppressOrdinary,
 				suppressOrdinary
 					? "Ordinary suppressed wireframe"
@@ -1563,9 +1569,12 @@ public sealed class VectorRenderer
 		{
 			int next = game.CurrentLevel.NextEdge(i);
 			bool pulsingLane = IsPulsingLane(i);
+			Color animatedLaneColor = animateBonusLifeColors
+				? game.BonusLifeTubeColorAnimation.ResolveBoundaryColor(i)
+				: tubeColor;
 			resolved.Add(new ResolvedTubePrimitive(
 				TubePrimitiveKind.OuterRimConnector,
-				i, next, tubeColor,
+				i, next, animatedLaneColor,
 				!pulsingLane &&
 				!configuration.SuppressOrdinaryTubeWireframe,
 				pulsingLane
@@ -1573,7 +1582,7 @@ public sealed class VectorRenderer
 					: "Ordinary outer rim connector"));
 			resolved.Add(new ResolvedTubePrimitive(
 				TubePrimitiveKind.DeepRimConnector,
-				i, next, tubeColor,
+				i, next, animatedLaneColor,
 				!configuration.SuppressOrdinaryTubeWireframe,
 				"Ordinary deep rim connector"));
 		}

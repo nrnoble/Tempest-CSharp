@@ -16,14 +16,15 @@ public sealed class StartingLevelCompletionBonus
 	public bool IsExpired { get; private set; }
 	public bool IsPending => !IsAwarded && !IsExpired;
 
-	internal void AwardIfApplicable(int completedLevel, ScoreSystem score)
+	internal bool AwardIfApplicable(int completedLevel, ScoreSystem score)
 	{
 		ArgumentNullException.ThrowIfNull(score);
 		if (!IsPending || completedLevel != StartingLevel)
-			return;
+			return false;
 
 		IsAwarded = true;
-		score.Add(Points);
+		score.Add(Points, ScoreAwardSource.StartingLevelCompletionBonus);
+		return true;
 	}
 
 	internal void Expire() => IsExpired = true;

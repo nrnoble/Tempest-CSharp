@@ -4,6 +4,7 @@ using System.Text.Json;
 using Raylib_cs;
 using Tempest.Game.AttractMode;
 using Tempest.Game.Debug;
+using Tempest.Game.Gameplay;
 using Tempest.Game.Levels;
 using Tempest.Game.Leaderboard;
 using Tempest.Game.Rendering;
@@ -123,6 +124,28 @@ public sealed class BonusLifeTests
     }
 
     [Fact]
+    public void ThresholdAwardEventPlaysOneSoundAndRestartsOneAnimation()
+    {
+        RecordingAudioEvents audio = new();
+        TempestGame game = new(audioEvents: audio, bonusLifeInterval: 20_000);
+
+        game.Score.Add(60_000);
+        Assert.Equal(6, game.Player.Lives);
+        Assert.Equal(1, audio.Count(AudioEvent.BonusLife));
+        Assert.Equal(BonusLifeTubeColorAnimation.DurationTicks,
+            game.BonusLifeTubeColorAnimation.TicksRemaining);
+
+        game.RunOneStep();
+        game.RunOneStep();
+        game.Score.Add(20_000);
+
+        Assert.Equal(7, game.Player.Lives);
+        Assert.Equal(2, audio.Count(AudioEvent.BonusLife));
+        Assert.Equal(BonusLifeTubeColorAnimation.DurationTicks,
+            game.BonusLifeTubeColorAnimation.TicksRemaining);
+    }
+
+    [Fact]
     public void DisabledBonusLivesPreserveOrdinaryScoreAndLifeLifecycle()
     {
         TempestGame game = new(startingLives: 2, bonusLifeInterval: 0);
@@ -214,22 +237,120 @@ public sealed class BonusLifeTests
     }
 
     [Fact]
-    public void StartingLevelCompletionBonusUsesTheSameImmediateAwards()
+    public void StartingLevelCompletionBonusSkipsThresholdLivesAndAwardsOneSpecialLife()
     {
+        RecordingAudioEvents audio = new();
+        StartingLevelCompletionBonus bonus = new(9, 600_000);
+        TempestGame game = new(
+            startingProductionLevel: 9,
+            startingLevelCompletionBonus: bonus,
+            bonusLifeInterval: 20_000,
+            audioEvents: audio,
+            startingScore: 15_000);
+
+        CompleteSuccessfulExit(game);
+
+        Assert.Equal(615_000, game.Score.Score);
+        Assert.Equal(4, game.Player.Lives);
+        Assert.True(bonus.IsAwarded);
+        Assert.Equal(1, audio.Count(AudioEvent.BonusLife));
+        Assert.False(game.BonusLifeTubeColorAnimation.IsActive);
+
+        game.Score.Add(4_999);
+        Assert.Equal(4, game.Player.Lives);
+        game.Score.Add(1);
+        Assert.Equal(5, game.Player.Lives);
+        Assert.Equal(2, audio.Count(AudioEvent.BonusLife));
+        Assert.True(game.BonusLifeTubeColorAnimation.IsActive);
+
+        CompleteSuccessfulExit(game);
+        Assert.Equal(5, game.Player.Lives);
+    }
+
+    [Fact]
+    public void ExactThresholdCompletionBonusAdvancesPastItsThreshold()
+    {
+        StartingLevelCompletionBonus bonus = new(9, 600_000);
+        TempestGame game = new(
+            startingProductionLevel: 9,
+            startingLevelCompletionBonus: bonus,
+            bonusLifeInterval: 20_000,
+            startingScore: 20_000);
+
+        CompleteSuccessfulExit(game);
+        Assert.Equal(620_000, game.Score.Score);
+        Assert.Equal(4, game.Player.Lives);
+
+        game.Score.Add(19_999);
+        Assert.Equal(4, game.Player.Lives);
+        game.Score.Add(1);
+        Assert.Equal(5, game.Player.Lives);
+    }
+
+    [Fact]
+    public void LevelOneCompletionPointsDoNotEmitBonusPresentation()
+    {
+        RecordingAudioEvents audio = new();
+        StartingLevelCompletionBonus bonus = new(1, 100_000);
+        TempestGame game = new(
+            startingLevelCompletionBonus: bonus,
+            audioEvents: audio);
+
+        CompleteSuccessfulExit(game);
+
+        Assert.Equal(100_000, game.Score.Score);
+        Assert.Equal(Player.DefaultStartingLives, game.Player.Lives);
+        Assert.Equal(0, audio.Count(AudioEvent.BonusLife));
+        Assert.False(game.BonusLifeTubeColorAnimation.IsActive);
+    }
+
+    [Fact]
+    public void SpecialCompletionLifeStillAwardsWhenThresholdLivesAreDisabled()
+    {
+        RecordingAudioEvents audio = new();
         StartingLevelCompletionBonus bonus = new(9, 54_000);
         TempestGame game = new(
             startingProductionLevel: 9,
             startingLevelCompletionBonus: bonus,
+            bonusLifeInterval: BonusLifeConfiguration.Disabled,
+            audioEvents: audio);
+
+        CompleteSuccessfulExit(game);
+
+        Assert.Equal(54_000, game.Score.Score);
+        Assert.Equal(4, game.Player.Lives);
+        Assert.Equal(1, audio.Count(AudioEvent.BonusLife));
+        Assert.False(game.BonusLifeTubeColorAnimation.IsActive);
+        CompleteSuccessfulExit(game);
+        Assert.Equal(4, game.Player.Lives);
+        Assert.Equal(1, audio.Count(AudioEvent.BonusLife));
+    }
+
+    [Fact]
+    public void StartingLevelOrdinaryScoringRemainsEligible()
+    {
+        StartingLevelCompletionBonus bonus = new(9, 600_000);
+        TempestGame game = new(
+            startingProductionLevel: 9,
+            startingLevelCompletionBonus: bonus,
             bonusLifeInterval: 20_000);
-        game.Score.Add(1_000);
 
-        CompleteSuccessfulExit(game);
+        game.Score.Add(20_000);
 
-        Assert.Equal(55_000, game.Score.Score);
-        Assert.Equal(5, game.Player.Lives);
-        Assert.True(bonus.IsAwarded);
-        CompleteSuccessfulExit(game);
-        Assert.Equal(5, game.Player.Lives);
+        Assert.Equal(4, game.Player.Lives);
+        Assert.True(bonus.IsPending);
+    }
+
+    [Fact]
+    public void CompletionBonusSourceOnlyMovesTheThresholdBaseline()
+    {
+        ScoreSystem score = new(15_000, 20_000, _ =>
+            throw new Xunit.Sdk.XunitException(
+                "Completion bonus points must not award threshold lives."));
+
+        score.Add(600_000, ScoreAwardSource.StartingLevelCompletionBonus);
+
+        Assert.Equal(615_000, score.Score);
     }
 
     [Fact]
@@ -347,6 +468,84 @@ public sealed class BonusLifeTests
         }
     }
 
+    [Fact]
+    public void BonusAnimationChangesLaneColorsOnlyAndRestoresNormalPalette()
+    {
+        TempestGame game = new();
+        VectorRenderer renderer = new(game);
+        List<(Vector2 Start, Vector2 End, Color Color)> normal = [];
+        renderer.DrawTube((start, end, color) =>
+            normal.Add((start, end, color)));
+
+        game.Score.Add(20_000);
+        List<(Vector2 Start, Vector2 End, Color Color)> animated = [];
+        renderer.DrawTube((start, end, color) =>
+            animated.Add((start, end, color)));
+
+        Assert.Equal(normal.Select(line => (line.Start, line.End)),
+            animated.Select(line => (line.Start, line.End)));
+        Assert.NotEqual(normal.Select(line => line.Color),
+            animated.Select(line => line.Color));
+
+        for (int tick = 0; tick < BonusLifeTubeColorAnimation.DurationTicks; tick++)
+            game.RunOneStep();
+        Assert.False(game.BonusLifeTubeColorAnimation.IsActive);
+        List<(Vector2 Start, Vector2 End, Color Color)> restored = [];
+        renderer.DrawTube((start, end, color) =>
+            restored.Add((start, end, color)));
+
+        Assert.Equal(normal, restored);
+    }
+
+    [Fact]
+    public void BonusAnimationRunsWithoutStoppingGameplay()
+    {
+        TempestGame game = new();
+        int originalLane = game.Player.EdgeIndex;
+        game.Score.Add(20_000);
+
+        game.RunOneStep(new PlayerInput(
+            Fire: true, MouseDeltaX: 80, Left: false, Right: false));
+
+        Assert.NotEqual(originalLane, game.Player.EdgeIndex);
+        Assert.Single(game.Shots);
+        Assert.Equal(BonusLifeTubeColorAnimation.DurationTicks - 1,
+            game.BonusLifeTubeColorAnimation.TicksRemaining);
+    }
+
+    [Fact]
+    public void BonusAnimationHoldsEachColorStateForTwoTicks()
+    {
+        BonusLifeTubeColorAnimation animation = new();
+        animation.Restart();
+        Color first = animation.ResolveBoundaryColor(0);
+        Color last = animation.ResolveBoundaryColor(15);
+
+        animation.AdvanceDisplayStep();
+        Assert.Equal(first, animation.ResolveBoundaryColor(0));
+        animation.AdvanceDisplayStep();
+
+        Assert.Equal(last, animation.ResolveBoundaryColor(0));
+    }
+
+    [Fact]
+    public void BonusSoundSynthesisProducesBoundedValidPcmAndWav()
+    {
+        short[] pcm = BonusLifeAudioSynthesis.CreatePcm16();
+        byte[] wav = BonusLifeAudioSynthesis.CreateWav();
+
+        Assert.Equal(BonusLifeAudioSynthesis.FrameCount, pcm.Length);
+        Assert.Contains(pcm, sample => sample != 0);
+        Assert.InRange(pcm.Max(sample => Math.Abs((int)sample)), 1, 4_096);
+        Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(wav, 0, 4));
+        Assert.Equal("WAVE", System.Text.Encoding.ASCII.GetString(wav, 8, 4));
+        Assert.Equal(BonusLifeAudioSynthesis.SampleRate,
+            BitConverter.ToInt32(wav, 24));
+        Assert.Equal(pcm.Length * 2, BitConverter.ToInt32(wav, 40));
+        Assert.InRange(
+            BonusLifeAudioSynthesis.DurationMilliseconds, 920, 940);
+    }
+
     private static LeaderboardScreenModel CreateLeaderboardModel(int interval) =>
         new(
             LeaderboardScreenPhase.Display,
@@ -377,6 +576,16 @@ public sealed class BonusLifeTests
         typeof(TempestGame).GetMethod(
             "CompleteSuccessfulExit",
             BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(game, null);
+
+    private sealed class RecordingAudioEvents : IAudioEvents
+    {
+        private readonly List<AudioEvent> events = [];
+
+        public int Count(AudioEvent audioEvent) =>
+            events.Count(item => item == audioEvent);
+
+        public void Play(AudioEvent audioEvent) => events.Add(audioEvent);
+    }
 
     private static void InvokeKillPlayer(TempestGame game) =>
         typeof(TempestGame).GetMethod(

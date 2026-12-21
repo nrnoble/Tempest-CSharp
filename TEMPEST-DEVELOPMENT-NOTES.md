@@ -6274,7 +6274,8 @@ acceptance is pending for this milestone.
 exact completion-bonus values. Four complete choices are visible at once.
 Spinner navigation is clamped and scrolls the window; Fire confirms and starts
 the selected production level. A selected-level bonus is added exactly once
-after that starting level is successfully completed. It is not awarded for
+after that starting level is successfully completed. These points increase the
+score but do not award score-threshold bonus lives. They are not awarded for
 death, Game Over, or direct-level startup.
 
 **PROJECT DECISION / TEMPORARILY DISABLED:** the selector retains its
@@ -6305,7 +6306,7 @@ leaderboard remains limited to `0` through `999999`, so a larger score does
 not qualify. Configurable score-threshold bonus lives are documented in the
 accepted closeout below.
 
-## Configurable score-based bonus lives final closeout (2026-12-20)
+## Bonus-life scoring, sound, and animation final closeout (2026-12-21)
 
 **ARCADE-OBSERVED / ACCEPTED TIMING RELATIONSHIP:** Neal observed that earning a
 score-threshold extra life must take effect before subsequent death processing,
@@ -6320,9 +6321,16 @@ not claims about literal ROM table behavior.
 
 **ACCEPTED SCORE SEMANTICS:** normal score additions synchronously award one life
 for every newly crossed configured threshold, including multiple thresholds
-crossed by one addition. A successful starting-level completion bonus uses the
-same score-addition path, so its one-time additive award can produce immediate
-extra lives without duplication.
+crossed by one addition, and exact equality qualifies. Starting-level completion
+bonus points increase the score without awarding threshold lives or
+retroactively applying skipped thresholds; the threshold baseline advances to
+the resulting score, so ordinary scoring resumes at the next strictly higher
+threshold.
+
+**PROJECT DECISION / ACCEPTED COMPLETION LIFE:** successful completion of a
+selected starting level above Level 1 separately awards one life immediately
+after the Blaster exits, exactly once. Selected Level 1 awards none. This reward
+is independent of score thresholds and remains available with `--BonusLives 0`.
 
 **DEVELOPMENT-ONLY / ACCEPTED STARTING DIAGNOSTIC:** `--StartingScore` initializes
 the historical score baseline without retroactively awarding lives. Later
@@ -6336,9 +6344,26 @@ load with score-based bonus lives disabled, while accepted attract demonstration
 remain on that legacy-compatible path. The existing HUD still draws at most 25
 reserve-life symbols, but earned lives remain retained in the logical life count.
 
-**NEAL MANUAL ACCEPTANCE — PASS (2026-12-20):** Neal confirmed the 20,000-point
-default, the `--BonusLives` threshold override, expected gameplay, and no new
-bugs or regressions. No additional manual testing is pending for this milestone.
+**PROJECT TRANSLATION / ACCEPTED AUDIO:** qualifying threshold awards emit one
+programmatically synthesized bonus-life sound per scoring event, even when one
+event crosses multiple thresholds. The separate completion life emits the same
+event once. The runtime has no dependency on `sfx/bonus.wav`. The accepted
+approximation is not a claim of POKEY-level fidelity.
+
+**ARCADE-OBSERVED / PROJECT TRANSLATION — ACCEPTED PRESENTATION:** a qualifying
+threshold award runs a deterministic 68-tick, seven-color, per-lane tube
+animation with approximately two-tick state holds. Tube geometry, player-lane
+highlighting, gameplay, Super Zapper precedence, and ordinary progression
+continue unchanged, and normal colors are restored at expiry. The separate
+completion life does not trigger this animation.
+
+**NEAL MANUAL ACCEPTANCE — PASS (2026-12-21):** Neal confirmed ordinary and
+special life awards, the completion-bonus exclusion, synthesized sound,
+tube-color presentation, expected gameplay, and no new bugs or regressions.
+
+**DEFERRED AUDIO-FIDELITY WORK:** a future separate milestone will investigate
+Atari POKEY generation for the bonus-life and Pulsar sounds. No current synthesis
+or gameplay-timing change is authorized by that deferred work.
 
 ## Production Pulsar timing correction final closeout (2026-12-20)
 
@@ -6370,10 +6395,3 @@ compare subjectively.
 Focused correction validation passed 537 tests with no failures. The fresh
 non-incremental Release build passed with zero warnings and errors, and
 `git diff --check` passed. No unrelated gameplay was changed.
-
-**DEFERRED / OUTSIDE THIS MILESTONE:** a separate starting-level-completion
-bonus bug allows the selected-level completion points to award score-threshold
-bonus lives. Ordinary gameplay points remain eligible; completion-bonus points
-should not award lives, and subsequent ordinary scoring should resume strictly
-above the resulting score. The accepted bonus-life specification and
-implementation are intentionally unchanged pending a separate correction.

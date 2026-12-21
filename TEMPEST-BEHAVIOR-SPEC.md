@@ -5262,9 +5262,10 @@ preserved only as a reactivation seam.
 
 **PROJECT DECISION / ACCEPTED BONUS LIFECYCLE:** a selected-level bonus is
 additive and available only for the selected starting level's first
-successful completion. Completion awards once through ordinary score addition;
-death, Game Over, direct-level startup, recording/playback, and diagnostic
-startup do not award it.
+successful completion. Completion points increase the score but do not award
+score-threshold lives, do not retroactively award skipped thresholds, and
+advance the threshold baseline. Death, Game Over, direct-level startup,
+recording/playback, and diagnostic startup do not award the points.
 
 **PROJECT DECISION / ACCEPTED GLOBAL CONTROL:** F9 toggles application-level
 pause/resume and F10 requests the existing screenshot path throughout visible
@@ -5302,7 +5303,7 @@ scale, leaderboard right justification, six-digit display, live scores above
 `999999`, and rejection of those scores by the leaderboard. No further manual
 testing is required for this closeout.
 
-## Configurable score-based bonus lives (manually accepted 2026-12-20)
+## Bonus-life scoring, sound, and animation (manually accepted 2026-12-21)
 
 **ARCADE-OBSERVED / ACCEPTED TIMING RELATIONSHIP:** a score-threshold bonus life
 is available before the next simulation tick's death processing. This preserves
@@ -5315,12 +5316,19 @@ default. `0` means no score-based bonus lives. All five configurations remain
 leaderboard-eligible; these supported values are project-selected policy rather
 than literal ROM behavior.
 
-**PROJECT TRANSLATION / ACCEPTED LIFE AWARD:** one normal score addition
-synchronously processes every newly crossed threshold and immediately updates
-the logical player-life count. The same path processes a successful selected
-starting-level completion bonus, including multiple thresholds, and awards that
-completion bonus only once. Death, reconstruction, transitions, pause/resume,
-rendering, and repeated processing do not duplicate awards.
+**PROJECT TRANSLATION / ACCEPTED LIFE AWARD:** one ordinary score addition
+synchronously processes every newly crossed threshold, including exact
+threshold equality and multiple thresholds crossed by one event, and immediately
+updates the logical player-life count. Starting-level completion bonus points
+are excluded: they award no threshold lives, do not apply skipped thresholds
+retroactively, and establish the next threshold strictly above the resulting
+score.
+
+**PROJECT DECISION / ACCEPTED COMPLETION LIFE:** after a selected starting level
+above Level 1 completes successfully, its exit awards one separate life once
+after the Blaster leaves the tube. Selected Level 1 awards none. The reward is
+independent of score thresholds, remains available with `--BonusLives 0`, and
+is not duplicated by death, transition, re-entry, pause, or rendering.
 
 **DEVELOPMENT-ONLY / ACCEPTED STARTING SCORE:** `--StartingScore` seeds the score
 without retroactive life awards. Later normal score additions award only newly
@@ -5336,9 +5344,27 @@ the effective interval. Legacy recordings lacking the metadata load with bonus
 lives disabled; accepted attract demonstrations remain isolated on that
 legacy-compatible path.
 
-**NEAL MANUAL ACCEPTANCE — PASS (2026-12-20):** Neal confirmed the default,
-threshold override, expected gameplay, and no new bugs or regressions. No
-additional manual acceptance remains pending for this milestone.
+**PROJECT TRANSLATION / ACCEPTED AUDIO:** each qualifying ordinary-threshold
+award event plays one synthesized `BonusLife` sound, even if that event awards
+multiple lives. The separate starting-level completion life plays the sound
+once. The generated in-memory PCM/WAV is the production source; no runtime
+dependency on `sfx/bonus.wav` remains. This accepted arcade-style result is not
+a POKEY-faithful reproduction.
+
+**ARCADE-OBSERVED / PROJECT TRANSLATION — ACCEPTED TUBE PRESENTATION:** ordinary
+threshold awards run a deterministic 68-tick, seven-color, per-lane tube
+program with approximately two-tick states. Geometry and gameplay remain
+unchanged, player-lane highlighting is preserved, Super Zapper flashing has
+temporary precedence, and the normal palette returns at expiry. The special
+completion life does not start the animation.
+
+**NEAL MANUAL ACCEPTANCE — PASS (2026-12-21):** Neal confirmed the scoring
+correction, special completion life, synthesized sound, tube-color animation,
+continuous gameplay, expected behavior, and absence of new bugs or regressions.
+
+**DEFERRED / POKEY AUDIO FIDELITY:** a later separate milestone may investigate
+Atari POKEY generation for the bonus-life and Pulsar sounds. That deferred work
+does not change the accepted synthesis or existing Pulsar timing correction.
 
 ## Production Pulsar timing correction (manually accepted 2026-12-20)
 

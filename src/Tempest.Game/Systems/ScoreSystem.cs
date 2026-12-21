@@ -1,5 +1,11 @@
 namespace Tempest.Game.Systems;
 
+public enum ScoreAwardSource
+{
+    OrdinaryGameplay,
+    StartingLevelCompletionBonus
+}
+
 public sealed class ScoreSystem
 {
     // The limit applies only to diagnostic construction; normal point addition remains unchanged.
@@ -29,10 +35,26 @@ public sealed class ScoreSystem
     public int Score { get; private set; }
     public int BonusLifeInterval { get; }
 
-    public void Add(int points)
+    public void Add(
+        int points,
+        ScoreAwardSource source = ScoreAwardSource.OrdinaryGameplay)
     {
+        if (source is not ScoreAwardSource.OrdinaryGameplay and
+            not ScoreAwardSource.StartingLevelCompletionBonus)
+            throw new ArgumentOutOfRangeException(nameof(source));
+
         long accumulatedScore = (long)Score + points;
         Score += points;
+
+        if (source == ScoreAwardSource.StartingLevelCompletionBonus)
+        {
+            if (BonusLifeInterval != BonusLifeConfiguration.Disabled &&
+                accumulatedScore > 0)
+            {
+                awardedThresholdCount = accumulatedScore / BonusLifeInterval;
+            }
+            return;
+        }
 
         if (BonusLifeInterval == BonusLifeConfiguration.Disabled ||
             accumulatedScore <= 0)

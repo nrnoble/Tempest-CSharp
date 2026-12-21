@@ -17,8 +17,7 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         (AudioEvent.PlayerKilledByEnemy, "killedbyflipper.wav"),
         (AudioEvent.EnemyDestroyed, "flippershot.wav"),
         (AudioEvent.ZoomIn, "zoomin.wav"),
-        (AudioEvent.ZoomOut, "zoomout.wav"),
-        (AudioEvent.BonusLife, "bonus.wav")
+        (AudioEvent.ZoomOut, "zoomout.wav")
     ];
 
     private readonly Dictionary<AudioEvent, Sound[]> sounds = [];
@@ -39,6 +38,9 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         {
             foreach ((AudioEvent audioEvent, string fileName) in Assets)
                 Load(audioEvent, fileName);
+            LoadSynthesized(
+                AudioEvent.BonusLife,
+                BonusLifeAudioSynthesis.CreateWav());
         }
         catch
         {
@@ -261,6 +263,49 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
             voices[index] = Raylib.LoadSoundAlias(voices[0]);
             if (!Raylib.IsSoundValid(voices[index]))
                 throw new InvalidOperationException($"Raylib could not create a playback voice for: {path}");
+        }
+    }
+
+    private void LoadSynthesized(AudioEvent audioEvent, byte[] wavBytes)
+    {
+        Wave wave = Raylib.LoadWaveFromMemory(".wav", wavBytes);
+        if (!Raylib.IsWaveValid(wave))
+            throw new InvalidOperationException(
+                $"Raylib could not create synthesized audio for {audioEvent}.");
+
+        Sound synthesized;
+        try
+        {
+            synthesized = Raylib.LoadSoundFromWave(wave);
+            if (!Raylib.IsSoundValid(synthesized))
+                throw new InvalidOperationException(
+                    $"Raylib could not load synthesized audio for {audioEvent}.");
+        }
+        finally
+        {
+            Raylib.UnloadWave(wave);
+        }
+
+        Sound[] voices = new Sound[VoicesPerSound];
+        voices[0] = synthesized;
+        try
+        {
+            sounds.Add(audioEvent, voices);
+            for (int index = 1; index < voices.Length; index++)
+            {
+                voices[index] = Raylib.LoadSoundAlias(voices[0]);
+                if (!Raylib.IsSoundValid(voices[index]))
+                    throw new InvalidOperationException(
+                        $"Raylib could not create a synthesized playback voice for {audioEvent}.");
+            }
+        }
+        catch
+        {
+            if (sounds.ContainsKey(audioEvent))
+                sounds.Remove(audioEvent);
+            UnloadVoices(
+                voices.Where(voice => Raylib.IsSoundValid(voice)).ToArray());
+            throw;
         }
     }
 }
