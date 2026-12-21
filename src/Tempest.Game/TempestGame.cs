@@ -114,6 +114,7 @@ public sealed class TempestGame
     private bool pulsarCycleInitialized;
     private bool pulsarSafeCycleStartsNow;
     private int productionPulseUpdatesRemaining;
+    private PulsarTimingOscillator? productionPulsarTimingOscillator;
     private readonly int? pulsarCycleUpdatesOverride;
     private readonly int? pulsarHazardUpdatesOverride;
     private readonly float pulsarPulseAudioRate;
@@ -190,20 +191,36 @@ public sealed class TempestGame
     public bool HurryUp { get; private set; }
     public int PulsePhase => pulsePhase;
     public int PulsarCycleUpdates =>
-        CurrentLevel.Configuration.PulsarBehavior is PulsarBehaviorConfiguration behavior
-            ? pulsarCycleUpdatesOverride ?? behavior.CycleUpdates
-            : pulsarCycleUpdatesOverride ??
-                DebugController.PulsarCycleBaselineUpdates;
+        pulsarCycleUpdatesOverride ??
+        CurrentLevel.Configuration.PulsarBehavior?.CycleUpdates ??
+        productionPulsarTimingOscillator?.RepresentativeCycleUpdates ??
+        DebugController.PulsarCycleBaselineUpdates;
     public int PulsarHazardUpdates =>
-        CurrentLevel.Configuration.PulsarBehavior is PulsarBehaviorConfiguration behavior
-            ? pulsarHazardUpdatesOverride ?? behavior.HazardUpdates
-            : pulsarHazardUpdatesOverride ??
-                DebugController.PulsarPulseBaselineUpdates;
-    public int PulsarSafeUpdates => PulsarCycleUpdates - PulsarHazardUpdates;
+        pulsarHazardUpdatesOverride ??
+        CurrentLevel.Configuration.PulsarBehavior?.HazardUpdates ??
+        productionPulsarTimingOscillator?.RepresentativeHazardUpdates ??
+        DebugController.PulsarPulseBaselineUpdates;
+    public int PulsarSafeUpdates =>
+        pulsarCycleUpdatesOverride is null &&
+        pulsarHazardUpdatesOverride is null &&
+        CurrentLevel.Configuration.PulsarBehavior is null &&
+        productionPulsarTimingOscillator is not null
+            ? productionPulsarTimingOscillator.RepresentativeSafeUpdates
+            : PulsarCycleUpdates - PulsarHazardUpdates;
     public double PulsarCycleEffectiveMilliseconds =>
-        PulsarCycleUpdates * 1000.0 / PulsarBehaviorConfiguration.SimulationUpdatesPerSecond;
+        pulsarCycleUpdatesOverride is null &&
+        CurrentLevel.Configuration.PulsarBehavior is null &&
+        productionPulsarTimingOscillator is not null
+            ? productionPulsarTimingOscillator.NominalCycleMilliseconds
+            : PulsarCycleUpdates * 1000.0 /
+                PulsarBehaviorConfiguration.SimulationUpdatesPerSecond;
     public double PulsarHazardEffectiveMilliseconds =>
-        PulsarHazardUpdates * 1000.0 / PulsarBehaviorConfiguration.SimulationUpdatesPerSecond;
+        pulsarHazardUpdatesOverride is null &&
+        CurrentLevel.Configuration.PulsarBehavior is null &&
+        productionPulsarTimingOscillator is not null
+            ? productionPulsarTimingOscillator.NominalHazardMilliseconds
+            : PulsarHazardUpdates * 1000.0 /
+                PulsarBehaviorConfiguration.SimulationUpdatesPerSecond;
     public float PulsarPulseAudioRate =>
         IsPulsarDiagnosticSession ? pulsarPulseAudioRate : 1.0f;
     public int PulsarCycleIndex =>
@@ -977,6 +994,12 @@ public sealed class TempestGame
         }
         pulsePhase = 0;
         pulsarCycleInitialized = false;
+        productionPulsarTimingOscillator =
+            configuration.ProductionPulsarPulseBeat is int pulseBeat
+                ? new PulsarTimingOscillator(pulseBeat)
+                : null;
+        if (productionPulsarTimingOscillator is not null)
+            pulsePhase = productionPulsarTimingOscillator.PulseValue;
         // A fresh Pulsar family wave starts at a safe boundary; its first admitted actor then
         // initializes the shared cycle and receives the complete safe interval.
         pulsarSafeCycleStartsNow = configuration.PulsarBehavior is not null;
@@ -3705,6 +3728,12 @@ public sealed class TempestGame
             return;
         }
 
+        if (productionPulsarTimingOscillator is not null)
+        {
+            AdvanceProductionPulsarTimingOscillator();
+            return;
+        }
+
         pulsePhase += CurrentLevel.Configuration.PulseAccumulatorStep;
         if (pulsePhase > 180)
             pulsePhase = 0;
@@ -3723,6 +3752,19 @@ public sealed class TempestGame
         // Resetting after 180 makes the cycle 181 calls long; changing this to >=180 shortens it.
         float amplitude = MathF.Abs((pulsePhase % 90) - 45) / 4f;
         pulseZh = amplitude < 2 ? 0 : MathF.Min(amplitude, 12);
+    }
+
+    private void AdvanceProductionPulsarTimingOscillator()
+    {
+        PulsarTimingOscillator oscillator = productionPulsarTimingOscillator
+            ?? throw new InvalidOperationException(
+                "The production Pulsar oscillator has not been initialized.");
+        bool pulseStarted = oscillator.AdvanceSimulationUpdate();
+        pulsePhase = oscillator.PulseValue;
+        Pulsing = oscillator.IsDestructive;
+        if (pulseStarted && pulsars.Count > 0)
+            audioEvents.Play(AudioEvent.PulsarPulse);
+        pulseZh = Pulsing ? 12f : 0f;
     }
 
     private void AdvanceConfiguredPulsarPulseClock()

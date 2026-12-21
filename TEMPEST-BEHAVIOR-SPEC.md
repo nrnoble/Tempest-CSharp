@@ -5174,13 +5174,11 @@ cargo and identity architecture, aggregate admission, and species caps. Exact
 whole-wave composition and exceptional cargo equivalence remain partially
 verified rather than claimed as fully arcade-equivalent.
 
-**DEFERRED SPEED/TIMING FIDELITY:** Across Levels 65-80, Neal reports that
-Flipper flip cadence is too slow and Pulsar visual pulse cadence is
-significantly too fast. These are recorded as one likely shared
-ROM-to-C# timing-translation concern, but the root cause is not proven.
-Neal intentionally defers correction until after Levels 81-99 are complete.
-Do not apply 16 independent level-specific fixes or describe these two
-translations as finally arcade-fidelity accepted.
+**DEFERRED FLIPPER SPEED/TIMING FIDELITY:** Across Levels 65-80, Flipper flip
+cadence remains a separate uncorrected fidelity concern. The former Pulsar
+excessive-frequency concern is superseded by the accepted 2026-12-20
+production timing correction documented below. The two mechanisms are not a
+single unresolved timing translation.
 
 ## Accepted production Levels 81-99 — qualified final closeout (2026-12-08)
 
@@ -5227,11 +5225,9 @@ uses the independently selected Level 99 canonical tube as presentation owner
 for topology, projection, rails, and player rendering. Final manual testing
 reports both former runtime blockers cleared.
 
-**KNOWN DEFERRED SHARED LATE-GAME TIMING-FIDELITY WORK:** Neal reports that
-Flippers flip too slowly and Pulsars pulse significantly too quickly on Levels
-81-99, matching the known Levels 65-80 issues. A shared ROM-to-C# timing
-translation cause is a working hypothesis only. Neither cadence is accepted as
-arcade-faithful, and this closeout makes no timing changes.
+**KNOWN DEFERRED LATE-GAME FLIPPER TIMING-FIDELITY WORK:** Flippers still flip
+too slowly on Levels 81-99. The former Pulsar concern is superseded by the
+accepted 2026-12-20 correction and is not part of this remaining qualification.
 
 **UNRESOLVED POST-LEVEL-99 CORRECTION WORK:** Effective late-game Tanker
 movement remains unverified: the configuration contains faster values, while
@@ -5241,9 +5237,8 @@ value of six and shared admission/cargo helpers using a seven-slot constant.
 Cargo re-entry/factory reachability also needs bounded investigation: the
 aggregate Fuseball factory appears to precede a Levels 65-80-specific factory,
 with implications for accepted Levels 65-80 and the late range. These findings,
-along with Flipper/Pulsar timing, are explicitly carried into the next
-post-Level-99 correction phase and are not resolved by overall manual
-acceptance.
+along with Flipper timing, are explicitly carried into a later post-Level-99
+correction phase and are not resolved by overall manual acceptance.
 
 See the final closeout and the linked investigation/correction reports under
 `AI-Logs/Reports/2026-12-07-level81-99-*` for validation and evidence
@@ -5344,3 +5339,44 @@ legacy-compatible path.
 **NEAL MANUAL ACCEPTANCE — PASS (2026-12-20):** Neal confirmed the default,
 threshold override, expected gameplay, and no new bugs or regressions. No
 additional manual acceptance remains pending for this milestone.
+
+## Production Pulsar timing correction (manually accepted 2026-12-20)
+
+**ROM-BACKED:** production Pulsar state is a signed accumulator initialized at
+`$FF`/`-1`; the direction reverses at positive `$0F` and negative `$C1`; the
+active sign controls the destructive phase. ROM pulse beats are `$04` for
+Levels 1-48, `$06` for Levels 49-64, and `$08` for Levels 65-99.
+
+**PROJECT TRANSLATION:** Levels 33-99 use one centralized fixed-point
+oscillator. Levels 33-48 select `$04`, Levels 49-64 select `$06`, and Levels
+65-99 select `$08`. The nominal 27.34375 Hz ROM state-update cadence is
+translated as 175/384 ROM passes per deterministic 60 Hz C# update, retaining
+the remainder so cadence does not drift. Destructive state is derived from the
+signed oscillator rather than an independent 39-update countdown.
+
+| levels | nominal cycle | nominal destructive | nominal safe | destructive duty |
+|---|---:|---:|---:|---:|
+| 33-48 | 1462.857 ms | 256.000 ms | 1206.857 ms | 17.5% |
+| 49-64 | 1024.000 ms | 182.857 ms | 841.143 ms | 17.9% |
+| 65-99 | 731.429 ms | 109.714 ms | 621.714 ms | 15.0% |
+
+**PROJECT DECISION / PRESERVED ACCEPTED BEHAVIOR:** Levels 17-32 retain the
+configured 120-update cycle, 16-update destructive phase, and 104-update safe
+phase. Diagnostic Level 200 retains its 120/16 configuration and existing
+audio, override, synchronization, and death/reconstruction behavior. Pulsar
+counts, movement, collision, damage, admission, cargo, reconstruction, Super
+Zapper interaction, and audio-entry semantics are unchanged.
+
+**MANUALLY ACCEPTED:** Neal reports significantly improved timing, playable
+higher levels, and removal of the prior Level 65+ excessive difficulty. The
+correction is accepted for production Levels 33-99.
+
+**UNMEASURED:** the elapsed conversion is a nominal ROM-derived project
+translation, not direct MAME or arcade measurement. Exact elapsed-time
+equivalence remains unknown, and the original arcade's higher-level difficulty
+limits reliable subjective timing comparison.
+
+**VALIDATION:** 27 new correction tests, 446 existing Pulsar/lifecycle tests,
+and 64 affected production-level tests passed (537 total, 0 failed). A fresh
+non-incremental Release build passed with 0 warnings and 0 errors, and
+`git diff --check` passed.

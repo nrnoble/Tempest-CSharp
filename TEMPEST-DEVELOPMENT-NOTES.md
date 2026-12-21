@@ -33,8 +33,10 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 - Level 48: manually accepted for production.
 - Levels 49-64: manually accepted for production as one combined milestone.
 - Levels 65-80: qualified manually accepted for overall production progression as one combined milestone.
-- Levels 81-99: qualified manually accepted for overall gameplay/progression; known late-game speed/timing fidelity issues remain deferred.
-- Levels 65-99 timing fidelity: Flippers flip too slowly and Pulsars pulse significantly too quickly; the shared timing-translation hypothesis remains unproven.
+- Levels 81-99: qualified manually accepted for overall gameplay/progression.
+- Levels 65-99 Pulsar timing: corrected and manually accepted on 2026-12-20.
+  The nominal elapsed conversion is ROM-derived but not directly MAME-measured.
+- Levels 65-99 Flipper flip cadence remains a separate deferred fidelity concern.
 - Level 100+: unsupported; Level 99 repeats and is terminal.
 - Authority/freshness hardening and composition policy remain retained.
 - The Level 1-16 campaign recording and historical profile are retired from
@@ -6337,3 +6339,41 @@ reserve-life symbols, but earned lives remain retained in the logical life count
 **NEAL MANUAL ACCEPTANCE — PASS (2026-12-20):** Neal confirmed the 20,000-point
 default, the `--BonusLives` threshold override, expected gameplay, and no new
 bugs or regressions. No additional manual testing is pending for this milestone.
+
+## Production Pulsar timing correction final closeout (2026-12-20)
+
+**ROM-BACKED:** the original Pulsar timing path for production Levels 33-99
+combined a phase with an unrelated independent destructive countdown. That
+translation was especially excessive at Levels 65-99. The corrected centralized
+oscillator preserves the signed accumulator, initialization at `-1`, reversal
+at positive `$0F` and negative `$C1`, and ROM destructive-state sign rule.
+
+**PROJECT TRANSLATION:** the oscillator uses pulse beat `$04` for Levels 33-48,
+`$06` for Levels 49-64, and `$08` for Levels 65-99. A fixed-point 175/384
+ROM-pass increment translates the nominal 27.34375 Hz state-update cadence to
+the deterministic 60 Hz C# simulation without cumulative drift. For Levels
+65-99, nominal full-cycle, destructive, and safe durations are approximately
+731.429 ms, 109.714 ms, and 621.714 ms, with a 15% destructive duty cycle.
+
+**ACCEPTED / MANUALLY ACCEPTED:** Neal reports significantly improved Pulsar
+timing and playable higher levels, including Levels 65+. The prior excess
+difficulty is removed. Levels 17-32 retain their configured 120-update cycle
+and 16-update destructive phase. Diagnostic Level 200 retains its 120/16
+timing, audio preparation, overrides, synchronization, and death/reconstruction
+behavior.
+
+**UNMEASURED:** the elapsed-time conversion is nominal ROM-derived translation,
+not a direct MAME or arcade measurement. Exact elapsed equivalence remains
+unestablished because the original higher-level game is extremely difficult to
+compare subjectively.
+
+Focused correction validation passed 537 tests with no failures. The fresh
+non-incremental Release build passed with zero warnings and errors, and
+`git diff --check` passed. No unrelated gameplay was changed.
+
+**DEFERRED / OUTSIDE THIS MILESTONE:** a separate starting-level-completion
+bonus bug allows the selected-level completion points to award score-threshold
+bonus lives. Ordinary gameplay points remain eligible; completion-bonus points
+should not award lives, and subsequent ordinary scoring should resume strictly
+above the resulting score. The accepted bonus-life specification and
+implementation are intentionally unchanged pending a separate correction.

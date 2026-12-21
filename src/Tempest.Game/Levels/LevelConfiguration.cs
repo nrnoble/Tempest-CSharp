@@ -89,6 +89,14 @@ public sealed record LevelConfiguration(
     public float TankerMovementSpeed { get; init; } = Tanker.DevelopmentClimbSpeed;
     public float FuseballMovementSpeed { get; init; } = Fuseball.DevelopmentClimbSpeed;
     public int PulseAccumulatorStep { get; init; } = 1;
+    // ROM-BACKED: later production ranges select the signed Pulsar accumulator beat.
+    public int? ProductionPulsarPulseBeat => DisplayedLevel switch
+    {
+        >= 33 and <= 48 => 0x04,
+        >= 49 and <= 64 => 0x06,
+        >= 65 and <= 99 => 0x08,
+        _ => null
+    };
     public int PulsarLaneFlipIntervalTicks { get; init; } = 50;
     public bool SuppressOrdinaryTubeWireframe { get; init; }
     public bool IsTerminalLevel99 { get; init; }
