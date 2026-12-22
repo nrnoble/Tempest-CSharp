@@ -75,6 +75,21 @@ internal sealed class PulsarTimingOscillator
         RomPasses++;
     }
 
+    internal IReadOnlyList<bool> PredictDestructiveTrajectory(int updates)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(updates);
+        PulsarTimingOscillator predicted =
+            (PulsarTimingOscillator)MemberwiseClone();
+        bool[] trajectory = new bool[updates + 1];
+        trajectory[0] = predicted.IsDestructive;
+        for (int update = 1; update <= updates; update++)
+        {
+            predicted.AdvanceSimulationUpdate();
+            trajectory[update] = predicted.IsDestructive;
+        }
+        return trajectory;
+    }
+
     private static int ConvertRomPassesToUpdates(int romPasses) =>
         (int)Math.Round(
             romPasses * (double)SimulationCadenceDenominator /

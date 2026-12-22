@@ -14,6 +14,8 @@ public sealed class Player
     // Arcade-default lives; --lives overrides this for development sessions only.
     public const int DefaultStartingLives = 3;
     private const float NormalizedLaneDegrees = 180;
+    internal const float TestPlayerNormalizedLaneDegrees =
+        NormalizedLaneDegrees;
     private const float BoundaryToleranceDegrees = 0.001f;
 
     public Player(int startingLives = DefaultStartingLives)

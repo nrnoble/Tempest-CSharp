@@ -41,8 +41,9 @@ public sealed class TempestGame
     // PROJECT APPROXIMATION: ROM shares this message with attract/credit prompts and sets no
     // Game Over-only hold duration for the simplified one-player flow.
     public const int GameOverTextDurationTicks = 120;
-    private const float PlayerSpeed = 0.05f;
+    internal const float PlayerSpeed = 0.05f;
     private const float SpinnerSensitivity = 0.0125f;
+    internal const float TestPlayerSpinnerSensitivity = SpinnerSensitivity;
     private const int MaximumShots = 10;
     private const int MaximumActiveProductionFlippers = 4;
     private const int PlayerShotCooldownTicks = 3;
@@ -95,6 +96,8 @@ public sealed class TempestGame
     private readonly float? level7SpikerSpeedOverride;
     private readonly float? level9SpikerSpeedOverride;
     private readonly StartingLevelCompletionBonus? startingLevelCompletionBonus;
+    // Optional development boundary; ordinary gameplay leaves this null and follows the campaign.
+    private readonly int? terminalDisplayedLevel;
     private IAudioEvents audioEvents;
     // New-game restarts target the original selection even after natural progression changes the active Level.
     private readonly LevelConfiguration launchConfiguration;
@@ -157,6 +160,9 @@ public sealed class TempestGame
     public IReadOnlyList<Shot> Shots => shots;
     internal bool CanPlayerFire =>
         shotTimer >= PlayerShotCooldownTicks && shots.Count < MaximumShots;
+    internal bool PlayerShotCapacityAvailable => shots.Count < MaximumShots;
+    internal int PlayerShotReloadTicksRemaining =>
+        Math.Max(0, PlayerShotCooldownTicks - shotTimer);
     public IReadOnlyList<EnemyBullet> EnemyBullets => enemyBullets;
     public IReadOnlyList<Flipper> Flippers => flippers;
     public IReadOnlyList<Egg> Eggs => CurrentLevel.Eggs;
@@ -189,6 +195,7 @@ public sealed class TempestGame
         enemyActorTelemetryEvents ??
         (IReadOnlyList<EnemyActorTelemetryEvent>)Array.Empty<EnemyActorTelemetryEvent>();
     public bool NaturalProgressionEnabled => naturalProgressionEnabled;
+    public int? TerminalDisplayedLevel => terminalDisplayedLevel;
     public LevelApproach? CurrentApproach { get; private set; }
     public bool HurryUp { get; private set; }
     public int PulsePhase => pulsePhase;
@@ -209,6 +216,74 @@ public sealed class TempestGame
         productionPulsarTimingOscillator is not null
             ? productionPulsarTimingOscillator.RepresentativeSafeUpdates
             : PulsarCycleUpdates - PulsarHazardUpdates;
+    internal IReadOnlyList<bool> PredictPulsingTrajectory(int updates)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(updates);
+        // Levels 33+ use the signed ROM-influenced oscillator, whose value is
+        // not a monotonic cycle phase and therefore cannot be extrapolated by modulo.
+        if (productionPulsarTimingOscillator is not null &&
+            pulsarCycleUpdatesOverride is null &&
+            pulsarHazardUpdatesOverride is null &&
+            CurrentLevel.Configuration.PulsarBehavior is null)
+            return productionPulsarTimingOscillator
+                .PredictDestructiveTrajectory(updates);
+
+        bool[] trajectory = new bool[updates + 1];
+        trajectory[0] = Pulsing;
+        if (updates == 0)
+            return trajectory;
+
+        if (CurrentLevel.Configuration.PulsarBehavior is not null ||
+            pulsarCycleUpdatesOverride is not null ||
+            pulsarHazardUpdatesOverride is not null)
+        {
+            if (pulsars.Count == 0)
+            {
+                Array.Fill(trajectory, false);
+                return trajectory;
+            }
+
+            int phase = pulsePhase;
+            bool initialized = pulsarCycleInitialized;
+            bool pulsing = Pulsing;
+            for (int update = 1; update <= updates; update++)
+            {
+                if (!initialized)
+                {
+                    phase = 0;
+                    initialized = true;
+                    pulsing = false;
+                }
+                else
+                {
+                    phase = (phase + 1) % PulsarCycleUpdates;
+                    pulsing = phase >= PulsarSafeUpdates;
+                }
+                trajectory[update] = pulsing;
+            }
+            return trajectory;
+        }
+
+        int legacyPhase = pulsePhase;
+        int pulseUpdatesRemaining = productionPulseUpdatesRemaining;
+        bool legacyPulsing = Pulsing;
+        for (int update = 1; update <= updates; update++)
+        {
+            legacyPhase += CurrentLevel.Configuration.PulseAccumulatorStep;
+            if (legacyPhase > 180)
+                legacyPhase = 0;
+            bool pulseStarted = !legacyPulsing &&
+                legacyPhase > 70 && legacyPhase < 110;
+            if (pulseStarted)
+                pulseUpdatesRemaining =
+                    DebugController.PulsarPulseBaselineUpdates;
+            else if (pulseUpdatesRemaining > 0)
+                pulseUpdatesRemaining--;
+            legacyPulsing = pulseUpdatesRemaining > 0;
+            trajectory[update] = legacyPulsing;
+        }
+        return trajectory;
+    }
     public double PulsarCycleEffectiveMilliseconds =>
         pulsarCycleUpdatesOverride is null &&
         CurrentLevel.Configuration.PulsarBehavior is null &&
@@ -378,7 +453,8 @@ public sealed class TempestGame
             EnemyFiringOpportunityScheduler.DefaultOpportunityHz,
         StartingLevelCompletionBonus? startingLevelCompletionBonus = null,
         int startingScore = 0,
-        int bonusLifeInterval = BonusLifeConfiguration.DefaultInterval)
+        int bonusLifeInterval = BonusLifeConfiguration.DefaultInterval,
+        int? terminalDisplayedLevel = null)
     {
         if (!double.IsFinite(rimSpeedMultiplier) || rimSpeedMultiplier <= 0)
             throw new ArgumentOutOfRangeException(nameof(rimSpeedMultiplier),
@@ -472,6 +548,11 @@ public sealed class TempestGame
             throw new ArgumentOutOfRangeException(nameof(enemyFiringOpportunityHz),
                 "The enemy-firing opportunity cadence must be finite and positive.");
         BonusLifeConfiguration.Validate(bonusLifeInterval);
+        if (terminalDisplayedLevel is int terminalLevel &&
+            LevelProgression.GetProductionLevel(terminalLevel) is null)
+            throw new ArgumentOutOfRangeException(
+                nameof(terminalDisplayedLevel),
+                "The terminal visible-player level must be a production campaign level.");
         if (startingProductionLevel is not null && directConfiguration is null)
             throw new ArgumentOutOfRangeException(nameof(startingProductionLevel),
                 "The selected direct-start level is not implemented.");
@@ -539,6 +620,12 @@ public sealed class TempestGame
                 "The starting-level completion bonus must match the launched level.",
                 nameof(startingLevelCompletionBonus));
         this.startingLevelCompletionBonus = startingLevelCompletionBonus;
+        if (terminalDisplayedLevel is int terminalBoundary &&
+            terminalBoundary < launchConfiguration.DisplayedLevel)
+            throw new ArgumentOutOfRangeException(
+                nameof(terminalDisplayedLevel),
+                "The terminal visible-player level cannot precede the launch level.");
+        this.terminalDisplayedLevel = terminalDisplayedLevel;
         this.spikerDevelopmentWave = spikerDevelopmentWave;
         this.enemyBulletsTest = enemyBulletsTest;
         this.tankerTest = tankerTest;
@@ -4199,69 +4286,7 @@ public sealed class TempestGame
                 TankerReleaseKind.SuperZapperDestruction => Level3CargoState.Active,
                 _ => throw new ArgumentOutOfRangeException(nameof(releaseKind))
             };
-            int childCapacity = CurrentLevel.Configuration.UsesLevel7RomWavePolicy
-                ? Level7WaveSelection.GetTankerCargoChildCapacity(
-                    CurrentLevel.Configuration, GetLevel7AdmissionSnapshot(ledger))
-                : CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy
-                ? Level39Through43WaveSelection.GetTankerCargoChildCapacity(
-                    CountProductionActiveEnemyUnitsIncludingPulsars())
-                : CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy
-                ? Level36Through38WaveSelection.GetTankerCargoChildCapacity(
-                    CountProductionActiveEnemyUnitsIncludingPulsars())
-                : CurrentLevel.Configuration.UsesLevel35RomWavePolicy
-                ? Level35WaveSelection.GetTankerCargoChildCapacity(
-                    CountProductionActiveEnemyUnitsIncludingPulsars())
-                : CurrentLevel.Configuration.UsesLevel34RomWavePolicy
-                ? Level34WaveSelection.GetTankerCargoChildCapacity(
-                    CountProductionActiveEnemyUnitsIncludingPulsars())
-                : CurrentLevel.Configuration.UsesLevel33RomWavePolicy
-                ? Level33WaveSelection.GetTankerCargoChildCapacity(
-                    CountProductionActiveEnemyUnitsIncludingPulsars())
-                : result.Cargo.Count;
-            if ((CurrentLevel.Configuration.UsesLevel33RomWavePolicy ||
-                 CurrentLevel.Configuration.UsesLevel34RomWavePolicy ||
-                 CurrentLevel.Configuration.UsesLevel35RomWavePolicy ||
-                 CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy ||
-                 CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy) &&
-                tanker.CargoSpecies == TankerCargoSpecies.Fuseball)
-            {
-                int activeFuseballUnits =
-                    fuseballs.Count +
-                    shotReleasedFuseballCargoPendingActivation.Count;
-                int maximumFuseballs = CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy
-                    ? Level39Through43WaveSelection.MaximumFuseballs(
-                        CurrentLevel.Configuration.DisplayedLevel)
-                    : CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy
-                    ? Level36Through38WaveSelection.MaximumFuseballs
-                    : CurrentLevel.Configuration.UsesLevel35RomWavePolicy
-                    ? Level35WaveSelection.MaximumFuseballs
-                    : CurrentLevel.Configuration.UsesLevel34RomWavePolicy
-                    ? Level34WaveSelection.MaximumFuseballs
-                    : Level33WaveSelection.MaximumFuseballs;
-                int fuseballSpeciesCapacity =
-                    Math.Max(0, maximumFuseballs - activeFuseballUnits);
-                childCapacity = Math.Min(childCapacity, fuseballSpeciesCapacity);
-            }
-            if (CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy &&
-                tanker.CargoSpecies == TankerCargoSpecies.Pulsar)
-            {
-                int activePulsarUnits =
-                    pulsars.Count + shotReleasedPulsarCargoPendingActivation.Count;
-                int pulsarSpeciesCapacity = Math.Max(
-                    0,
-                    Level39Through43WaveSelection.MaximumPulsars(
-                        CurrentLevel.Configuration.DisplayedLevel) - activePulsarUnits);
-                childCapacity = Math.Min(childCapacity, pulsarSpeciesCapacity);
-            }
-            if (CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy &&
-                tanker.CargoSpecies == TankerCargoSpecies.Pulsar)
-            {
-                int activePulsarUnits =
-                    pulsars.Count + shotReleasedPulsarCargoPendingActivation.Count;
-                int pulsarSpeciesCapacity = Math.Max(
-                    0, Level36Through38WaveSelection.MaximumPulsars - activePulsarUnits);
-                childCapacity = Math.Min(childCapacity, pulsarSpeciesCapacity);
-            }
+            int childCapacity = PredictTankerCargoReleaseCount(tanker);
             IReadOnlyList<int> cargoIds =
                 CurrentLevel.Configuration.UsesLevel7RomWavePolicy ||
                 CurrentLevel.Configuration.UsesLevel33RomWavePolicy ||
@@ -4370,6 +4395,92 @@ public sealed class TempestGame
                 developmentCollisionOrder.Add(flipper);
             }
         }
+    }
+
+    internal int PredictTankerCargoReleaseCount(
+        Tanker tanker, bool tankerWillBeRemoved = false)
+    {
+        ArgumentNullException.ThrowIfNull(tanker);
+        if (!CurrentLevel.UsesProductionLedger)
+            return tanker.LatentCargoCount;
+
+        Level3WaveLedger ledger = CurrentLevel.Level3Ledger
+            ?? throw new InvalidOperationException(
+                "Level 3 mixed wave has no identity ledger.");
+        // Release capacity is measured after the carrier is removed by production.
+        int activeUnitsIncludingPulsars =
+            CountProductionActiveEnemyUnitsIncludingPulsars() -
+            (tankerWillBeRemoved ? 1 : 0);
+        int childCapacity = CurrentLevel.Configuration.UsesLevel7RomWavePolicy
+            ? Level7WaveSelection.GetTankerCargoChildCapacity(
+                CurrentLevel.Configuration, GetLevel7AdmissionSnapshot(ledger))
+            : CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy
+            ? Level39Through43WaveSelection.GetTankerCargoChildCapacity(
+                activeUnitsIncludingPulsars)
+            : CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy
+            ? Level36Through38WaveSelection.GetTankerCargoChildCapacity(
+                activeUnitsIncludingPulsars)
+            : CurrentLevel.Configuration.UsesLevel35RomWavePolicy
+            ? Level35WaveSelection.GetTankerCargoChildCapacity(
+                activeUnitsIncludingPulsars)
+            : CurrentLevel.Configuration.UsesLevel34RomWavePolicy
+            ? Level34WaveSelection.GetTankerCargoChildCapacity(
+                activeUnitsIncludingPulsars)
+            : CurrentLevel.Configuration.UsesLevel33RomWavePolicy
+            ? Level33WaveSelection.GetTankerCargoChildCapacity(
+                activeUnitsIncludingPulsars)
+            : Tanker.CarriedCargoUnitCount;
+        if ((CurrentLevel.Configuration.UsesLevel33RomWavePolicy ||
+             CurrentLevel.Configuration.UsesLevel34RomWavePolicy ||
+             CurrentLevel.Configuration.UsesLevel35RomWavePolicy ||
+             CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy ||
+             CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy) &&
+            tanker.CargoSpecies == TankerCargoSpecies.Fuseball)
+        {
+            int activeFuseballUnits =
+                fuseballs.Count +
+                shotReleasedFuseballCargoPendingActivation.Count;
+            int maximumFuseballs =
+                CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy
+                    ? Level39Through43WaveSelection.MaximumFuseballs(
+                        CurrentLevel.Configuration.DisplayedLevel)
+                    : CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy
+                    ? Level36Through38WaveSelection.MaximumFuseballs
+                    : CurrentLevel.Configuration.UsesLevel35RomWavePolicy
+                    ? Level35WaveSelection.MaximumFuseballs
+                    : CurrentLevel.Configuration.UsesLevel34RomWavePolicy
+                    ? Level34WaveSelection.MaximumFuseballs
+                    : Level33WaveSelection.MaximumFuseballs;
+            childCapacity = Math.Min(
+                childCapacity,
+                Math.Max(0, maximumFuseballs - activeFuseballUnits));
+        }
+        if (CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy &&
+            tanker.CargoSpecies == TankerCargoSpecies.Pulsar)
+        {
+            int activePulsarUnits =
+                pulsars.Count + shotReleasedPulsarCargoPendingActivation.Count;
+            childCapacity = Math.Min(
+                childCapacity,
+                Math.Max(
+                    0,
+                    Level39Through43WaveSelection.MaximumPulsars(
+                        CurrentLevel.Configuration.DisplayedLevel) -
+                    activePulsarUnits));
+        }
+        if (CurrentLevel.Configuration.UsesLevel36Through38RomWavePolicy &&
+            tanker.CargoSpecies == TankerCargoSpecies.Pulsar)
+        {
+            int activePulsarUnits =
+                pulsars.Count + shotReleasedPulsarCargoPendingActivation.Count;
+            childCapacity = Math.Min(
+                childCapacity,
+                Math.Max(
+                    0,
+                    Level36Through38WaveSelection.MaximumPulsars -
+                    activePulsarUnits));
+        }
+        return Math.Min(Tanker.CarriedCargoUnitCount, childCapacity);
     }
 
     private void ResolveOriginalSlotDestroyed(int originalSlotId)
@@ -5064,6 +5175,13 @@ public sealed class TempestGame
         }
         // Wave clear only starts travel; production progression commits after successful travel.
         if (CurrentLevel.Configuration.IsTerminalDiagnostic)
+        {
+            CurrentLevel.State = LevelState.Complete;
+            RestoreProjection();
+            return;
+        }
+        if (terminalDisplayedLevel ==
+            CurrentLevel.Configuration.DisplayedLevel)
         {
             CurrentLevel.State = LevelState.Complete;
             RestoreProjection();

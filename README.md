@@ -176,6 +176,30 @@ Level-specific `--levelN-test` and scenario selectors remain separate
 development diagnostics, not production campaign selectors. `--lives` remains
 available in either argument order.
 
+## Development-only visible adaptive Test Player
+
+`--visible-test-player` runs the adaptive Test Player in the normal visible
+game window. By default it starts at Level 1 with 20 lives, uses normal damage,
+progresses naturally through Level 48, and stops in the normal completed state
+after Level 48. `--level N` selects any production starting level from 1 through
+48. The controller reads simulation state and supplies ordinary movement and
+firing input; it does not replace collision, cooldown, movement, death, or
+level-transition behavior. `--speed` changes visible pacing without changing
+fixed simulation-tick decisions.
+
+```powershell
+dotnet run --project src\Tempest.Game -- --visible-test-player
+dotnet run --project src\Tempest.Game -- --visible-test-player --level 33 --speed 0.5
+dotnet run --project src\Tempest.Game -- --visible-test-player --test-player-seed 12345
+```
+
+This development mode cannot be combined with `--start-level`, recording,
+playback, scenario, invincibility, or starting-life selectors. Fixed-seed
+automated validation uses the same policy; interactive visible gameplay is not
+prerecorded playback. `--test-player-seed` accepts a decimal integer from 0
+through 2147483647, defaults to 4225, and is valid only with
+`--visible-test-player`. The effective seed is printed at startup.
+
 ## Development-only global invincible Blaster diagnostic
 
 `--invincible` makes the active Blaster immune to enemy destruction while

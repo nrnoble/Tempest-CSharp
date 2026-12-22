@@ -25,6 +25,13 @@ public enum PulsarMaterializationPolicy
     SafeCycleStart
 }
 
+public readonly record struct PulsarForecast(
+    int Lane,
+    float Height,
+    PulsarState State,
+    float TurnAngle,
+    float TotalTurnAngle);
+
 public readonly record struct PulsarBehaviorConfiguration(
     int CycleUpdates,
     int HazardUpdates,
@@ -101,6 +108,40 @@ public sealed class Pulsar : Enemy
     public float TurnAngle { get; private set; }
     public float TotalTurnAngle { get; private set; }
     public DirectedLaneTransition? ActiveTransition { get; private set; }
+
+    public IReadOnlyList<PulsarForecast> PredictTrajectory(
+        Level level, int playerEdge, int updates,
+        Func<int, bool>? laneFlipInitiationBlockedAtUpdate = null,
+        bool hurryUp = false,
+        int? pendingGenericOriginalCount = null)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentOutOfRangeException.ThrowIfNegative(updates);
+
+        Pulsar predicted = (Pulsar)MemberwiseClone();
+        PulsarForecast[] trajectory = new PulsarForecast[updates + 1];
+        trajectory[0] = predicted.ToForecast();
+        for (int update = 1; update <= updates; update++)
+        {
+            bool blocked =
+                laneFlipInitiationBlockedAtUpdate?.Invoke(update) ?? false;
+            if (RequiresUncertainStateDecision(
+                    predicted, level, pendingGenericOriginalCount,
+                    blocked))
+            {
+                // Do not invent a future random branch: hold the last established state.
+                Array.Fill(trajectory, trajectory[update - 1],
+                    update, trajectory.Length - update);
+                break;
+            }
+
+            predicted.Update(
+                level, playerEdge, (_, maximum) => maximum, hurryUp,
+                pendingGenericOriginalCount, blocked);
+            trajectory[update] = predicted.ToForecast();
+        }
+        return trajectory;
+    }
 
     public static Pulsar CreateTankerCargo(
         TankerCargoSpawn cargo,
@@ -299,6 +340,45 @@ public sealed class Pulsar : Enemy
             PulsarState.RimPause;
 
     public override void Update() { }
+
+    private PulsarForecast ToForecast() =>
+        new(EdgeIndex, Height, State, TurnAngle, TotalTurnAngle);
+
+    private static bool RequiresUncertainStateDecision(
+        Pulsar pulsar,
+        Level level,
+        int? pendingGenericOriginalCount,
+        bool laneFlipInitiationBlocked)
+    {
+        if (laneFlipInitiationBlocked)
+            return false;
+
+        bool flipIntervalElapsed =
+            pulsar.TimeToFlip + 1 >
+            level.Configuration.PulsarLaneFlipIntervalTicks;
+        switch (pulsar.State)
+        {
+            case PulsarState.Climbing:
+                return pulsar.Height >= Level.Depth ?
+                    true :
+                    flipIntervalElapsed;
+            case PulsarState.Descending:
+                if (pulsar.MovementConfiguration.ThresholdHeight is float threshold)
+                {
+                    if (pendingGenericOriginalCount is null)
+                        return true;
+                    float nextHeight =
+                        MathF.Max(0,
+                            pulsar.Height - pulsar.MovementConfiguration.FixedSpeed);
+                    if (pendingGenericOriginalCount == 0 || nextHeight <= threshold)
+                        return false;
+                }
+                return pulsar.Height > 0 && flipIntervalElapsed ||
+                    pulsar.Height <= pulsar.MovementConfiguration.FixedSpeed;
+            default:
+                return false;
+        }
+    }
 
     private float MoveTowardRim(float height, float depth)
     {

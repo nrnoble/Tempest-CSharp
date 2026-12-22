@@ -2165,6 +2165,41 @@ This manual acceptance does not prove C# firing cadence, repeat-fire
 distribution, or arcade behavior. MAME observations and other arcade evidence
 remain independent external authority.
 
+### Visible adaptive Test Player Levels 1-48 final acceptance
+
+**DEVELOPMENT-ONLY / MANUAL ACCEPTANCE: PASS (2026-12-22).** Neal manually
+completed Levels 33-48 and then Levels 1-48 without losing a life after the
+Tanker-released Pulsar correction. Both campaigns were nearly perfect. After
+the open-tube rim-Flipper correction, Neal completed Levels 1-48 again and
+reported nearly perfect gameplay, excellent timing and targeting, and no new
+problems or regressions. The current implementation is fully accepted for this
+development-only milestone.
+
+The visible controller supports deterministic seed selection, direct starts at
+Levels 1-48, visible `--speed` pacing, and 20 starting lives with normal damage.
+It progresses naturally through the production levels and stops after Level 48
+without initializing Level 49. Accepted behavior includes predictive Flipper
+and Tanker targeting, precise Fuseball targeting, Fuseball rim-occupancy
+safety, global Spiker firing, ascending-only Spiker pursuit, Pulsar timing and
+avoidance, anticipation of Tanker-released Pulsars, complete-route movement,
+projectile-aware firing, and emergency Super Zapper use.
+
+For open tubes, the accepted rim-defense policy evaluates hold-and-fire,
+movement-and-fire, bounded reload waiting, legal timed pivot passage, and
+bounded short routes before using the Super Zapper. Enclosed tubes retain the
+earlier adjacent-lane policy. These are **DEVELOPMENT-ONLY controller decisions
+derived from production-observed state**, not changes to production collision
+or movement.
+
+Automated contracts and bounded runs establish mechanical and deterministic
+controller properties. They do not establish arcade-fidelity equivalence,
+mathematically optimal play, or production gameplay AI. No rim-defense issue is
+open or blocking. Further rim-defense refinement is **DEFERRED** because the
+correction produced no obvious visible difference in successful manual testing;
+revisit it only if the separate Levels 49-99 expansion exposes a meaningful
+problem. The next planned controller milestone is Levels 49-64 and has not
+begun during this closeout.
+
 ### Level 5 post-death invalid-direction fix (manually accepted)
 
 **NEAL-OBSERVED / PRODUCTION-LIFECYCLE-REPRODUCED / C# ROOT CAUSE PROVEN /

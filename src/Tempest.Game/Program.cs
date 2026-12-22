@@ -49,6 +49,9 @@ if (args.Contains("--help", StringComparer.Ordinal))
 {
     Console.WriteLine(
         "Interactive gameplay defaults to the accepted Atari portrait presentation.\n" +
+        "  --visible-test-player runs live adaptive Levels 1-48 play in this visible window with 20 lives and normal damage; optional --level N starts from N.\n" +
+        "  --speed <0.25..4.0> adjusts visible playback pacing without changing fixed simulation ticks.\n" +
+        "  --test-player-seed <N> sets the visible adaptive player RNG seed (decimal integer 0..2147483647); default 4225.\n" +
         "  --invincible enables the DEVELOPMENT-ONLY global Blaster diagnostic; enemy threats remain active but cannot destroy the Blaster.\n" +
         "  --atari-presentation is a redundant compatibility alias.\n" +
         "  --baseline-portrait-presentation selects the old portrait projection for development-only comparison.\n" +
@@ -102,6 +105,21 @@ if (!DebugController.TryParseInvincible(args,
     out bool invincible, out string? invincibleError))
 {
     Console.Error.WriteLine(invincibleError);
+    return 2;
+}
+
+if (!DebugController.TryParseVisibleAdaptiveTestPlayer(args,
+    out bool visibleAdaptiveTestPlayerEnabled, out string? visibleAdaptiveTestPlayerError))
+{
+    Console.Error.WriteLine(visibleAdaptiveTestPlayerError);
+    return 2;
+}
+if (!DebugController.TryParseVisibleAdaptiveTestPlayerSeed(
+    args,
+    out int visibleAdaptiveTestPlayerRandomSeed,
+    out string? visibleAdaptiveTestPlayerSeedError))
+{
+    Console.Error.WriteLine(visibleAdaptiveTestPlayerSeedError);
     return 2;
 }
 
@@ -446,7 +464,7 @@ if (level9SpikerSpeedOverride is not null && startingProductionLevel != 9)
 
 if (DebugController.HasConflictingScenarios(args))
 {
-    Console.Error.WriteLine("--level N, --start-level N, --gameplay-playback, --gameplay-playback-level4, --level2-test, --level3-test, --level4-test, --level6-test, --level7-test, --level3-geometry-test, --tanker-test, --spiker-test, --fuseball-test and --pulsar-test are mutually exclusive.");
+    Console.Error.WriteLine("--visible-test-player, --level N, --start-level N, --gameplay-playback, --gameplay-playback-level4, --level2-test, --level3-test, --level4-test, --level6-test, --level7-test, --level3-geometry-test, --tanker-test, --spiker-test, --fuseball-test and --pulsar-test are mutually exclusive.");
     return 2;
 }
 
@@ -536,6 +554,8 @@ PlayerInputReplay? playback = null;
 PlayerInputRecorder? recording = null;
 GameplayStartupConfiguration? gameplayStartupConfiguration = null;
 VisiblePlaybackController? visiblePlaybackController = null;
+VisibleAdaptivePlayerController? visibleAdaptivePlayerController = null;
+bool visibleAdaptiveOutcomeReported = false;
 string? recordingPath = null;
 string? loadedPlaybackPath = null;
 try
@@ -626,6 +646,8 @@ backgroundOpacityOptions.ConfigureBeforeWindowInitialization(Raylib.SetConfigFla
 Raylib.InitWindow(VectorRenderer.ScreenWidth, VectorRenderer.ScreenHeight,
     attractModeEnabled
         ? "Tempest C# - Attract Mode" :
+    visibleAdaptiveTestPlayerEnabled
+        ? $"Tempest C# - Adaptive Test Player Levels {startingProductionLevel ?? VisibleAdaptivePlayerController.DefaultStartingLevel}-{VisibleAdaptivePlayerController.TerminalLevel}" :
     recording is not null
         ? $"Tempest C# - Recording Level {recording.StartupConfiguration.StartingDisplayedLevel}" :
     playback is not null
@@ -674,6 +696,16 @@ try
             bonusLifeInterval: bonusLifeInterval);
         visiblePlaybackController = new(new GameplayPlaybackSession(
             startup, replay, audio, invincible));
+    }
+    else if (visibleAdaptiveTestPlayerEnabled)
+    {
+        Console.WriteLine(
+            $"Visible adaptive Test Player using deterministic seed " +
+            $"{visibleAdaptiveTestPlayerRandomSeed}.");
+        visibleAdaptivePlayerController = new VisibleAdaptivePlayerController(
+            visibleAdaptiveTestPlayerRandomSeed, audio,
+            startingLevel: startingProductionLevel ??
+                VisibleAdaptivePlayerController.DefaultStartingLevel);
     }
 
     IAttractDemonstration? initialAttractDemonstration =
@@ -725,6 +757,7 @@ try
                 startingScore: startingScore ?? 0);
     TempestGame game = initialAttractDemonstration?.Game ??
         visiblePlaybackController?.Session.Game ??
+        visibleAdaptivePlayerController?.Game ??
         CreateConfiguredPlayerGame();
     if (game.Level14RomEnemyFiring)
     {
@@ -820,6 +853,7 @@ try
         playback is null &&
         recording is null &&
         visiblePlaybackController is null &&
+        visibleAdaptivePlayerController is null &&
         !invincible &&
         !level2Test &&
         !level3Test &&
@@ -1150,49 +1184,63 @@ try
                     playbackCompletionReported = true;
                 }
 
-                PlayerInput effectiveInput = default;
-                bool effectiveRestartPressed = false;
-                bool leaderboardStepHandled = false;
-                if (leaderboardPostGame?.IsActive == true)
+                if (visibleAdaptivePlayerController is not null)
                 {
-                    LeaderboardInput leaderboardInput =
-                        input.ReadLeaderboard(spinnerSensitivityOptions.Multiplier);
-                    if (leaderboardPostGame.AllowsRestart &&
-                        input.RestartPressed())
+                    simulationTick += visibleAdaptivePlayerController.Step();
+                    if (!visibleAdaptivePlayerController.IsActive &&
+                        !visibleAdaptiveOutcomeReported)
                     {
-                        game.RunOneStep(restartPressed: true);
-                        leaderboardPostGame.ResetForNewGame();
-                        input.ResetLeaderboardConfirmEdge();
+                        Console.WriteLine(
+                            visibleAdaptivePlayerController.GetCompletionMessage());
+                        visibleAdaptiveOutcomeReported = true;
                     }
-                    else
-                    {
-                        leaderboardPostGame.Update(leaderboardInput);
-                    }
-                    leaderboardStepHandled = true;
                 }
-                else if (replaying)
+                else
                 {
-                    // The built-in Level 4 demo keeps its terminal diagnostic startup, which the
-                    // production-only playback session intentionally does not model.
-                    (effectiveInput, effectiveRestartPressed) =
-                        GameplayPlaybackSession.ApplyPlaybackInputGates(
-                            game, playback!.GetFrame(simulationTick));
-                }
-                else if (game.GameOver || game.LevelComplete)
-                    effectiveRestartPressed = input.RestartPressed();
-                else if (game.DeathTicks == 0 &&
-                    (!game.IsExiting || game.ExitMovementInputEnabled))
-                    effectiveInput = input.ReadPlayer(spinnerSensitivityOptions.Multiplier);
+                    PlayerInput effectiveInput = default;
+                    bool effectiveRestartPressed = false;
+                    bool leaderboardStepHandled = false;
+                    if (leaderboardPostGame?.IsActive == true)
+                    {
+                        LeaderboardInput leaderboardInput =
+                            input.ReadLeaderboard(spinnerSensitivityOptions.Multiplier);
+                        if (leaderboardPostGame.AllowsRestart &&
+                            input.RestartPressed())
+                        {
+                            game.RunOneStep(restartPressed: true);
+                            leaderboardPostGame.ResetForNewGame();
+                            input.ResetLeaderboardConfirmEdge();
+                        }
+                        else
+                        {
+                            leaderboardPostGame.Update(leaderboardInput);
+                        }
+                        leaderboardStepHandled = true;
+                    }
+                    else if (replaying)
+                    {
+                        // The built-in Level 4 demo keeps its terminal diagnostic startup, which the
+                        // production-only playback session intentionally does not model.
+                        (effectiveInput, effectiveRestartPressed) =
+                            GameplayPlaybackSession.ApplyPlaybackInputGates(
+                                game, playback!.GetFrame(simulationTick));
+                    }
+                    else if (game.GameOver || game.LevelComplete)
+                        effectiveRestartPressed = input.RestartPressed();
+                    else if (game.DeathTicks == 0 &&
+                        (!game.IsExiting || game.ExitMovementInputEnabled))
+                        effectiveInput = input.ReadPlayer(spinnerSensitivityOptions.Multiplier);
 
-                if (!leaderboardStepHandled)
-                {
-                    game.RunOneStep(effectiveInput, effectiveRestartPressed);
-                    recording?.CaptureTick(
-                        simulationTick, effectiveInput, effectiveRestartPressed);
-                    if (leaderboardPostGame is not null && game.GameOver)
-                        leaderboardPostGame.BeginCompletedGame(game.Score.Score);
+                    if (!leaderboardStepHandled)
+                    {
+                        game.RunOneStep(effectiveInput, effectiveRestartPressed);
+                        recording?.CaptureTick(
+                            simulationTick, effectiveInput, effectiveRestartPressed);
+                        if (leaderboardPostGame is not null && game.GameOver)
+                            leaderboardPostGame.BeginCompletedGame(game.Score.Score);
+                    }
+                    simulationTick++;
                 }
-                simulationTick++;
                 if (captureLiveAtTick >= 0 &&
                     simulationTick == captureLiveAtTick &&
                     !captureCompleted)

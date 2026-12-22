@@ -36,6 +36,12 @@ public enum ProgrammedFlipperRouteStep
     PlayerRelative87FourAdvance
 }
 
+public readonly record struct FlipperForecast(
+    int Lane,
+    int DestinationLane,
+    float Height,
+    FlipperState State);
+
 /// <summary>
 /// Flipper state machine (Climbing -> Pausing -> Flipping -> Pausing ...). Its arcade shot delay
 /// is advanced by TempestGame's separate firing phase, independently of movement state.
@@ -100,6 +106,31 @@ public sealed class Flipper : Enemy
     internal bool UsesLevel8ConstantFlipProgram => useLevel8ConstantFlipProgram;
     public bool UsesPlayerRelative87Program => usePlayerRelative87Program;
     public int PlayerRelative87FourAdvanceCount => playerRelative87FourAdvanceCount;
+
+    public IReadOnlyList<FlipperForecast> PredictTrajectory(
+        Level level, int playerEdge, int updates,
+        Func<int, int, int>? randomInclusive = null)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentOutOfRangeException.ThrowIfNegative(updates);
+
+        // Forecast on a private state copy so the Test Player reuses production movement without
+        // consuming gameplay RNG or changing the live actor.
+        Flipper predicted = (Flipper)MemberwiseClone();
+        Func<int, int, int> deterministicRandom =
+            randomInclusive ?? ((_, maximum) => maximum);
+        FlipperForecast[] trajectory = new FlipperForecast[updates + 1];
+        trajectory[0] = predicted.ToForecast();
+        for (int update = 1; update <= updates; update++)
+        {
+            predicted.Update(level, playerEdge, deterministicRandom);
+            trajectory[update] = predicted.ToForecast();
+        }
+        return trajectory;
+    }
+
+    private FlipperForecast ToForecast() =>
+        new(EdgeIndex, DestinationEdge, Height, State);
 
     public void Update(Level level, int playerEdge, Func<int, int, int>? randomInclusive = null)
     {

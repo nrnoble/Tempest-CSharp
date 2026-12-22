@@ -3554,6 +3554,40 @@ automated mechanics tests, and Neal's normal manual gameplay remain
 complementary. The Test Player itself does not prove arcade firing fidelity;
 its manual MAME timing observations remain external evidence.
 
+### Visible adaptive Test Player Levels 1-48 final acceptance (2026-12-22)
+
+**DEVELOPMENT-ONLY / FINAL MANUAL ACCEPTANCE: PASS.** After the
+Tanker-released Pulsar safety correction, Neal completed Levels 33-48 and a
+separate Levels 1-48 campaign without losing a life; both were nearly
+perfect. After the later open-tube rim-Flipper defense correction, Neal again
+completed Levels 1-48 with nearly perfect play, excellent timing and targeting,
+and no new problems or regressions. No obvious rim-combat difference was
+noticeable because enemies rarely reached the rim. The correction is accepted.
+
+The visible controller is a deterministic `--visible-test-player` development
+mode with `--level 1` through `--level 48`, `--speed`, and
+`--test-player-seed` options. It starts with 20 lives and normal damage,
+progresses naturally, and stops after Level 48 without initializing Level 49.
+The accepted policy includes predictive Flipper and Tanker targeting, precise
+Fuseball targeting and rim-occupancy safety, global Spiker firing with
+ascending-only pursuit, Pulsar timing and avoidance, Tanker-released Pulsar
+anticipation, complete-route movement, projectile-aware firing, open-tube
+rim-Flipper defense, and emergency Super Zapper behavior.
+
+For open tubes, the accepted correction evaluates hold-and-fire,
+movement-and-fire, bounded reload waiting, legal timed passage beneath an
+active Flipper pivot, and a bounded short route before Super Zapper. Enclosed
+tubes retain their previous adjacent-lane defensive path. The strategy reads
+production-derived state and emits ordinary player input; production gameplay
+was not changed by this Test Player feature.
+
+Automated contracts and bounded runs establish deterministic mechanical
+properties only; they do not claim arcade timing equivalence or mathematically
+optimal play. Further rim-defense refinement is **DEFERRED** and is not a
+blocking defect. Revisit it only if Levels 49-99 reveal a meaningful problem.
+The next planned Test Player milestone is the separate Levels 49-64 expansion;
+it has not begun.
+
 ### Level 5 post-death invalid-direction fix (manually accepted)
 
 **NEAL-OBSERVED / PRODUCTION-LIFECYCLE-REPRODUCED / C# ROOT CAUSE PROVEN /

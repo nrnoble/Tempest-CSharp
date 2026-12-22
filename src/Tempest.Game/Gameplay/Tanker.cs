@@ -65,6 +65,8 @@ public sealed class Tanker : Enemy
 
     // Incitti's 1.75 + lv/20 uses integer division: displayed Level 3 (lv=2) climbs at 1.75.
     public const float DevelopmentClimbSpeed = 1.75f;
+    // Current production collision consumes a Tanker on the first successful Blaster shot.
+    public const int PlayerHitsToDestroy = 1;
     public const int CarriedCargoUnitCount = 2;
     public const int CarriedFlipperCount = CarriedCargoUnitCount;
     public const float CargoReleaseThreshold = Level.Depth - 15;

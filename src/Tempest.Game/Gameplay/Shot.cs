@@ -9,13 +9,15 @@ namespace Tempest.Game.Gameplay;
 /// </summary>
 public sealed class Shot
 {
+    public const float MovementSpeed = 6f;
+
     public int EdgeIndex { get; init; }
     public float Height { get; set; }
     public float Rotation { get; private set; }
 
     public void Update()
     {
-        Height -= 6;
+        Height -= MovementSpeed;
         Rotation = (Rotation + 15) % 360;
     }
 }

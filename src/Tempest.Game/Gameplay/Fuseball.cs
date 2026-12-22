@@ -11,6 +11,12 @@ public enum FuseballState
     KillingPlayer
 }
 
+public readonly record struct FuseballForecast(
+    int Lane,
+    float Height,
+    int W,
+    FuseballState State);
+
 /// <summary>
 /// Fuseball actor with either an original wave identity or typed Tanker cargo identity.
 /// Moves across lane boundaries, alternating lateral travel with vertical excursions.
@@ -52,6 +58,31 @@ public sealed class Fuseball : Enemy
     public int StateTicks { get; private set; }
     public float ClimbSpeed { get; }
     public int KillScore => (int)((Level.Depth - Height) / 100 + 1) * 250;
+
+    public IReadOnlyList<FuseballForecast> PredictTrajectory(
+        Level level, int playerEdge, int updates,
+        Func<int, int, int>? randomInclusive = null)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentOutOfRangeException.ThrowIfNegative(updates);
+
+        // Keep all production lifecycle state on a copy; random direction changes remain a
+        // deterministic approximation when the controller does not inspect future gameplay RNG.
+        Fuseball predicted = (Fuseball)MemberwiseClone();
+        Func<int, int, int> deterministicRandom =
+            randomInclusive ?? ((minimum, maximum) => (minimum + maximum) / 2);
+        FuseballForecast[] trajectory = new FuseballForecast[updates + 1];
+        trajectory[0] = predicted.ToForecast();
+        for (int update = 1; update <= updates; update++)
+        {
+            predicted.Update(level, playerEdge, deterministicRandom);
+            trajectory[update] = predicted.ToForecast();
+        }
+        return trajectory;
+    }
+
+    private FuseballForecast ToForecast() =>
+        new(EdgeIndex, Height, W, State);
 
     public void Update(Level level, int playerEdge, Func<int, int, int> randomInclusive,
         bool hurryUp = false, int? pendingGenericSupply = null)

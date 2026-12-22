@@ -108,6 +108,7 @@ public readonly record struct ScoreSizeOptions(float Multiplier, bool WasExplici
 /// part of recording identity. Recording and playback accept the file selector alongside
 /// compatible options.
 /// --input-diagnostic instead opens a standalone development-only input window with no gameplay.
+/// --visible-test-player runs live adaptive Levels 1-48 in the normal visible window.
 /// </summary>
 public sealed class DebugController
 {
@@ -2137,7 +2138,8 @@ public sealed class DebugController
 	}
 
 	private static bool IsGameplayScenarioOption(string option) =>
-		option is "--level2-test" or "--level3-test" or "--level4-test" or
+		option is "--visible-test-player" or
+			"--level2-test" or "--level3-test" or "--level4-test" or
 			"--level6-test" or "--level7-test" or "--level3-geometry-test" or
 			"--spiker-test" or "--tanker-test" or "--fuseball-test" or
 			"--pulsar-test" or "--enemy-bullets-test" or "--input-diagnostic" or
@@ -2172,6 +2174,111 @@ public sealed class DebugController
 
 	public static bool UseGameplayPlayback(IEnumerable<string> arguments) =>
 		arguments.Contains("--gameplay-playback", StringComparer.Ordinal);
+
+	public static bool TryParseVisibleAdaptiveTestPlayer(
+		IReadOnlyList<string> arguments,
+		out bool enabled,
+		out string? error)
+	{
+		enabled = false;
+		error = null;
+		int count = arguments.Count(argument =>
+			argument == "--visible-test-player");
+		if (count > 1)
+		{
+			error = "--visible-test-player may be specified only once.";
+			return false;
+		}
+		enabled = count == 1;
+		if (!enabled)
+			return true;
+
+		if (arguments.Contains("--invincible", StringComparer.Ordinal))
+		{
+			error = "--visible-test-player always uses normal damage and cannot be combined with --invincible.";
+			return false;
+		}
+		if (arguments.Contains("--lives", StringComparer.Ordinal))
+		{
+			error = "--visible-test-player always starts with 20 lives and cannot be combined with --lives.";
+			return false;
+		}
+		string[] conflictingOptions =
+		[
+			"--start-level", "--record-gameplay", "--playback-file",
+			"--gameplay-playback", "--gameplay-playback-level4",
+			"--input-diagnostic", "--level2-test", "--level3-test",
+			"--level3-geometry-test", "--level4-test", "--level6-test",
+			"--level7-test", "--spiker-test", "--tanker-test",
+			"--fuseball-test", "--pulsar-test", "--enemy-bullets-test"
+		];
+		string? conflict = conflictingOptions.FirstOrDefault(option =>
+			arguments.Contains(option, StringComparer.Ordinal));
+		if (conflict is not null)
+		{
+			error = $"--visible-test-player cannot be combined with {conflict}.";
+			return false;
+		}
+		if (!TryParseStartingLevel(
+			    arguments, out int? startingLevel, out error))
+			return false;
+		if (startingLevel > VisibleAdaptivePlayerController.TerminalLevel)
+		{
+			error = $"--visible-test-player supports direct --level starts from " +
+				$"{VisibleAdaptivePlayerController.DefaultStartingLevel} through " +
+				$"{VisibleAdaptivePlayerController.TerminalLevel}.";
+			return false;
+		}
+		return true;
+	}
+
+	public static bool TryParseVisibleAdaptiveTestPlayerSeed(
+		IReadOnlyList<string> arguments,
+		out int randomSeed,
+		out string? error)
+	{
+		const string option = "--test-player-seed";
+		randomSeed = VisibleAdaptivePlayerController.DefaultRandomSeed;
+		error = null;
+		int optionCount = arguments.Count(argument =>
+			argument == option);
+		if (optionCount > 1)
+		{
+			error = $"{option} may be specified only once.";
+			return false;
+		}
+		if (optionCount == 0)
+			return true;
+		if (!arguments.Contains("--visible-test-player", StringComparer.Ordinal))
+		{
+			error = $"{option} requires --visible-test-player.";
+			return false;
+		}
+
+		int optionIndex = arguments
+			.Select((argument, index) => (argument, index))
+			.First(item => item.argument == option)
+			.index;
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--",
+				StringComparison.Ordinal))
+		{
+			error = $"{option} requires a decimal integer from 0 through {int.MaxValue}.";
+			return false;
+		}
+		string value = arguments[optionIndex + 1];
+		if (!int.TryParse(value, NumberStyles.None,
+			    CultureInfo.InvariantCulture, out randomSeed))
+		{
+			error = $"{option} must be a decimal integer from 0 through {int.MaxValue}.";
+			return false;
+		}
+		return true;
+	}
+
+	public static bool UseVisibleAdaptiveTestPlayer(
+		IEnumerable<string> arguments) =>
+		arguments.Contains("--visible-test-player", StringComparer.Ordinal);
 
 	public static bool UseDirectProductionLevelStart(IEnumerable<string> arguments) =>
 		arguments.Contains("--level", StringComparer.Ordinal) ||
@@ -2220,9 +2327,11 @@ public sealed class DebugController
 		arguments.Contains("--pulsar-test", StringComparer.Ordinal);
 
 	public static bool HasConflictingScenarios(IEnumerable<string> arguments) =>
+		(UseVisibleAdaptiveTestPlayer(arguments) ? 1 : 0) +
 		(UseGameplayPlayback(arguments) ? 1 : 0) +
 		(UseLevel4GameplayPlayback(arguments) ? 1 : 0) +
-		(UseDirectProductionLevelStart(arguments) ? 1 : 0) +
+		(UseDirectProductionLevelStart(arguments) &&
+		 !UseVisibleAdaptiveTestPlayer(arguments) ? 1 : 0) +
 		(UseLevel2Test(arguments) ? 1 : 0) + (UseLevel3Test(arguments) ? 1 : 0) +
 		(UseLevel4Test(arguments) ? 1 : 0) + (UseLevel6Test(arguments) ? 1 : 0) +
 		(UseLevel7Test(arguments) ? 1 : 0) +
