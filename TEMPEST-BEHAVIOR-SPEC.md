@@ -2165,7 +2165,7 @@ This manual acceptance does not prove C# firing cadence, repeat-fire
 distribution, or arcade behavior. MAME observations and other arcade evidence
 remain independent external authority.
 
-### Visible adaptive Test Player Levels 1-48 final acceptance
+### Visible adaptive Test Player Levels 1-64 final acceptance
 
 **DEVELOPMENT-ONLY / MANUAL ACCEPTANCE: PASS (2026-12-22).** Neal manually
 completed Levels 33-48 and then Levels 1-48 without losing a life after the
@@ -2176,9 +2176,9 @@ problems or regressions. The current implementation is fully accepted for this
 development-only milestone.
 
 The visible controller supports deterministic seed selection, direct starts at
-Levels 1-48, visible `--speed` pacing, and 20 starting lives with normal damage.
-It progresses naturally through the production levels and stops after Level 48
-without initializing Level 49. Accepted behavior includes predictive Flipper
+Levels 1-64, visible `--speed` pacing, and 20 starting lives with normal damage.
+It progresses naturally through the production levels and stops after Level 64
+without initializing Level 65. Accepted behavior includes predictive Flipper
 and Tanker targeting, precise Fuseball targeting, Fuseball rim-occupancy
 safety, global Spiker firing, ascending-only Spiker pursuit, Pulsar timing and
 avoidance, anticipation of Tanker-released Pulsars, complete-route movement,
@@ -2191,14 +2191,23 @@ earlier adjacent-lane policy. These are **DEVELOPMENT-ONLY controller decisions
 derived from production-observed state**, not changes to production collision
 or movement.
 
-Automated contracts and bounded runs establish mechanical and deterministic
-controller properties. They do not establish arcade-fidelity equivalence,
-mathematically optimal play, or production gameplay AI. No rim-defense issue is
-open or blocking. Further rim-defense refinement is **DEFERRED** because the
-correction produced no obvious visible difference in successful manual testing;
-revisit it only if the separate Levels 49-99 expansion exposes a meaningful
-problem. The next planned controller milestone is Levels 49-64 and has not
-begun during this closeout.
+**DEVELOPMENT-ONLY / MANUAL ACCEPTANCE: PASS FOR LEVELS 49-64 (2026-12-22).**
+Neal manually tested the visible Test Player on Levels 49-64. Its gameplay was
+as effective as on the preceding 16 levels, including successful handling of
+the increased Fuseball populations, with no new problems, regressions, or need
+for additional targeting or defensive changes. The Levels 1-48 controller
+strategy remains unchanged.
+
+Visible direct-level starts are supported from Level 1 through Level 64. The
+development mode progresses naturally and stops after Level 64 without
+initializing Level 65, while ordinary human gameplay remains able to continue
+from Level 64 to Level 65. Seed, speed, 20 starting lives, normal damage, and
+no-invincibility behavior are preserved.
+
+The 98 focused automated tests, successful Release build, and diff integrity
+check are mechanical validation and remain distinct from manual acceptance.
+This milestone does not claim arcade-fidelity equivalence or mathematically
+optimal play. The next separate controller milestone is Levels 65-80.
 
 ### Level 5 post-death invalid-direction fix (manually accepted)
 

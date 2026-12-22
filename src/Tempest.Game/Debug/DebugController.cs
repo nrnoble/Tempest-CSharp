@@ -108,7 +108,7 @@ public readonly record struct ScoreSizeOptions(float Multiplier, bool WasExplici
 /// part of recording identity. Recording and playback accept the file selector alongside
 /// compatible options.
 /// --input-diagnostic instead opens a standalone development-only input window with no gameplay.
-/// --visible-test-player runs live adaptive Levels 1-48 in the normal visible window.
+/// --visible-test-player runs live adaptive Levels 1-64 in the normal visible window.
 /// </summary>
 public sealed class DebugController
 {

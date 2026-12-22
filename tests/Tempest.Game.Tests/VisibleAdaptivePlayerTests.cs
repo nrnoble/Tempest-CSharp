@@ -21,7 +21,7 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.Equal(1, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
         Assert.Equal(20, controller.Game.Player.Lives);
         Assert.False(controller.Game.Invincible);
-        Assert.Equal(48, controller.Game.TerminalDisplayedLevel);
+        Assert.Equal(64, controller.Game.TerminalDisplayedLevel);
         Assert.Equal(VisibleAdaptiveRunOutcome.Running, controller.Outcome);
     }
 
@@ -35,35 +35,56 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.Equal(6, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
         Assert.Equal(20, controller.Game.Player.Lives);
         Assert.False(controller.Game.Invincible);
-        Assert.Equal(48, controller.Game.TerminalDisplayedLevel);
+        Assert.Equal(64, controller.Game.TerminalDisplayedLevel);
         Assert.True(controller.Game.NaturalProgressionEnabled);
         Assert.Equal(
-            VisibleAdaptivePlayerController.MaximumTicksPerLevel * 43,
+            VisibleAdaptivePlayerController.MaximumTicksPerLevel * 59,
             controller.MaximumTicksForRun);
     }
 
     [Fact]
-    public void DirectLevelFortyEightCompletionStopsWithoutInitializingLevelFortyNine()
+    public void DirectLevelSixtyFourCompletionStopsWithoutInitializingLevelSixtyFive()
     {
         VisibleAdaptivePlayerController controller =
-            new(4225, SilentAudioEvents.Instance, startingLevel: 48);
-        foreach (Spike spike in controller.Game.CurrentLevel.Spikes.ToArray())
-            controller.Game.CurrentLevel.RemoveSpike(spike);
-        controller.Game.CurrentLevel.State = LevelState.ExitZoom;
-        controller.Game.Player.AdvanceExit(Level.Depth - 12);
-
-        for (int tick = 0; tick < 3 && controller.IsActive; tick++)
-            controller.Step();
+            new(4225, SilentAudioEvents.Instance, startingLevel: 64);
+        CompleteCurrentLevel(controller);
 
         Assert.Equal(
             VisibleAdaptiveRunOutcome.CompletedThroughTerminalLevel,
             controller.Outcome);
-        Assert.Equal(48, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
+        Assert.Equal(64, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
         Assert.Equal(LevelState.Complete, controller.Game.State);
-        Assert.Equal(48, controller.HighestDisplayedLevelReached);
+        Assert.Equal(64, controller.HighestDisplayedLevelReached);
         Assert.Equal(
             VisibleAdaptivePlayerController.MaximumTicksPerLevel,
             controller.MaximumTicksForRun);
+    }
+
+    [Fact]
+    public void VisibleModeUsesProductionTransitionFromLevelFortyEightToFortyNine()
+    {
+        VisibleAdaptivePlayerController controller =
+            new(4225, SilentAudioEvents.Instance, startingLevel: 48);
+
+        CompleteCurrentLevel(controller);
+
+        Assert.Equal(VisibleAdaptiveRunOutcome.Running, controller.Outcome);
+        Assert.Equal(49, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
+        Assert.Equal(49, controller.HighestDisplayedLevelReached);
+    }
+
+    [Fact]
+    public void OrdinaryGameplayContinuesFromLevelSixtyFourToSixtyFive()
+    {
+        TempestGame game = new(
+            random: new Random(4225),
+            startingProductionLevel: 64);
+
+        Assert.Null(game.TerminalDisplayedLevel);
+        CompleteCurrentLevel(game);
+
+        Assert.Equal(65, game.CurrentLevel.Configuration.DisplayedLevel);
+        Assert.Equal(LevelState.Approach, game.State);
     }
 
     [Fact]
@@ -91,13 +112,13 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.False(DebugController.HasConflictingScenarios(
             ["--visible-test-player", "--level", "2"]));
         Assert.True(DebugController.TryParseVisibleAdaptiveTestPlayer(
-            ["--visible-test-player", "--level", "48"],
+            ["--visible-test-player", "--level", "64"],
             out _, out error));
         Assert.Null(error);
         Assert.False(DebugController.TryParseVisibleAdaptiveTestPlayer(
-            ["--visible-test-player", "--level", "49"],
+            ["--visible-test-player", "--level", "65"],
             out _, out error));
-        Assert.Contains("through 48", error);
+        Assert.Contains("through 64", error);
         Assert.False(DebugController.TryParseVisibleAdaptiveTestPlayer(
             ["--visible-test-player", "--start-level", "6"],
             out _, out error));
@@ -117,6 +138,9 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     [InlineData(33)]
     [InlineData(40)]
     [InlineData(48)]
+    [InlineData(49)]
+    [InlineData(56)]
+    [InlineData(64)]
     public void VisibleModeAcceptsSupportedStartingLevels(int startingLevel)
     {
         string[] arguments =
@@ -138,7 +162,7 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("0")]
-    [InlineData("49")]
+    [InlineData("65")]
     [InlineData("100")]
     public void VisibleModeRejectsStartingLevelsOutsideItsTerminalRange(
         string startingLevel)
@@ -831,6 +855,9 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     [InlineData(24680, 33)]
     [InlineData(31415, 40)]
     [InlineData(8675309, 48)]
+    [InlineData(1234, 49)]
+    [InlineData(2468, 56)]
+    [InlineData(98765, 64)]
     public void BoundedSeedSamplesReportStableOutcomes(
         int seed, int startingLevel)
     {
@@ -2024,6 +2051,31 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
                controller.Ticks < effectiveLimit)
             controller.Step();
         return controller;
+    }
+
+    private static void CompleteCurrentLevel(
+        VisibleAdaptivePlayerController controller)
+    {
+        PrepareCurrentLevelExit(controller.Game);
+        for (int tick = 0; tick < 3 && controller.IsActive; tick++)
+            controller.Step();
+    }
+
+    private static void CompleteCurrentLevel(TempestGame game)
+    {
+        PrepareCurrentLevelExit(game);
+        for (int tick = 0; tick < 3 &&
+             game.CurrentLevel.State != LevelState.Approach &&
+             game.CurrentLevel.State != LevelState.Complete; tick++)
+            game.RunOneStep(default, false);
+    }
+
+    private static void PrepareCurrentLevelExit(TempestGame game)
+    {
+        foreach (Spike spike in game.CurrentLevel.Spikes.ToArray())
+            game.CurrentLevel.RemoveSpike(spike);
+        game.CurrentLevel.State = LevelState.ExitZoom;
+        game.Player.AdvanceExit(Level.Depth - 12);
     }
 
     private static List<T> GetPrivateList<T>(TempestGame game, string fieldName) =>

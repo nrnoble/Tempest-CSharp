@@ -3554,7 +3554,7 @@ automated mechanics tests, and Neal's normal manual gameplay remain
 complementary. The Test Player itself does not prove arcade firing fidelity;
 its manual MAME timing observations remain external evidence.
 
-### Visible adaptive Test Player Levels 1-48 final acceptance (2026-12-22)
+### Visible adaptive Test Player Levels 1-64 final acceptance (2026-12-22)
 
 **DEVELOPMENT-ONLY / FINAL MANUAL ACCEPTANCE: PASS.** After the
 Tanker-released Pulsar safety correction, Neal completed Levels 33-48 and a
@@ -3565,9 +3565,9 @@ and no new problems or regressions. No obvious rim-combat difference was
 noticeable because enemies rarely reached the rim. The correction is accepted.
 
 The visible controller is a deterministic `--visible-test-player` development
-mode with `--level 1` through `--level 48`, `--speed`, and
+mode with `--level 1` through `--level 64`, `--speed`, and
 `--test-player-seed` options. It starts with 20 lives and normal damage,
-progresses naturally, and stops after Level 48 without initializing Level 49.
+progresses naturally, and stops after Level 64 without initializing Level 65.
 The accepted policy includes predictive Flipper and Tanker targeting, precise
 Fuseball targeting and rim-occupancy safety, global Spiker firing with
 ascending-only pursuit, Pulsar timing and avoidance, Tanker-released Pulsar
@@ -3581,12 +3581,24 @@ tubes retain their previous adjacent-lane defensive path. The strategy reads
 production-derived state and emits ordinary player input; production gameplay
 was not changed by this Test Player feature.
 
-Automated contracts and bounded runs establish deterministic mechanical
-properties only; they do not claim arcade timing equivalence or mathematically
-optimal play. Further rim-defense refinement is **DEFERRED** and is not a
-blocking defect. Revisit it only if Levels 49-99 reveal a meaningful problem.
-The next planned Test Player milestone is the separate Levels 49-64 expansion;
-it has not begun.
+**DEVELOPMENT-ONLY / FINAL MANUAL ACCEPTANCE: PASS FOR LEVELS 49-64.** Neal
+manually tested the visible adaptive Test Player through Levels 49-64 and found
+it as effective as on the preceding 16 levels. The increased Fuseball
+population was handled successfully, with no new problems and no regressions.
+The existing targeting and defensive strategies were preserved; no further
+Fuseball, Spiker, Pulsar, rim-defense, or Super Zapper changes were needed.
+
+Visible direct-level starts are now supported through Level 64, and the Test
+Player stops after Level 64 without initializing Level 65. Ordinary human
+gameplay can still progress from Level 64 to Level 65. Existing seed selection,
+visible speed control, 20 starting lives, normal damage, no invincibility, and
+the accepted Levels 1-48 strategy remain unchanged.
+
+Automated acceptance evidence is separate from Neal's manual acceptance: 98
+focused tests passed, followed by a successful non-incremental Release build
+and `git diff --check`. Neither result establishes arcade-fidelity equivalence
+or mathematically optimal play. The next separate Test Player milestone is
+Levels 65-80.
 
 ### Level 5 post-death invalid-direction fix (manually accepted)
 

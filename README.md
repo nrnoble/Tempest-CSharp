@@ -180,17 +180,18 @@ available in either argument order.
 
 `--visible-test-player` runs the adaptive Test Player in the normal visible
 game window. By default it starts at Level 1 with 20 lives, uses normal damage,
-progresses naturally through Level 48, and stops in the normal completed state
-after Level 48. `--level N` selects any production starting level from 1 through
-48. The controller reads simulation state and supplies ordinary movement and
+progresses naturally through Level 64, and stops in the normal completed state
+after Level 64. `--level N` selects any production starting level from 1 through
+64. The controller reads simulation state and supplies ordinary movement and
 firing input; it does not replace collision, cooldown, movement, death, or
 level-transition behavior. `--speed` changes visible pacing without changing
 fixed simulation-tick decisions.
 
 ```powershell
 dotnet run --project src\Tempest.Game -- --visible-test-player
-dotnet run --project src\Tempest.Game -- --visible-test-player --level 33 --speed 0.5
-dotnet run --project src\Tempest.Game -- --visible-test-player --test-player-seed 12345
+dotnet run --project src\Tempest.Game -- --visible-test-player --level 49
+dotnet run --project src\Tempest.Game -- --visible-test-player --level 56 --speed 0.5 --test-player-seed 12345
+dotnet run --project src\Tempest.Game -- --visible-test-player --level 64
 ```
 
 This development mode cannot be combined with `--start-level`, recording,

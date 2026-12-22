@@ -15,7 +15,7 @@ public enum VisibleAdaptiveRunOutcome
 public sealed class VisibleAdaptivePlayerController
 {
     public const int DefaultStartingLevel = 1;
-    public const int TerminalLevel = 48;
+    public const int TerminalLevel = 64;
     public const int StartingLives = 20;
     public const int DefaultRandomSeed = 4225;
     public const int MaximumTicksPerLevel = 12_000;

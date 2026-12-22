@@ -49,7 +49,7 @@ if (args.Contains("--help", StringComparer.Ordinal))
 {
     Console.WriteLine(
         "Interactive gameplay defaults to the accepted Atari portrait presentation.\n" +
-        "  --visible-test-player runs live adaptive Levels 1-48 play in this visible window with 20 lives and normal damage; optional --level N starts from N.\n" +
+        "  --visible-test-player runs live adaptive Levels 1-64 play in this visible window with 20 lives and normal damage; optional --level N starts from N.\n" +
         "  --speed <0.25..4.0> adjusts visible playback pacing without changing fixed simulation ticks.\n" +
         "  --test-player-seed <N> sets the visible adaptive player RNG seed (decimal integer 0..2147483647); default 4225.\n" +
         "  --invincible enables the DEVELOPMENT-ONLY global Blaster diagnostic; enemy threats remain active but cannot destroy the Blaster.\n" +
