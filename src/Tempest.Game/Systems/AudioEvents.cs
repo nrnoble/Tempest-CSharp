@@ -7,6 +7,7 @@ public enum AudioEvent
     EnemyBullet,
     SpikeHit,
     PulsarPulse,
+    PulsarPulseStop,
     ZapResolution,
     PlayerKilledByBullet,
     PlayerKilledByEnemy,
@@ -19,8 +20,12 @@ public enum AudioEvent
 public interface IAudioEvents
 {
     void Play(AudioEvent audioEvent);
+    void Stop(AudioEvent audioEvent) { }
     void ConfigurePlaybackRate(AudioEvent audioEvent, float rate) { }
     void ConfigurePulsarPulse(double effectiveHazardDurationMilliseconds, float playbackRate) { }
+    void ConfigurePulsarSafePhase(
+        double effectiveSafeDurationMilliseconds,
+        float playbackRate) { }
 }
 
 public interface IAudioSessionControl
@@ -50,6 +55,8 @@ public sealed class AudioOutputSession : IAudioEvents, IAudioSessionControl
             output.Play(audioEvent);
     }
 
+    public void Stop(AudioEvent audioEvent) => output.Stop(audioEvent);
+
     public void ConfigurePlaybackRate(AudioEvent audioEvent, float rate) =>
         output.ConfigurePlaybackRate(audioEvent, rate);
 
@@ -57,6 +64,12 @@ public sealed class AudioOutputSession : IAudioEvents, IAudioSessionControl
         double effectiveHazardDurationMilliseconds,
         float playbackRate) =>
         output.ConfigurePulsarPulse(effectiveHazardDurationMilliseconds, playbackRate);
+
+    public void ConfigurePulsarSafePhase(
+        double effectiveSafeDurationMilliseconds,
+        float playbackRate) =>
+        output.ConfigurePulsarSafePhase(
+            effectiveSafeDurationMilliseconds, playbackRate);
 
     public void Mute()
     {
@@ -78,4 +91,5 @@ public sealed class SilentAudioEvents : IAudioEvents
     private SilentAudioEvents() { }
 
     public void Play(AudioEvent audioEvent) { }
+    public void Stop(AudioEvent audioEvent) { }
 }

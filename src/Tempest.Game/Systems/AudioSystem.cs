@@ -11,7 +11,7 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         (AudioEvent.PlayerShot, "shot.wav"),
         (AudioEvent.EnemyBullet, "bullet.wav"),
         (AudioEvent.SpikeHit, "spikeshot.wav"),
-        (AudioEvent.PulsarPulse, "pulse.wav"),
+        (AudioEvent.PulsarPulse, TempestAudioPrograms.PulsarAudioFileName),
         (AudioEvent.ZapResolution, "zap.wav"),
         (AudioEvent.PlayerKilledByBullet, "killedbybullet.wav"),
         (AudioEvent.PlayerKilledByEnemy, "killedbyflipper.wav"),
@@ -22,12 +22,20 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
 
     private readonly Dictionary<AudioEvent, Sound[]> sounds = [];
     private double? cachedPulsarTargetMilliseconds;
+    private double? cachedPulsarSafeMilliseconds;
+    private double? pulsarSoundDurationMilliseconds;
+    private float cachedPulsarPlaybackRate = 1.0f;
+    private double pulsarModulationHz =
+        TempestAudioPrograms.DefaultPulsarModulationHz;
     private PulsarAudioPreparationInfo? pulsarPreparationInfo;
+    private PulsarAudioSynthesisInfo? pulsarSynthesisInfo;
     private Sound[]? originalPulsarVoices;
     private Sound[]? preparedPulsarVoices;
+    private int nextPlayerMoveVoice;
     private bool disposed;
 
     public PulsarAudioPreparationInfo? PulsarPreparationInfo => pulsarPreparationInfo;
+    internal PulsarAudioSynthesisInfo? PulsarSynthesisInfo => pulsarSynthesisInfo;
 
     public AudioSystem()
     {
@@ -52,6 +60,37 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
     public void Play(AudioEvent audioEvent)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        if (audioEvent == AudioEvent.PulsarPulse)
+        {
+            if (TempestAudioPrograms.UseMamePulsarPlayback)
+                PlayPulsarRecording();
+            else if (TempestAudioPrograms.UseRomInformedAudioCandidate)
+                PlayPulsarSynthesis();
+            return;
+        }
+        if (audioEvent == AudioEvent.PulsarPulseStop)
+        {
+            if (TempestAudioPrograms.UseMamePulsarPlayback ||
+                TempestAudioPrograms.UseRomInformedAudioCandidate)
+                StopPulsarSound();
+            else
+                PlayLoadedSound(AudioEvent.PulsarPulse);
+            return;
+        }
+
+        PlayLoadedSound(audioEvent);
+    }
+
+    public void Stop(AudioEvent audioEvent)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (audioEvent != AudioEvent.PulsarPulse)
+            return;
+        StopPulsarSound();
+    }
+
+    private void PlayLoadedSound(AudioEvent audioEvent)
+    {
         Sound[] voices = sounds[audioEvent];
         if (audioEvent == AudioEvent.PlayerShot)
         {
@@ -63,6 +102,26 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
             return;
         }
 
+        if (audioEvent == AudioEvent.PlayerMove)
+        {
+            for (int offset = 0; offset < voices.Length; offset++)
+            {
+                int index = (nextPlayerMoveVoice + offset) % voices.Length;
+                if (Raylib.IsSoundPlaying(voices[index]))
+                    continue;
+
+                nextPlayerMoveVoice = (index + 1) % voices.Length;
+                Raylib.PlaySound(voices[index]);
+                return;
+            }
+
+            int recycledIndex = nextPlayerMoveVoice;
+            nextPlayerMoveVoice = (nextPlayerMoveVoice + 1) % voices.Length;
+            Raylib.StopSound(voices[recycledIndex]);
+            Raylib.PlaySound(voices[recycledIndex]);
+            return;
+        }
+
         foreach (Sound voice in voices)
         {
             if (Raylib.IsSoundPlaying(voice))
@@ -70,6 +129,31 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
 
             Raylib.PlaySound(voice);
             return;
+        }
+    }
+
+    private void PlayPulsarRecording()
+    {
+        Sound voice = sounds[AudioEvent.PulsarPulse][0];
+        if (Raylib.IsSoundPlaying(voice))
+            Raylib.StopSound(voice);
+        Raylib.PlaySound(voice);
+    }
+
+    private void PlayPulsarSynthesis()
+    {
+        Sound voice = sounds[AudioEvent.PulsarPulse][0];
+        if (Raylib.IsSoundPlaying(voice))
+            Raylib.StopSound(voice);
+        Raylib.PlaySound(voice);
+    }
+
+    private void StopPulsarSound()
+    {
+        foreach (Sound voice in sounds[AudioEvent.PulsarPulse])
+        {
+            if (Raylib.IsSoundPlaying(voice))
+                Raylib.StopSound(voice);
         }
     }
 
@@ -86,6 +170,32 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         }
     }
 
+    public void PauseAllSounds()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        foreach (Sound[] voices in sounds.Values)
+        {
+            foreach (Sound voice in voices)
+            {
+                if (Raylib.IsSoundValid(voice) && Raylib.IsSoundPlaying(voice))
+                    Raylib.PauseSound(voice);
+            }
+        }
+    }
+
+    public void ResumeAllSounds()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        foreach (Sound[] voices in sounds.Values)
+        {
+            foreach (Sound voice in voices)
+            {
+                if (Raylib.IsSoundValid(voice))
+                    Raylib.ResumeSound(voice);
+            }
+        }
+    }
+
     public void ConfigurePlaybackRate(AudioEvent audioEvent, float rate)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
@@ -95,6 +205,9 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         if (!sounds.TryGetValue(audioEvent, out Sound[]? voices))
             throw new ArgumentException("The audio event has no loaded playback voices.",
                 nameof(audioEvent));
+        if (audioEvent == AudioEvent.PulsarPulse &&
+            TempestAudioPrograms.UseMamePulsarPlayback)
+            return;
 
         foreach (Sound voice in voices)
             Raylib.SetSoundPitch(voice, rate);
@@ -105,6 +218,10 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         float playbackRate)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
+        if (TempestAudioPrograms.UseMamePulsarPlayback ||
+            TempestAudioPrograms.UseRomInformedAudioCandidate)
+            return;
+
         if (!double.IsFinite(effectiveHazardDurationMilliseconds) ||
             effectiveHazardDurationMilliseconds <= 0)
             throw new ArgumentOutOfRangeException(
@@ -140,12 +257,92 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         }
         else
         {
-            ReplacePulsarVoices(prepared.Pcm);
+            ReplacePulsarVoices(prepared.Pcm, VoicesPerSound);
             ConfigurePlaybackRate(AudioEvent.PulsarPulse, playbackRate);
         }
 
         cachedPulsarTargetMilliseconds = effectiveHazardDurationMilliseconds;
         pulsarPreparationInfo = prepared.Info;
+    }
+
+    public void ConfigurePulsarSafePhase(
+        double effectiveSafeDurationMilliseconds,
+        float playbackRate)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (TempestAudioPrograms.UseMamePulsarPlayback ||
+            !TempestAudioPrograms.UseRomInformedAudioCandidate)
+            return;
+        if (!double.IsFinite(effectiveSafeDurationMilliseconds) ||
+            effectiveSafeDurationMilliseconds <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(effectiveSafeDurationMilliseconds),
+                "The effective Pulsar safe duration must be finite and positive.");
+        if (!float.IsFinite(playbackRate) || playbackRate <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(playbackRate),
+                "The Pulsar playback rate must be finite and positive.");
+
+        if (cachedPulsarSafeMilliseconds is double cached &&
+            Math.Abs(cached - effectiveSafeDurationMilliseconds) <= 0.000001 &&
+            pulsarSynthesisInfo?.ModulationHz == pulsarModulationHz &&
+            pulsarSynthesisInfo?.RequestedSoundDurationMilliseconds ==
+                pulsarSoundDurationMilliseconds &&
+            cachedPulsarPlaybackRate == playbackRate)
+        {
+            ConfigurePlaybackRate(AudioEvent.PulsarPulse, playbackRate);
+            return;
+        }
+
+        StopPulsarSound();
+        short[] pcm =
+            TempestAudioPrograms.CreatePulsarSafePcm(
+                effectiveSafeDurationMilliseconds,
+                pulsarModulationHz,
+                pulsarSoundDurationMilliseconds,
+                playbackRate);
+        ReplacePulsarVoices(pcm, voiceCount: 1);
+        ConfigurePlaybackRate(AudioEvent.PulsarPulse, playbackRate);
+        cachedPulsarSafeMilliseconds = effectiveSafeDurationMilliseconds;
+        cachedPulsarPlaybackRate = playbackRate;
+        pulsarSynthesisInfo = new(
+            effectiveSafeDurationMilliseconds,
+            pulsarSoundDurationMilliseconds,
+            TempestAudioPrograms.ResolvePulsarMaximumAudibleDuration(
+                effectiveSafeDurationMilliseconds,
+                pulsarSoundDurationMilliseconds),
+            pcm.Length * 1000.0 / PokeyAudioSynthesis.SampleRate,
+            pcm.Length,
+            pulsarModulationHz);
+    }
+
+    public void ConfigurePulsarModulation(double modulationHz)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (!TempestAudioPrograms.IsValidPulsarModulation(modulationHz))
+            throw new ArgumentOutOfRangeException(
+                nameof(modulationHz),
+                $"Pulsar modulation must be finite and from {TempestAudioPrograms.MinimumPulsarModulationHz} through {TempestAudioPrograms.MaximumPulsarModulationHz} Hz.");
+
+        if (pulsarModulationHz == modulationHz)
+            return;
+        pulsarModulationHz = modulationHz;
+        cachedPulsarSafeMilliseconds = null;
+    }
+
+    public void ConfigurePulsarSoundDuration(double? durationMilliseconds)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (durationMilliseconds is double duration &&
+            !TempestAudioPrograms.IsValidPulsarSoundDuration(duration))
+            throw new ArgumentOutOfRangeException(
+                nameof(durationMilliseconds),
+                $"Pulsar sound duration must be finite and from {TempestAudioPrograms.MinimumPulsarSoundDurationMilliseconds} through {TempestAudioPrograms.MaximumPulsarSoundDurationMilliseconds} ms.");
+
+        if (pulsarSoundDurationMilliseconds == durationMilliseconds)
+            return;
+        pulsarSoundDurationMilliseconds = durationMilliseconds;
+        cachedPulsarSafeMilliseconds = null;
     }
 
     public void Dispose()
@@ -191,7 +388,7 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         preparedPulsarVoices = null;
     }
 
-    private void ReplacePulsarVoices(short[] pcm)
+    private void ReplacePulsarVoices(short[] pcm, int voiceCount)
     {
         if (preparedPulsarVoices is not null)
         {
@@ -218,7 +415,7 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
             Raylib.UnloadWave(wave);
         }
 
-        Sound[] voices = new Sound[VoicesPerSound];
+        Sound[] voices = new Sound[voiceCount];
         voices[0] = preparedSound;
         for (int index = 1; index < voices.Length; index++)
         {
@@ -250,10 +447,11 @@ public sealed class AudioSystem : IAudioEvents, IDisposable
         if (!File.Exists(path))
             throw new FileNotFoundException($"Required sound asset was not found: {path}", path);
 
-        Sound[] voices = new Sound[audioEvent == AudioEvent.PlayerShot ? 1 : VoicesPerSound];
-        voices[0] = Raylib.LoadSound(path);
-        if (!Raylib.IsSoundValid(voices[0]))
-            throw new InvalidOperationException($"Raylib could not load sound asset: {path}");
+        Sound[] voices = new Sound[
+            audioEvent is AudioEvent.PlayerShot or AudioEvent.PulsarPulse
+                ? 1
+                : VoicesPerSound];
+        voices[0] = AudioAssetLoader.LoadSound(path);
 
         sounds.Add(audioEvent, voices);
         if (audioEvent == AudioEvent.PulsarPulse)

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Tempest.Game;
 using Tempest.Game.Gameplay;
 using Tempest.Game.Levels;
@@ -31,6 +32,64 @@ public sealed class AudioEventTests
     }
 
     [Fact]
+    public void PlayerMovementEmitsOneTickPerActualLaneTransition()
+    {
+        RecordingAudioEvents audio = new();
+        TempestGame game = new(audioEvents: audio);
+
+        game.RunOneStep(new PlayerInput(false, 1, false, false));
+        Assert.Equal(0, audio.Count(AudioEvent.PlayerMove));
+
+        game.Player.ResetPosition(7, 0.5f);
+        int clockwise = game.CurrentLevel.ClockwiseLaneIndexDelta;
+        game.RunOneStep(new PlayerInput(false, 240 * clockwise, false, false));
+        Assert.Equal(3, audio.Count(AudioEvent.PlayerMove));
+        Assert.Equal(10, game.Player.EdgeIndex);
+        Assert.InRange(game.Player.EdgePosition, 0, 1);
+
+        audio.Clear();
+        game.Player.ResetPosition(15, 0.5f);
+        game.RunOneStep(new PlayerInput(false, 80 * clockwise, false, false));
+        Assert.Equal(1, audio.Count(AudioEvent.PlayerMove));
+        Assert.Equal(0, game.Player.EdgeIndex);
+
+        audio.Clear();
+        game.Player.ResetPosition(7, 0.5f);
+        game.RunOneStep(new PlayerInput(false, 0, false, true));
+        Assert.Equal(0, audio.Count(AudioEvent.PlayerMove));
+        game.Player.ResetPosition(7, 0.99f);
+        game.RunOneStep(new PlayerInput(false, 0, false, true));
+        Assert.Equal(1, audio.Count(AudioEvent.PlayerMove));
+    }
+
+    [Fact]
+    public void OpenTubeBlockedMovementAndAutomaticPositioningDoNotEmitTicks()
+    {
+        RecordingAudioEvents audio = new();
+        TempestGame game = new(startingProductionLevel: 8, audioEvents: audio);
+        Assert.Empty(audio.Events);
+
+        int clockwise = game.CurrentLevel.ClockwiseLaneIndexDelta;
+        game.Player.ResetPosition(14, 1);
+        game.RunOneStep(new PlayerInput(
+            false, 320 * clockwise, false, false));
+        Assert.Equal(0, audio.Count(AudioEvent.PlayerMove));
+        Assert.Equal(14, game.Player.EdgeIndex);
+        Assert.Equal(1, game.Player.EdgePosition);
+
+        game.Player.ResetPosition(0, 0);
+        bool killed = (bool)typeof(TempestGame).GetMethod(
+            "KillPlayer",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(game, null)!;
+        Assert.True(killed);
+        Step(game, TempestGame.PlayerDeathTicks);
+        Assert.Equal(
+            game.CurrentLevel.Configuration.InitialPlayerLane,
+            game.Player.EdgeIndex);
+        Assert.Equal(0, audio.Count(AudioEvent.PlayerMove));
+    }
+
+    [Fact]
     public void SpikeShorteningAndSpikeDeathEmitTheirSemanticEvents()
     {
         RecordingAudioEvents audio = new();
@@ -51,7 +110,7 @@ public sealed class AudioEventTests
     }
 
     [Fact]
-    public void PulsarPulseEventOccursOncePerEntryIntoPulseWindow()
+    public void PulsarAudioStartsInSafePhaseAndStopsAtDestructiveEntry()
     {
         RecordingAudioEvents audio = new();
         TempestGame game = new(pulsarTest: true, audioEvents: audio);
@@ -60,11 +119,13 @@ public sealed class AudioEventTests
 
         Step(game, 70);
         Assert.True(game.Pulsing);
-        Assert.Equal(1, audio.Count(AudioEvent.PulsarPulse));
+        Assert.Equal(0, audio.Count(AudioEvent.PulsarPulse));
+        Assert.Equal(1, audio.Count(AudioEvent.PulsarPulseStop));
 
         Step(game, 39);
         Assert.False(game.Pulsing);
         Assert.Equal(1, audio.Count(AudioEvent.PulsarPulse));
+        Assert.Equal(1, audio.Count(AudioEvent.PulsarPulseStop));
     }
 
     [Fact]
@@ -276,7 +337,9 @@ public sealed class AudioEventTests
     {
         private readonly List<AudioEvent> events = [];
 
+        public IReadOnlyList<AudioEvent> Events => events;
         public int Count(AudioEvent audioEvent) => events.Count(item => item == audioEvent);
+        public void Clear() => events.Clear();
 
         public void Play(AudioEvent audioEvent) => events.Add(audioEvent);
     }

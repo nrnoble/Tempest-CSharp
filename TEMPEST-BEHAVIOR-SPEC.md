@@ -5344,12 +5344,12 @@ the effective interval. Legacy recordings lacking the metadata load with bonus
 lives disabled; accepted attract demonstrations remain isolated on that
 legacy-compatible path.
 
-**PROJECT TRANSLATION / ACCEPTED AUDIO:** each qualifying ordinary-threshold
-award event plays one synthesized `BonusLife` sound, even if that event awards
-multiple lives. The separate starting-level completion life plays the sound
-once. The generated in-memory PCM/WAV is the production source; no runtime
-dependency on `sfx/bonus.wav` remains. This accepted arcade-style result is not
-a POKEY-faithful reproduction.
+**ROM-BACKED / PROJECT TRANSLATION / ACCEPTED AUDIO:** each qualifying
+ordinary-threshold award event plays one deterministic managed-POKEY
+`BonusLife` sound, even if that event awards multiple lives. The separate
+starting-level completion life plays the sound once. The accepted ROM-informed
+register program, PCM output, duration, and gain are the production source;
+there is no runtime dependency on `sfx/bonus.wav`.
 
 **ARCADE-OBSERVED / PROJECT TRANSLATION — ACCEPTED TUBE PRESENTATION:** ordinary
 threshold awards run a deterministic 68-tick, seven-color, per-lane tube
@@ -5362,9 +5362,50 @@ completion life does not start the animation.
 correction, special completion life, synthesized sound, tube-color animation,
 continuous gameplay, expected behavior, and absence of new bugs or regressions.
 
-**DEFERRED / POKEY AUDIO FIDELITY:** a later separate milestone may investigate
-Atari POKEY generation for the bonus-life and Pulsar sounds. That deferred work
-does not change the accepted synthesis or existing Pulsar timing correction.
+**DEFERRED / POKEY AUDIO FIDELITY:** bonus life uses the accepted bounded
+managed-POKEY implementation. Further Pulsar synthesis fidelity remains deferred;
+normal production Pulsar playback is the separately accepted MAME recording
+documented below.
+
+## MAME Pulsar recording and Blaster lane-change tick (manually accepted 2026-12-21)
+
+**PROJECT DECISION / ACCEPTED PRODUCTION PULSAR AUDIO:** normal Pulsar playback
+uses `sfx/MAME-Pulse.wav`. A legitimate safe-phase start event with at least
+one Pulsar plays one shared, one-shot recording. It has no loop, rate change,
+time stretch, resynthesis, or automatic restart after natural completion.
+Destructive-phase entry, final-Pulsar disappearance, death, exit, wave
+replacement, and Game Over preserve the mandatory cancellation behavior.
+
+**PROJECT TRANSLATION / ACCEPTED MP3-IN-WAV LOADING:** the protected MAME file is
+a RIFF/WAVE container carrying MP3-compressed audio. The loader extracts its
+encoded data chunk for Raylib MP3 decoding while ordinary PCM WAV assets keep
+the normal Raylib decoder. The source recording is not converted or modified.
+
+**PROJECT TRANSLATION / ACCEPTED BLASTER TICK:** `tick.wav` plays once for each
+actual player-controlled lane transition. This includes sustained keyboard or
+spinner/controller movement, multiple crossings, closed-tube wrapping, exit,
+approach, and visible recorded-input playback. Blocked open-tube movement,
+same-lane input, initial/automatic placement, reconstruction positioning, and
+internal normalization produce no event. A bounded four-voice pool handles
+rapid input without dropping logical lane-transition events or allowing
+unbounded overlap.
+
+**ACCEPTED PRESERVATION / DEVELOPMENT-ONLY:** the ROM-informed bonus-life
+program remains unchanged. Managed POKEY Pulsar synthesis and the
+`--modulation` and `--sound-duration` diagnostics remain available for future
+development, but they do not affect the normal MAME recording. The Pulsar
+oscillator, phase timing, movement, collision, supply, scoring, and lifecycle
+remain independent of audio playback.
+
+**VALIDATION:** focused audio/movement validation passed 66 tests. The broader
+affected selection, which includes those focused tests, passed 322 tests with
+zero failures or skips. The fresh non-incremental Release build passed with
+zero warnings and errors, and `git diff --check` passed.
+
+**NEAL MANUAL ACCEPTANCE — PASS (2026-12-21):** Neal confirmed the recording
+plays correctly, lane-change ticks work, gameplay behaves as expected, and no
+new bugs or regressions were observed. The known non-zero ending segment of the
+recording was not a closeout blocker.
 
 ## Production Pulsar timing correction (manually accepted 2026-12-20)
 
@@ -5390,8 +5431,9 @@ signed oscillator rather than an independent 39-update countdown.
 configured 120-update cycle, 16-update destructive phase, and 104-update safe
 phase. Diagnostic Level 200 retains its 120/16 configuration and existing
 audio, override, synchronization, and death/reconstruction behavior. Pulsar
-counts, movement, collision, damage, admission, cargo, reconstruction, Super
-Zapper interaction, and audio-entry semantics are unchanged.
+counts, movement, collision, damage, admission, cargo, reconstruction, and Super
+Zapper interaction are unchanged. The accepted audio relationship is documented
+in the separate MAME recording and lane-tick closeout above.
 
 **MANUALLY ACCEPTED:** Neal reports significantly improved timing, playable
 higher levels, and removal of the prior Level 65+ excessive difficulty. The

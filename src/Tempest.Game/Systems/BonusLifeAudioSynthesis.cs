@@ -4,27 +4,41 @@ namespace Tempest.Game.Systems;
 
 public static class BonusLifeAudioSynthesis
 {
-    public const int SampleRate = 22050;
-    public const int FrameCount = 20496;
-    public const double DurationMilliseconds = FrameCount * 1000.0 / SampleRate;
-    private const double PeakAmplitude = 0.112;
+    public const int SampleRate = PokeyAudioSynthesis.SampleRate;
+    public static int FrameCount =>
+        TempestAudioPrograms.UseRomInformedAudioCandidate
+            ? (int)Math.Ceiling(
+                TempestAudioPrograms.BonusTerminationIrq *
+                TempestAudioPrograms.SequencerClockCycles *
+                (double)SampleRate /
+                PokeyAudioSynthesis.ClockHz)
+            : LegacyFrameCount;
+    public static double DurationMilliseconds =>
+        FrameCount * 1000.0 / SampleRate;
+    private const double LegacyPeakAmplitude = 0.112;
 
-    private static readonly (int EndFrame, double StartHz, double EndHz)[] Contour =
+    private const int LegacyFrameCount = 20_496;
+    private static readonly (int EndFrame, double StartHz, double EndHz)[] LegacyContour =
     [
         (5292, 441, 2200),
         (9702, 565, 2205),
         (12348, 760, 3150),
         (15435, 1300, 2450),
         (17199, 760, 2450),
-        (FrameCount, 1838, 2450)
+        (LegacyFrameCount, 1838, 2450)
     ];
 
-    public static short[] CreatePcm16()
+    public static short[] CreatePcm16() =>
+        TempestAudioPrograms.UseRomInformedAudioCandidate
+            ? TempestAudioPrograms.CreateBonusPcm16()
+            : CreateLegacyPcm16();
+
+    public static short[] CreateLegacyPcm16()
     {
-        short[] pcm = new short[FrameCount];
+        short[] pcm = new short[LegacyFrameCount];
         double phase = 0;
         int frameStart = 0;
-        foreach ((int endFrame, double startHz, double endHz) in Contour)
+        foreach ((int endFrame, double startHz, double endHz) in LegacyContour)
         {
             int segmentFrames = endFrame - frameStart;
             for (int frame = frameStart; frame < endFrame; frame++)
@@ -44,7 +58,7 @@ public static class BonusLifeAudioSynthesis
                         (endFrame - frame) / 154.0));
                 double rhythm = 0.90 + 0.10 * Math.Sin(progress * Math.PI);
                 pcm[frame] = (short)Math.Round(
-                    short.MaxValue * PeakAmplitude * oscillator * edge * rhythm,
+                    short.MaxValue * LegacyPeakAmplitude * oscillator * edge * rhythm,
                     MidpointRounding.AwayFromZero);
             }
             frameStart = endFrame;

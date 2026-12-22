@@ -413,6 +413,95 @@ public sealed class DebugController
 		playbackRate = rate;
 		return true;
 	}
+
+	public static bool TryParsePulsarModulation(
+		IReadOnlyList<string> arguments,
+		out double modulationHz,
+		out string? error)
+	{
+		modulationHz = TempestAudioPrograms.DefaultPulsarModulationHz;
+		error = null;
+		int optionIndex = -1;
+
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			if (arguments[index].StartsWith("--modulation=", StringComparison.Ordinal))
+			{
+				error = "--modulation requires a separate value argument.";
+				return false;
+			}
+			if (arguments[index] != "--modulation")
+				continue;
+			if (optionIndex >= 0)
+			{
+				error = "--modulation may be specified only once.";
+				return false;
+			}
+			optionIndex = index;
+		}
+
+		if (optionIndex < 0)
+			return true;
+		const string requirement =
+			"--modulation requires a finite invariant-culture value from 1 through 120 Hz.";
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--", StringComparison.Ordinal) ||
+			!double.TryParse(arguments[optionIndex + 1], NumberStyles.Float,
+				CultureInfo.InvariantCulture, out double parsed) ||
+			!TempestAudioPrograms.IsValidPulsarModulation(parsed))
+		{
+			error = requirement;
+			return false;
+		}
+
+		modulationHz = parsed;
+		return true;
+	}
+
+	public static bool TryParsePulsarSoundDuration(
+		IReadOnlyList<string> arguments,
+		out double? durationMilliseconds,
+		out string? error)
+	{
+		durationMilliseconds = null;
+		error = null;
+		int optionIndex = -1;
+
+		for (int index = 0; index < arguments.Count; index++)
+		{
+			if (arguments[index].StartsWith("--sound-duration=", StringComparison.Ordinal))
+			{
+				error = "--sound-duration requires a separate value argument.";
+				return false;
+			}
+			if (arguments[index] != "--sound-duration")
+				continue;
+			if (optionIndex >= 0)
+			{
+				error = "--sound-duration may be specified only once.";
+				return false;
+			}
+			optionIndex = index;
+		}
+
+		if (optionIndex < 0)
+			return true;
+		const string requirement =
+			"--sound-duration requires a finite invariant-culture value from 100 through 2000 ms.";
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--", StringComparison.Ordinal) ||
+			!double.TryParse(arguments[optionIndex + 1], NumberStyles.Float,
+				CultureInfo.InvariantCulture, out double parsed) ||
+			!TempestAudioPrograms.IsValidPulsarSoundDuration(parsed))
+		{
+			error = requirement;
+			return false;
+		}
+
+		durationMilliseconds = parsed;
+		return true;
+	}
+
 	public static bool TryParseInvincible(
 		IReadOnlyList<string> arguments,
 		out bool invincible,
@@ -1828,9 +1917,10 @@ public sealed class DebugController
 				continue;
 			}
 			if (option is "--pulsar-cycle-ms" or "--pulsar-hazard-ms" or
-				"--pulsar-audio-rate")
+				"--pulsar-audio-rate" or "--modulation" or "--sound-duration")
 			{
-				if (mode == GameplayFileMode.Playback)
+				if (mode == GameplayFileMode.Playback &&
+					option is not ("--modulation" or "--sound-duration"))
 				{
 					error = "--playback-file restores Pulsar calibration from recording metadata; " +
 						$"'{option}' is not allowed.";

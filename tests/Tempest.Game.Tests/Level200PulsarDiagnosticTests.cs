@@ -516,7 +516,7 @@ public sealed class Level200PulsarDiagnosticTests
         Assert.True(observedFlat);
         Assert.True(observedPeak);
         Assert.True(peakCount >= 8);
-        Assert.Equal(1, audio.PulsarPulsePlayCount);
+        Assert.Equal(1, audio.PulsarPulseStopCount);
 
         PulsarPresentationPolicy policy = PulsarPresentationPolicy.Level200;
         Assert.Equal(Color.Yellow, policy.ResolveGlyphColor(false));
@@ -1372,6 +1372,7 @@ public sealed class Level200PulsarDiagnosticTests
         public float PulsarPulseRate { get; private set; } = 1.0f;
         public double? PulsarPreparationDurationMilliseconds { get; private set; }
         public int PulsarPulsePlayCount { get; private set; }
+        public int PulsarPulseStopCount { get; private set; }
         public List<AudioEvent> OtherConfiguredEvents { get; } = [];
 
         public void ConfigurePulsarPulse(
@@ -1394,6 +1395,8 @@ public sealed class Level200PulsarDiagnosticTests
         {
             if (audioEvent == AudioEvent.PulsarPulse)
                 PulsarPulsePlayCount++;
+            if (audioEvent == AudioEvent.PulsarPulseStop)
+                PulsarPulseStopCount++;
         }
     }
 

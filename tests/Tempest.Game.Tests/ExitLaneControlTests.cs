@@ -66,8 +66,8 @@ public sealed class ExitLaneControlTests
                 Fire = true,
                 ZapPressed = true
             };
-            int previousLane = expected.EdgeIndex;
-            expected.MoveAlongTube(AcceptedMovement(input), outgoing);
+            int expectedLaneTransitions =
+                expected.MoveAlongTube(AcceptedMovement(input), outgoing);
             int previousMoveEvents = audio.Events.Count(e => e == AudioEvent.PlayerMove);
             Assert.True(game.ExitMovementInputEnabled);
             Assert.False(game.SpikeExitControlsEnabled);
@@ -76,7 +76,7 @@ public sealed class ExitLaneControlTests
 
             Assert.Equal(expected.EdgeIndex, game.Player.EdgeIndex);
             Assert.Equal(expected.EdgePosition, game.Player.EdgePosition);
-            Assert.Equal(previousMoveEvents + (expected.EdgeIndex != previousLane ? 1 : 0),
+            Assert.Equal(previousMoveEvents + expectedLaneTransitions,
                 audio.Events.Count(e => e == AudioEvent.PlayerMove));
             if (expectedZOffset >= -40)
             {
@@ -121,7 +121,14 @@ public sealed class ExitLaneControlTests
         Assert.Equal(5, game.Player.Lives);
         Assert.Equal(1, audio.Events.Count(e => e == AudioEvent.ZoomOut));
         Assert.Equal(1, audio.Events.Count(e => e == AudioEvent.ZoomIn));
-        Step(game, LevelApproach.DurationTicks);
+        int ticksBeforeApproachMovement =
+            audio.Events.Count(e => e == AudioEvent.PlayerMove);
+        game.RunOneStep(new PlayerInput(
+            false, 80 * game.CurrentLevel.ClockwiseLaneIndexDelta, false, false));
+        Assert.Equal(
+            ticksBeforeApproachMovement + 1,
+            audio.Events.Count(e => e == AudioEvent.PlayerMove));
+        Step(game, LevelApproach.DurationTicks - 1);
         Assert.Equal(LevelState.Playing, game.State);
         Assert.Null(game.CurrentApproach);
     }

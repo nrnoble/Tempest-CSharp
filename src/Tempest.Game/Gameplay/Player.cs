@@ -59,7 +59,7 @@ public sealed class Player
         }
     }
 
-    public void MoveAlongTube(float movement, Level level)
+    public int MoveAlongTube(float movement, Level level)
     {
         ArgumentNullException.ThrowIfNull(level);
         if (!float.IsFinite(movement))
@@ -70,7 +70,8 @@ public sealed class Player
         // The Blaster traverses the rim; enemy inward-pivot geometry does not apply here.
         float remainingDegrees = MathF.Abs(movement) * NormalizedLaneDegrees;
         if (remainingDegrees == 0)
-            return;
+            return 0;
+        int laneTransitionCount = 0;
 
         if (movement > 0)
         {
@@ -92,6 +93,7 @@ public sealed class Player
                 remainingDegrees -= degreesToBoundary;
                 EdgeIndex = nextLane;
                 EdgePosition = 0;
+                laneTransitionCount++;
             }
         }
         else
@@ -115,8 +117,11 @@ public sealed class Player
                 remainingDegrees -= degreesToBoundary;
                 EdgeIndex = previousLane;
                 EdgePosition = 1;
+                laneTransitionCount++;
             }
         }
+
+        return laneTransitionCount;
     }
 
     public void Update() { }

@@ -207,6 +207,8 @@ public sealed class PulsarBehaviorProductionTests
 
         Assert.Equal(1, audio.PlayedEvents.Count(
             audioEvent => audioEvent == AudioEvent.PulsarPulse));
+        Assert.Equal(1, audio.PlayedEvents.Count(
+            audioEvent => audioEvent == AudioEvent.PulsarPulseStop));
         Assert.Equal(0, game.PulsePhase);
         Assert.False(game.Pulsing);
     }
@@ -237,7 +239,53 @@ public sealed class PulsarBehaviorProductionTests
         InvokePrivate(game, "AdvanceConfiguredPulsarPulseClock");
         Assert.Equal(game.PulsarSafeUpdates, game.PulsePhase);
         Assert.True(game.Pulsing);
-        Assert.Equal(new[] { AudioEvent.PulsarPulse }, audio.PlayedEvents);
+        Assert.Equal(new[] { AudioEvent.PulsarPulseStop }, audio.PlayedEvents);
+    }
+
+    [Fact]
+    public void ActiveGlobalPulsarAudioCancelsWhenLastPulsarOrLifeEnds()
+    {
+        RecordingAudioEvents absentAudio = new();
+        TempestGame absentGame = new(
+            startingProductionLevel: 18,
+            random: new Random(1981),
+            audioEvents: absentAudio,
+            invincible: true);
+        List<Pulsar> absentPulsars =
+            GetPrivateList<Pulsar>(absentGame, "pulsars");
+        absentPulsars.Add(new Pulsar(
+            height: 100,
+            movementConfiguration:
+                absentGame.CurrentLevel.Configuration.PulsarMovement));
+        SetField(absentGame, "pulsarCycleInitialized", true);
+        for (int update = 0; update < absentGame.PulsarCycleUpdates; update++)
+            InvokePrivate(absentGame, "AdvanceConfiguredPulsarPulseClock");
+        Assert.Equal(1, absentAudio.PlayedEvents.Count(
+            eventName => eventName == AudioEvent.PulsarPulse));
+
+        absentPulsars.Clear();
+        absentGame.RunOneStep();
+        Assert.Contains(AudioEvent.PulsarPulse, absentAudio.StoppedEvents);
+
+        RecordingAudioEvents deathAudio = new();
+        TempestGame deathGame = new(
+            startingProductionLevel: 18,
+            random: new Random(1981),
+            audioEvents: deathAudio);
+        List<Pulsar> deathPulsars =
+            GetPrivateList<Pulsar>(deathGame, "pulsars");
+        deathPulsars.Add(new Pulsar(
+            height: 100,
+            movementConfiguration:
+                deathGame.CurrentLevel.Configuration.PulsarMovement));
+        SetField(deathGame, "pulsarCycleInitialized", true);
+        for (int update = 0; update < deathGame.PulsarCycleUpdates; update++)
+            InvokePrivate(deathGame, "AdvanceConfiguredPulsarPulseClock");
+        Assert.True(deathPulsars.Count > 0);
+
+        bool killed = (bool)InvokePrivate(deathGame, "KillPlayer")!;
+        Assert.True(killed);
+        Assert.Contains(AudioEvent.PulsarPulse, deathAudio.StoppedEvents);
     }
 
     [Fact]
@@ -801,10 +849,12 @@ public sealed class PulsarBehaviorProductionTests
     private sealed class RecordingAudioEvents : IAudioEvents
     {
         public List<AudioEvent> PlayedEvents { get; } = [];
+        public List<AudioEvent> StoppedEvents { get; } = [];
         public double? PulsarPreparationDurationMilliseconds { get; private set; }
         public float PulsarPulseRate { get; private set; } = 1;
 
         public void Play(AudioEvent audioEvent) => PlayedEvents.Add(audioEvent);
+        public void Stop(AudioEvent audioEvent) => StoppedEvents.Add(audioEvent);
 
         public void ConfigurePulsarPulse(
             double effectiveHazardDurationMilliseconds,

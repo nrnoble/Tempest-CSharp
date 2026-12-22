@@ -255,7 +255,7 @@ public sealed class PulsarTimingProductionCorrectionTests
         pulsars.Add(new Pulsar(1, 100, 1,
             game.CurrentLevel.Configuration.PulsarMovement));
         bool observedSynchronizedHazard = game.Pulsing;
-        int pulseEventsBeforeEntry = audio.PulsarPulsePlayCount;
+        int stopEventsBeforeEntry = audio.PulsarPulseStopCount;
         int safetyBound = 0;
         while (!observedSynchronizedHazard && safetyBound++ < 100)
         {
@@ -266,7 +266,7 @@ public sealed class PulsarTimingProductionCorrectionTests
         }
 
         Assert.True(observedSynchronizedHazard);
-        Assert.Equal(pulseEventsBeforeEntry + 1, audio.PulsarPulsePlayCount);
+        Assert.Equal(stopEventsBeforeEntry + 1, audio.PulsarPulseStopCount);
         Assert.All(pulsars,
             pulsar => Assert.Equal(game.Pulsing,
                 Pulsar.IsLanePulsing(pulsar.Height, game.Pulsing)));
@@ -292,6 +292,8 @@ public sealed class PulsarTimingProductionCorrectionTests
         public IReadOnlyList<AudioEvent> PlayedEvents => events;
         public int PulsarPulsePlayCount =>
             events.Count(audioEvent => audioEvent == AudioEvent.PulsarPulse);
+        public int PulsarPulseStopCount =>
+            events.Count(audioEvent => audioEvent == AudioEvent.PulsarPulseStop);
 
         public void Play(AudioEvent audioEvent) => events.Add(audioEvent);
     }

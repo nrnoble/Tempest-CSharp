@@ -543,7 +543,7 @@ public sealed class BonusLifeTests
             BitConverter.ToInt32(wav, 24));
         Assert.Equal(pcm.Length * 2, BitConverter.ToInt32(wav, 40));
         Assert.InRange(
-            BonusLifeAudioSynthesis.DurationMilliseconds, 920, 940);
+            BonusLifeAudioSynthesis.DurationMilliseconds, 1190, 1210);
     }
 
     private static LeaderboardScreenModel CreateLeaderboardModel(int interval) =>

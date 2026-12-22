@@ -57,6 +57,8 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "  --pulsar-cycle-ms <value> sets the total Pulsar global cycle for production Levels 17-99 or Level 200.\n" +
         "  --pulsar-hazard-ms <value> sets the destructive interval for that production/session cycle.\n" +
         "  --pulsar-audio-rate <value> changes only complete pulse.wav playback for Levels 17-99 or 200.\n" +
+        "  --modulation <1..120 Hz> sets the Pulsar eight-step POKEY volume-sequence repetition; default 30.76 Hz.\n" +
+        "  --sound-duration <100..2000 ms> limits one Pulsar sound event's audible duration; omitted preserves the level lifecycle.\n" +
         "  --StartingScore <value> starts a direct diagnostic game at a score from 0 through 999999.\n" +
         "  --BonusLives <value> awards one life per score interval: 0, 5000, 10000, 15000, or 20000 (default 20000).\n" +
         "  --ScoreSize <value> scales only the active gameplay score; default 0.75, range 0.5 through 1.5.\n" +
@@ -359,6 +361,22 @@ if (!DebugController.TryParsePulsarPulseAudioRate(args,
     return 2;
 }
 
+if (!DebugController.TryParsePulsarModulation(args,
+    out double pulsarModulationHz,
+    out string? pulsarModulationError))
+{
+    Console.Error.WriteLine(pulsarModulationError);
+    return 2;
+}
+
+if (!DebugController.TryParsePulsarSoundDuration(args,
+    out double? pulsarSoundDurationMilliseconds,
+    out string? pulsarSoundDurationError))
+{
+    Console.Error.WriteLine(pulsarSoundDurationError);
+    return 2;
+}
+
 int captureLiveAtTick = -1;
 int captureOptionIndex = Array.FindIndex(args, argument =>
     argument.Equals("--capture-live-at-tick", StringComparison.Ordinal));
@@ -633,6 +651,8 @@ try
         throw new InvalidOperationException("Raylib could not initialize the audio device.");
 
     using AudioSystem audio = new();
+    audio.ConfigurePulsarModulation(pulsarModulationHz);
+    audio.ConfigurePulsarSoundDuration(pulsarSoundDurationMilliseconds);
     AudioOutputSession audioSession = new(audio, audio.StopAllSounds);
     if (attractModeEnabled)
         audioSession.Mute();
@@ -724,38 +744,75 @@ try
             pulsarHazardRequestedMs ??
             (float)(DebugController.PulsarDefaultHazardUpdates(game.CurrentLevel.Configuration.DisplayedLevel) * 1000.0 /
                 DebugController.PulsarSimulationUpdateRate);
-        PulsarAudioPreparationInfo? preparationInfo =
-            audio.PulsarPreparationInfo;
-        string preparationMode = preparationInfo?.Mode switch
-        {
-            PulsarPreparationMode.OriginalBaseline =>
-                "original/baseline bypass",
-            PulsarPreparationMode.SoundTouchPrepared =>
-                "SoundTouch prepared",
-            _ => "original/baseline bypass"
-        };
-        double sourceDuration =
-            preparationInfo?.SourceDurationMilliseconds ??
-            PulsarAudioPreparation.SourceDurationMilliseconds;
-        double preparedDuration =
-            preparationInfo?.PreparedDurationMilliseconds ??
-            sourceDuration;
-        Console.WriteLine(
-            $"DEVELOPMENT ONLY — Level {game.CurrentLevel.Configuration.DisplayedLevel} Pulsar audio: " +
-            $"requested cycle={requestedCycleMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
-            $"effective cycle={game.PulsarCycleUpdates} updates/{game.PulsarCycleEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
-            $"requested hazard={requestedHazardMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
-            $"effective hazard={game.PulsarHazardUpdates} updates/{game.PulsarHazardEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
-            $"safe={game.PulsarSafeUpdates} updates/{(game.PulsarSafeUpdates * 1000.0 / DebugController.PulsarSimulationUpdateRate).ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
-            $"audio={preparationMode}; " +
-            $"source={sourceDuration.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
-            $"prepared={preparedDuration.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
-            $"requested audio rate={game.PulsarPulseAudioRate.ToString("0.###", CultureInfo.InvariantCulture)}; " +
-            $"effective Raylib playback rate={game.PulsarPulseAudioRate.ToString("0.###", CultureInfo.InvariantCulture)}.");
-        if (game.PulsarPulseAudioRate != 1.0f)
+        PulsarAudioSynthesisInfo? synthesisInfo =
+            audio.PulsarSynthesisInfo;
+        if (TempestAudioPrograms.UseMamePulsarPlayback)
         {
             Console.WriteLine(
-                "DEVELOPMENT-ONLY WARNING — Pulsar audio-rate override intentionally changes Raylib coupled pitch/rate after pitch-preserved preparation; simulation hazard end and physical playback may no longer align.");
+                $"DEVELOPMENT ONLY — Level {game.CurrentLevel.Configuration.DisplayedLevel} Pulsar audio: " +
+                $"requested cycle={requestedCycleMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"effective cycle={game.PulsarCycleUpdates} updates/{game.PulsarCycleEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"requested hazard={requestedHazardMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"effective hazard={game.PulsarHazardUpdates} updates/{game.PulsarHazardEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"safe={game.PulsarSafeUpdates} updates/{(game.PulsarSafeUpdates * 1000.0 / DebugController.PulsarSimulationUpdateRate).ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"audio={TempestAudioPrograms.MamePulsarFileName}; playback rate=1.0.");
+        }
+        else if (TempestAudioPrograms.UseRomInformedAudioCandidate &&
+            synthesisInfo is not null)
+        {
+            Console.WriteLine(
+                $"DEVELOPMENT ONLY — Level {game.CurrentLevel.Configuration.DisplayedLevel} Pulsar audio: " +
+                $"requested cycle={requestedCycleMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"effective cycle={game.PulsarCycleUpdates} updates/{game.PulsarCycleEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"requested hazard={requestedHazardMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"effective hazard={game.PulsarHazardUpdates} updates/{game.PulsarHazardEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"safe={game.PulsarSafeUpdates} updates/{synthesisInfo.Value.SafeDurationMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"audio=ROM-informed POKEY; " +
+                $"modulation={synthesisInfo.Value.ModulationHz.ToString("0.###", CultureInfo.InvariantCulture)} Hz; " +
+                $"requested sound duration={(synthesisInfo.Value.RequestedSoundDurationMilliseconds is double requestedDuration ? requestedDuration.ToString("0.###", CultureInfo.InvariantCulture) + " ms" : "default lifecycle")}; " +
+                $"maximum audible={synthesisInfo.Value.MaximumAudibleDurationMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"prepared={synthesisInfo.Value.PreparedDurationMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"requested audio rate={game.PulsarPulseAudioRate.ToString("0.###", CultureInfo.InvariantCulture)}.");
+        }
+        else
+        {
+            PulsarAudioPreparationInfo? preparationInfo =
+                audio.PulsarPreparationInfo;
+            string preparationMode = preparationInfo?.Mode switch
+            {
+                PulsarPreparationMode.OriginalBaseline =>
+                    "original/baseline bypass",
+                PulsarPreparationMode.SoundTouchPrepared =>
+                    "SoundTouch prepared",
+                _ => "original/baseline bypass"
+            };
+            double sourceDuration =
+                preparationInfo?.SourceDurationMilliseconds ??
+                PulsarAudioPreparation.SourceDurationMilliseconds;
+            double preparedDuration =
+                preparationInfo?.PreparedDurationMilliseconds ??
+                sourceDuration;
+            Console.WriteLine(
+                $"DEVELOPMENT ONLY — Level {game.CurrentLevel.Configuration.DisplayedLevel} Pulsar audio: " +
+                $"requested cycle={requestedCycleMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"effective cycle={game.PulsarCycleUpdates} updates/{game.PulsarCycleEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"requested hazard={requestedHazardMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"effective hazard={game.PulsarHazardUpdates} updates/{game.PulsarHazardEffectiveMilliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"safe={game.PulsarSafeUpdates} updates/{(game.PulsarSafeUpdates * 1000.0 / DebugController.PulsarSimulationUpdateRate).ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"audio={preparationMode}; " +
+                $"source={sourceDuration.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"prepared={preparedDuration.ToString("0.###", CultureInfo.InvariantCulture)} ms; " +
+                $"requested audio rate={game.PulsarPulseAudioRate.ToString("0.###", CultureInfo.InvariantCulture)}; " +
+                $"effective Raylib playback rate={game.PulsarPulseAudioRate.ToString("0.###", CultureInfo.InvariantCulture)}.");
+        }
+        if (game.PulsarPulseAudioRate != 1.0f)
+        {
+            string warning = TempestAudioPrograms.UseMamePulsarPlayback
+                ? $"DEVELOPMENT-ONLY WARNING — Pulsar audio-rate override is ignored by the normal {TempestAudioPrograms.MamePulsarFileName} playback; simulation transitions remain unchanged."
+                : TempestAudioPrograms.UseRomInformedAudioCandidate
+                ? "DEVELOPMENT-ONLY WARNING — Pulsar audio-rate override intentionally changes the synthesized POKEY pitch and playback duration; simulation transitions remain unchanged."
+                : "DEVELOPMENT-ONLY WARNING — Pulsar audio-rate override intentionally changes Raylib coupled pitch/rate after pitch-preserved preparation; simulation hazard end and physical playback may no longer align.";
+            Console.WriteLine(warning);
         }
     }
     InputSystem input = new();
@@ -856,9 +913,17 @@ try
             captureRequestedThisStep = false;
             if (liveControls.PauseTogglePressed)
             {
+                bool wasPaused = attractFlow.IsPaused;
                 attractFlow.Update(new ApplicationFlowInput(
                     PauseTogglePressed: true,
                     ScreenshotPressed: liveControls.ScreenshotPressed));
+                if (attractFlow.IsPaused != wasPaused)
+                {
+                    if (attractFlow.IsPaused)
+                        audio.PauseAllSounds();
+                    else
+                        audio.ResumeAllSounds();
+                }
                 input.DiscardMouseDelta();
                 input.ResetLeaderboardConfirmEdge();
                 input.ResetStartingLevelSelectionConfirmEdge();
@@ -1029,7 +1094,15 @@ try
         bool playbackControlsHandled = false;
         if (visiblePlaybackController is { IsActive: true } playbackController)
         {
+            bool wasPaused = playbackController.IsPaused;
             simulationTick += playbackController.ProcessControls(input.ReadPlaybackControls());
+            if (playbackController.IsPaused != wasPaused)
+            {
+                if (playbackController.IsPaused)
+                    audio.PauseAllSounds();
+                else
+                    audio.ResumeAllSounds();
+            }
             if (!ReferenceEquals(game, playbackController.Session.Game))
             {
                 game = playbackController.Session.Game;
@@ -1052,7 +1125,15 @@ try
         if (!playbackControlsHandled)
         {
             LiveControlInput liveControls = input.ReadLiveControls();
+            bool wasLivePaused = livePaused;
             livePaused = InputSystem.ToggleLivePause(livePaused, liveControls.PauseTogglePressed);
+            if (livePaused != wasLivePaused)
+            {
+                if (livePaused)
+                    audio.PauseAllSounds();
+                else
+                    audio.ResumeAllSounds();
+            }
             liveScreenshotRequested = liveControls.ScreenshotPressed;
 
             if (livePaused)

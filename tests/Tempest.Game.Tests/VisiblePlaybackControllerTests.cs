@@ -424,6 +424,25 @@ public sealed class VisiblePlaybackControllerTests
 	}
 
 	[Fact]
+	public void VisibleRecordedLaneTransitionsEmitTheirLogicalTicks()
+	{
+		RecordingAudioEvents audio = new();
+		GameplayStartupConfiguration startup = new(1, 3, 1.0, 1981);
+		VisiblePlaybackController controller = CreateController(
+			startup,
+			2,
+			audio,
+			new PlayerInputFrame(0, new PlayerInput(false, 240, false, false)));
+
+		controller.Session.RunToBoundary(1);
+
+		Assert.Equal(3, audio.Events.Count(
+			audioEvent => audioEvent == AudioEvent.PlayerMove));
+		Assert.Equal(10, controller.Session.Game.Player.EdgeIndex);
+		Assert.InRange(controller.Session.Game.Player.EdgePosition, 0, 1);
+	}
+
+	[Fact]
 	public void ShiftRightRunsFiveOrdinarySequentialStepsAndAnotherRepeatRunsFiveMore()
 	{
 		GameplayStartupConfiguration startup = new(1, 3, 1.0, 1981);

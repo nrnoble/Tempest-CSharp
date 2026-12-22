@@ -111,6 +111,7 @@ public sealed class TempestGame
     private readonly bool invincible;
     private Level? currentLevel;
     private int pulsePhase;
+    private bool pulsarAudioActive;
     private bool pulsarCycleInitialized;
     private bool pulsarSafeCycleStartsNow;
     private int productionPulseUpdatesRemaining;
@@ -222,6 +223,8 @@ public sealed class TempestGame
             ? productionPulsarTimingOscillator.NominalHazardMilliseconds
             : PulsarHazardUpdates * 1000.0 /
                 PulsarBehaviorConfiguration.SimulationUpdatesPerSecond;
+    public double PulsarSafeEffectiveMilliseconds =>
+        PulsarCycleEffectiveMilliseconds - PulsarHazardEffectiveMilliseconds;
     public float PulsarPulseAudioRate =>
         IsPulsarDiagnosticSession ? pulsarPulseAudioRate : 1.0f;
     public int PulsarCycleIndex =>
@@ -820,6 +823,7 @@ public sealed class TempestGame
     public void RunOneStep(PlayerInput input = default, bool restartPressed = false)
     {
         simulationUpdate++;
+        CancelPulsarAudioIfNoPulsars();
         BonusLifeTubeColorAnimation.AdvanceDisplayStep();
         pulsarSafeCycleStartsNow = false;
         enemyShotAnimationSteps =
@@ -911,6 +915,7 @@ public sealed class TempestGame
             // any entity gameplay state.
             fuseballAnimationTicks = (fuseballAnimationTicks + 1) % 16;
             UpdatePlayerShots();
+            CancelPulsarAudioIfNoPulsars();
             UpdateEnemyBullets();
             if (CheckForLevelComplete())
                 return;
@@ -936,6 +941,7 @@ public sealed class TempestGame
             UpdateSpikers();
             UpdateFuseballs();
             UpdatePulsars();
+            CancelPulsarAudioIfNoPulsars();
             UpdateSharedEnemyFiringPhase();
             // Once a collision starts death, stop active gameplay before later collisions,
             // all-rim completion or Hurry-Up can process on the same tick.
@@ -990,6 +996,7 @@ public sealed class TempestGame
     // Detaching and rebinding the one SpikeCreated handler keeps old hazards out of the new wave.
     private void InitializeFreshWave(LevelConfiguration configuration, bool beginApproach = false)
     {
+        CancelPulsarAudio();
         enemyFiringOpportunityScheduler.Reset();
         enemyFiringOpportunityReady = true;
         if (configuration.IsTerminalLevel99)
@@ -1058,15 +1065,30 @@ public sealed class TempestGame
 
     private void ConfigurePulsarAudioForCurrentLevel()
     {
+        bool hasPulsarProgram =
+            PulsarTest ||
+            CurrentLevel.Configuration.PulsarBehavior is not null ||
+            productionPulsarTimingOscillator is not null ||
+            pulsarCycleUpdatesOverride is not null ||
+            pulsarHazardUpdatesOverride is not null;
         if (CurrentLevel.Configuration.PulsarBehavior is not null ||
-            (pulsarDiagnosticSession &&
-             (pulsarCycleUpdatesOverride is not null ||
-              pulsarHazardUpdatesOverride is not null ||
-              pulsarPulseAudioRate != 1.0f)))
+            pulsarDiagnosticSession &&
+            (pulsarCycleUpdatesOverride is not null ||
+             pulsarHazardUpdatesOverride is not null ||
+             pulsarPulseAudioRate != 1.0f))
+        {
             audioEvents.ConfigurePulsarPulse(
                 PulsarHazardEffectiveMilliseconds, PulsarPulseAudioRate);
-        else
+        }
+        else if (!hasPulsarProgram)
+        {
             audioEvents.ConfigurePlaybackRate(AudioEvent.PulsarPulse, 1.0f);
+        }
+        if (hasPulsarProgram)
+        {
+            audioEvents.ConfigurePulsarSafePhase(
+                PulsarSafeEffectiveMilliseconds, PulsarPulseAudioRate);
+        }
     }
 
     private void OnSpikeCreated(Spike spike) => developmentCollisionOrder.Add(spike);
@@ -1256,6 +1278,7 @@ public sealed class TempestGame
         if (invincible)
             return false;
 
+        CancelPulsarAudio();
         DeathTicks = PlayerDeathTicks;
         DeathPresentation.Start();
         CurrentLevel.State = LevelState.PlayerDying;
@@ -1285,9 +1308,8 @@ public sealed class TempestGame
             movement += PlayerSpeed;
         movement += input.ControllerAxis * PlayerSpeed;
 
-        int previousLane = Player.EdgeIndex;
-        Player.MoveAlongTube(movement, CurrentLevel);
-        if (Player.EdgeIndex != previousLane)
+        int laneTransitionCount = Player.MoveAlongTube(movement, CurrentLevel);
+        for (int transition = 0; transition < laneTransitionCount; transition++)
             audioEvents.Play(AudioEvent.PlayerMove);
     }
 
@@ -3753,7 +3775,9 @@ public sealed class TempestGame
         Pulsing = productionPulseUpdatesRemaining > 0;
 
         if (pulseStarted && pulsars.Count > 0)
-            audioEvents.Play(AudioEvent.PulsarPulse);
+            EndPulsarAudioProgramForDestructivePhase();
+        else if (wasPulsing && !Pulsing && pulsars.Count > 0)
+            StartPulsarAudioProgramForSafePhase();
         // Resetting after 180 makes the cycle 181 calls long; changing this to >=180 shortens it.
         float amplitude = MathF.Abs((pulsePhase % 90) - 45) / 4f;
         pulseZh = amplitude < 2 ? 0 : MathF.Min(amplitude, 12);
@@ -3764,11 +3788,14 @@ public sealed class TempestGame
         PulsarTimingOscillator oscillator = productionPulsarTimingOscillator
             ?? throw new InvalidOperationException(
                 "The production Pulsar oscillator has not been initialized.");
-        bool pulseStarted = oscillator.AdvanceSimulationUpdate();
+        bool wasDestructive = oscillator.IsDestructive;
+        oscillator.AdvanceSimulationUpdate();
         pulsePhase = oscillator.PulseValue;
         Pulsing = oscillator.IsDestructive;
-        if (pulseStarted && pulsars.Count > 0)
-            audioEvents.Play(AudioEvent.PulsarPulse);
+        if (!wasDestructive && Pulsing && pulsars.Count > 0)
+            EndPulsarAudioProgramForDestructivePhase();
+        else if (wasDestructive && !Pulsing && pulsars.Count > 0)
+            StartPulsarAudioProgramForSafePhase();
         pulseZh = Pulsing ? 12f : 0f;
     }
 
@@ -3801,11 +3828,44 @@ public sealed class TempestGame
         bool hazardActive = pulsePhase >= PulsarSafeUpdates;
         Pulsing = hazardActive;
         if (wasPulsing && !hazardActive)
+        {
             pulsarSafeCycleStartsNow = true;
+            if (pulsars.Count > 0)
+                StartPulsarAudioProgramForSafePhase();
+        }
         if (!wasPulsing && hazardActive)
-            audioEvents.Play(AudioEvent.PulsarPulse);
+            EndPulsarAudioProgramForDestructivePhase();
 
         pulseZh = ResolveConfiguredPulsarDeformation(pulsePhase);
+    }
+
+    private void StartPulsarAudioProgramForSafePhase()
+    {
+        if (pulsarAudioActive || pulsars.Count == 0)
+            return;
+        pulsarAudioActive = true;
+        audioEvents.Play(AudioEvent.PulsarPulse);
+    }
+
+    private void EndPulsarAudioProgramForDestructivePhase()
+    {
+        pulsarAudioActive = false;
+        if (pulsars.Count > 0)
+            audioEvents.Play(AudioEvent.PulsarPulseStop);
+    }
+
+    private void CancelPulsarAudioIfNoPulsars()
+    {
+        if (pulsars.Count == 0)
+            CancelPulsarAudio();
+    }
+
+    private void CancelPulsarAudio()
+    {
+        if (!pulsarAudioActive)
+            return;
+        pulsarAudioActive = false;
+        audioEvents.Stop(AudioEvent.PulsarPulse);
     }
 
     private float ResolveConfiguredPulsarDeformation(int cycleIndex)
@@ -4953,6 +5013,7 @@ public sealed class TempestGame
 
     private void BeginExit()
     {
+        CancelPulsarAudio();
         CurrentLevel.State = CurrentLevel.SpikerDevelopmentWave ||
             CurrentLevel.Configuration.ExitPolicy == LevelExitPolicy.AvoidSpikes
             ? LevelState.AvoidSpikes
@@ -5092,6 +5153,7 @@ public sealed class TempestGame
         if (invincible)
             return;
 
+        CancelPulsarAudio();
         DeathTicks = PlayerDeathTicks;
         audioEvents.Play(AudioEvent.PlayerKilledByEnemy);
         CurrentLevel.State = LevelState.ReverseZoom;
