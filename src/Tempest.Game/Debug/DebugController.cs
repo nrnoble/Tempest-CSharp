@@ -108,7 +108,7 @@ public readonly record struct ScoreSizeOptions(float Multiplier, bool WasExplici
 /// part of recording identity. Recording and playback accept the file selector alongside
 /// compatible options.
 /// --input-diagnostic instead opens a standalone development-only input window with no gameplay.
-/// --visible-test-player runs live adaptive Levels 1-64 in the normal visible window.
+/// --visible-test-player runs continuous adaptive production play in the normal visible window.
 /// </summary>
 public sealed class DebugController
 {
@@ -1794,6 +1794,21 @@ public sealed class DebugController
 
 		if (optionIndex < 0)
 			return true;
+		bool visibleAdaptiveTestPlayer =
+			arguments.Contains("--visible-test-player", StringComparer.Ordinal);
+		if (visibleAdaptiveTestPlayer)
+		{
+			if (mode != GameplayFileMode.Record)
+			{
+				error = "--visible-test-player cannot be combined with --playback-file.";
+				return false;
+			}
+			if (!TryParseVisibleAdaptiveTestPlayer(
+				    arguments, out _, out error) ||
+			    !TryParseVisibleAdaptiveTestPlayerSeed(
+				    arguments, out _, out error))
+				return false;
+		}
 		if (!TryParseStartingLevel(arguments, out int? startingLevel, out error))
 			return false;
 		if (!TryParsePulsarDiagnosticOptionCompatibility(arguments, out error))
@@ -1931,6 +1946,26 @@ public sealed class DebugController
 					return false;
 				continue;
 			}
+			if (option == "--visible-test-player")
+			{
+				if (mode != GameplayFileMode.Record)
+				{
+					error = "--visible-test-player cannot be combined with --playback-file.";
+					return false;
+				}
+				continue;
+			}
+			if (option == "--test-player-seed")
+			{
+				if (!visibleAdaptiveTestPlayer)
+				{
+					error = "--test-player-seed requires --visible-test-player or --headless-test-player.";
+					return false;
+				}
+				if (!TryReadOptionValue(arguments, ref index, option, out _, out error))
+					return false;
+				continue;
+			}
 			if (IsGameplayScenarioOption(option))
 			{
 				error = $"Gameplay file modes cannot be combined with special scenario option '{option}'.";
@@ -1961,12 +1996,10 @@ public sealed class DebugController
 				}
 				else if (option == "--lives")
 				{
-					if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture,
-						out int lives) || lives <= 0)
-					{
-						error = "--lives requires a positive integer value.";
+					if (!TryParseStartingLives(
+						    arguments, Player.DefaultStartingLives, out int lives,
+						    out _, out error))
 						return false;
-					}
 					startingLives = lives;
 				}
 				else
@@ -2198,14 +2231,13 @@ public sealed class DebugController
 			error = "--visible-test-player always uses normal damage and cannot be combined with --invincible.";
 			return false;
 		}
-		if (arguments.Contains("--lives", StringComparer.Ordinal))
-		{
-			error = "--visible-test-player always starts with 20 lives and cannot be combined with --lives.";
+		if (!TryParseStartingLives(
+			    arguments, VisibleAdaptivePlayerController.StartingLives,
+			    out _, out _, out error))
 			return false;
-		}
 		string[] conflictingOptions =
 		[
-			"--start-level", "--record-gameplay", "--playback-file",
+			"--start-level", "--playback-file",
 			"--gameplay-playback", "--gameplay-playback-level4",
 			"--input-diagnostic", "--level2-test", "--level3-test",
 			"--level3-geometry-test", "--level4-test", "--level6-test",
@@ -2249,9 +2281,10 @@ public sealed class DebugController
 		}
 		if (optionCount == 0)
 			return true;
-		if (!arguments.Contains("--visible-test-player", StringComparer.Ordinal))
+		if (!arguments.Contains("--visible-test-player", StringComparer.Ordinal) &&
+			!arguments.Contains("--headless-test-player", StringComparer.Ordinal))
 		{
-			error = $"{option} requires --visible-test-player.";
+			error = $"{option} requires --visible-test-player or --headless-test-player.";
 			return false;
 		}
 
@@ -2340,23 +2373,59 @@ public sealed class DebugController
 		(UseSpikerWave(arguments) ? 1 : 0) + (UseFuseballTest(arguments) ? 1 : 0) +
 		(UsePulsarTest(arguments) ? 1 : 0) > 1;
 
-	// Ordinary non-file launches retain the legacy default fallback; file recording validates
-	// --lives strictly so its effective startup value cannot be silently changed.
+	// Ordinary non-file launches retain the legacy fallback. Strict Test Player and file-mode
+	// parsing uses TryParseStartingLives so invalid explicit values cannot be silently replaced.
 	public static int GetStartingLives(IReadOnlyList<string> arguments)
 	{
-		for (int index = 0; index < arguments.Count; index++)
+		return TryParseStartingLives(
+			arguments, Player.DefaultStartingLives, out int lives, out _, out _)
+			? lives
+			: Player.DefaultStartingLives;
+	}
+
+	public static bool TryParseStartingLives(
+		IReadOnlyList<string> arguments,
+		int defaultStartingLives,
+		out int startingLives,
+		out bool wasExplicitlySpecified,
+		out string? error)
+	{
+		ArgumentNullException.ThrowIfNull(arguments);
+		startingLives = defaultStartingLives;
+		wasExplicitlySpecified = false;
+		error = null;
+		int count = arguments.Count(argument =>
+			argument == "--lives");
+		if (count > 1)
 		{
-			if (arguments[index] != "--lives")
-				continue;
+			error = "--lives may be specified only once.";
+			return false;
+		}
+		if (count == 0)
+			return true;
 
-			if (index + 1 < arguments.Count &&
-				int.TryParse(arguments[index + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int lives) &&
-				lives > 0)
-				return lives;
-
-			return Player.DefaultStartingLives;
+		wasExplicitlySpecified = true;
+		int index = arguments
+			.Select((argument, optionIndex) => (argument, optionIndex))
+			.First(item => item.argument == "--lives")
+			.optionIndex;
+		if (index + 1 >= arguments.Count ||
+			arguments[index + 1].StartsWith("--", StringComparison.Ordinal))
+		{
+			error = "--lives requires a value.";
+			return false;
+		}
+		if (!int.TryParse(
+			    arguments[index + 1],
+			    NumberStyles.Integer,
+			    CultureInfo.InvariantCulture,
+			    out startingLives) ||
+			startingLives <= 0)
+		{
+			error = "--lives requires a positive integer value.";
+			return false;
 		}
 
-		return Player.DefaultStartingLives;
+		return true;
 	}
 }

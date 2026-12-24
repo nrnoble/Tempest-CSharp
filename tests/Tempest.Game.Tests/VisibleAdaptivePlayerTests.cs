@@ -3,6 +3,7 @@ using Tempest.Game;
 using Tempest.Game.Debug;
 using Tempest.Game.Gameplay;
 using Tempest.Game.Levels;
+using Tempest.Game.Rendering;
 using Tempest.Game.Systems;
 using Xunit;
 using Xunit.Abstractions;
@@ -21,8 +22,9 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.Equal(1, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
         Assert.Equal(20, controller.Game.Player.Lives);
         Assert.False(controller.Game.Invincible);
-        Assert.Equal(64, controller.Game.TerminalDisplayedLevel);
+        Assert.Null(controller.Game.TerminalDisplayedLevel);
         Assert.Equal(VisibleAdaptiveRunOutcome.Running, controller.Outcome);
+        Assert.Equal(int.MaxValue, controller.MaximumTicksForRun);
     }
 
     [Fact]
@@ -35,42 +37,56 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.Equal(6, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
         Assert.Equal(20, controller.Game.Player.Lives);
         Assert.False(controller.Game.Invincible);
-        Assert.Equal(64, controller.Game.TerminalDisplayedLevel);
+        Assert.Null(controller.Game.TerminalDisplayedLevel);
         Assert.True(controller.Game.NaturalProgressionEnabled);
-        Assert.Equal(
-            VisibleAdaptivePlayerController.MaximumTicksPerLevel * 59,
-            controller.MaximumTicksForRun);
+        Assert.Equal(int.MaxValue, controller.MaximumTicksForRun);
     }
 
     [Fact]
-    public void DirectLevelSixtyFourCompletionStopsWithoutInitializingLevelSixtyFive()
+    public void DirectLevelNinetyNineCompletionUsesNormalProductionRepeat()
     {
         VisibleAdaptivePlayerController controller =
-            new(4225, SilentAudioEvents.Instance, startingLevel: 64);
+            new(4225, SilentAudioEvents.Instance, startingLevel: 99);
+        CompleteCurrentLevel(controller);
+
+        Assert.Equal(VisibleAdaptiveRunOutcome.Running, controller.Outcome);
+        Assert.Equal(99, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
+        Assert.Equal(LevelState.Approach, controller.Game.State);
+        Assert.Equal(99, controller.HighestDisplayedLevelReached);
+        Assert.Equal(int.MaxValue, controller.MaximumTicksForRun);
+        Assert.Null(controller.Game.TerminalDisplayedLevel);
+    }
+
+    [Fact]
+    public void BoundedHeadlessModeRetainsLevelNinetyNineTerminalBoundary()
+    {
+        VisibleAdaptivePlayerController controller =
+            new(4225, SilentAudioEvents.Instance, startingLevel: 99,
+                boundedCampaign: true);
+
         CompleteCurrentLevel(controller);
 
         Assert.Equal(
             VisibleAdaptiveRunOutcome.CompletedThroughTerminalLevel,
             controller.Outcome);
-        Assert.Equal(64, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
+        Assert.Equal(99, controller.Game.TerminalDisplayedLevel);
         Assert.Equal(LevelState.Complete, controller.Game.State);
-        Assert.Equal(64, controller.HighestDisplayedLevelReached);
         Assert.Equal(
             VisibleAdaptivePlayerController.MaximumTicksPerLevel,
             controller.MaximumTicksForRun);
     }
 
     [Fact]
-    public void VisibleModeUsesProductionTransitionFromLevelFortyEightToFortyNine()
+    public void VisibleModeUsesProductionTransitionFromLevelNinetyEightToNinetyNine()
     {
         VisibleAdaptivePlayerController controller =
-            new(4225, SilentAudioEvents.Instance, startingLevel: 48);
+            new(4225, SilentAudioEvents.Instance, startingLevel: 98);
 
         CompleteCurrentLevel(controller);
 
         Assert.Equal(VisibleAdaptiveRunOutcome.Running, controller.Outcome);
-        Assert.Equal(49, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
-        Assert.Equal(49, controller.HighestDisplayedLevelReached);
+        Assert.Equal(99, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
+        Assert.Equal(99, controller.HighestDisplayedLevelReached);
     }
 
     [Fact]
@@ -88,6 +104,20 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void OrdinaryLevelNinetyNineRetainsProductionRepeatBehavior()
+    {
+        TempestGame game = new(
+            random: new Random(4225),
+            startingProductionLevel: 99);
+
+        Assert.Null(game.TerminalDisplayedLevel);
+        CompleteCurrentLevel(game);
+
+        Assert.Equal(99, game.CurrentLevel.Configuration.DisplayedLevel);
+        Assert.Equal(LevelState.Approach, game.State);
+    }
+
+    [Fact]
     public void VisibleModeCliIsBoundedAndRejectsPrivilegedOverrides()
     {
         Assert.True(DebugController.TryParseVisibleAdaptiveTestPlayer(
@@ -99,10 +129,10 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             ["--visible-test-player", "--invincible"],
             out _, out error));
         Assert.Contains("normal damage", error);
-        Assert.False(DebugController.TryParseVisibleAdaptiveTestPlayer(
+        Assert.True(DebugController.TryParseVisibleAdaptiveTestPlayer(
             ["--visible-test-player", "--lives", "20"],
             out _, out error));
-        Assert.Contains("20 lives", error);
+        Assert.Null(error);
         Assert.False(DebugController.TryParseVisibleAdaptiveTestPlayer(
             ["--visible-test-player", "--playback-file", "recording.json"],
             out _, out error));
@@ -112,19 +142,264 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.False(DebugController.HasConflictingScenarios(
             ["--visible-test-player", "--level", "2"]));
         Assert.True(DebugController.TryParseVisibleAdaptiveTestPlayer(
-            ["--visible-test-player", "--level", "64"],
+            ["--visible-test-player", "--level", "99"],
             out _, out error));
         Assert.Null(error);
-        Assert.False(DebugController.TryParseVisibleAdaptiveTestPlayer(
-            ["--visible-test-player", "--level", "65"],
+        Assert.True(DebugController.TryParseVisibleAdaptiveTestPlayer(
+            ["--visible-test-player", "--record-gameplay", "adaptive.json",
+             "--level", "65", "--test-player-seed", "4225"],
             out _, out error));
-        Assert.Contains("through 64", error);
+        Assert.Null(error);
+        Assert.True(DebugController.TryParseGameplayFileCommand(
+            ["--visible-test-player", "--record-gameplay", "adaptive.json",
+             "--level", "65", "--test-player-seed", "4225"],
+            out GameplayFileCommand? recordingCommand, out error));
+        Assert.Equal(GameplayFileMode.Record, recordingCommand!.Mode);
+        Assert.Equal("adaptive.json", recordingCommand.Path);
+        Assert.Equal(65, recordingCommand.StartingDisplayedLevel);
+        Assert.Null(error);
+        Assert.False(DebugController.TryParseVisibleAdaptiveTestPlayer(
+            ["--visible-test-player", "--level", "100"],
+            out _, out error));
+        Assert.Contains("implemented production campaign level", error);
         Assert.False(DebugController.TryParseVisibleAdaptiveTestPlayer(
             ["--visible-test-player", "--start-level", "6"],
             out _, out error));
         Assert.Contains("--start-level", error);
         Assert.True(DebugController.HasConflictingScenarios(
             ["--visible-test-player", "--level2-test"]));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(20)]
+    public void VisibleModeUsesSelectedStartingLives(int startingLives)
+    {
+        string[] arguments =
+        [
+            "--visible-test-player",
+            "--lives", startingLives.ToString(
+                System.Globalization.CultureInfo.InvariantCulture)
+        ];
+
+        Assert.True(DebugController.TryParseVisibleAdaptiveTestPlayer(
+            arguments, out bool enabled, out string? error));
+        Assert.True(enabled);
+        Assert.Null(error);
+        Assert.Equal(startingLives,
+            DebugController.GetStartingLives(arguments));
+
+        VisibleAdaptivePlayerController controller = new(
+            4225,
+            SilentAudioEvents.Instance,
+            startingLives: startingLives);
+        Assert.Equal(startingLives,
+            controller.StartupConfiguration.StartingLives);
+        Assert.Equal(startingLives, controller.Game.Player.Lives);
+    }
+
+    [Fact]
+    public void TestPlayerLivesDefaultIsThreeWithoutChangingHumanDefault()
+    {
+        Assert.Equal(3, VisibleAdaptivePlayerController.StartingLives);
+        VisibleAdaptivePlayerController controller = new(
+            4225, SilentAudioEvents.Instance);
+
+        Assert.Equal(3, controller.Game.Player.Lives);
+        Assert.Equal(Player.DefaultStartingLives,
+            DebugController.GetStartingLives([]));
+        Assert.Equal(Player.DefaultStartingLives,
+            new TempestGame().Player.Lives);
+    }
+
+    [Theory]
+    [InlineData("--visible-test-player", "--lives")]
+    [InlineData("--visible-test-player", "--lives", "0")]
+    [InlineData("--visible-test-player", "--lives", "-1")]
+    [InlineData("--visible-test-player", "--lives", "abc")]
+    [InlineData("--visible-test-player", "--lives", "3", "--lives", "5")]
+    public void VisibleModeRejectsInvalidStartingLives(
+        params string[] arguments)
+    {
+        Assert.False(DebugController.TryParseVisibleAdaptiveTestPlayer(
+            arguments, out _, out string? error));
+        Assert.NotNull(error);
+    }
+
+    [Fact]
+    public void VisibleRecordingCommandPreservesExplicitStartingLives()
+    {
+        Assert.True(DebugController.TryParseGameplayFileCommand(
+            ["--visible-test-player", "--record-gameplay", "adaptive.json",
+             "--lives", "5"],
+            out GameplayFileCommand? command, out string? error));
+        Assert.Null(error);
+        Assert.Equal(5, command!.StartingLives);
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(20)]
+    public void VisibleRecordingAndPlaybackPreserveSelectedStartingLives(
+        int startingLives)
+    {
+        VisibleAdaptivePlayerController controller = new(
+            4225,
+            SilentAudioEvents.Instance,
+            startingLives: startingLives);
+        PlayerInputRecorder recorder = new(controller.StartupConfiguration);
+        controller.Step(recorder);
+
+        string directory = Path.Combine(
+            Path.GetTempPath(), $"tempest-starting-lives-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "adaptive.json");
+        try
+        {
+            GameplayRecordingFile.SaveNew(path, recorder);
+            GameplayRecording recording =
+                GameplayRecordingFile.LoadRecording(path);
+            GameplayPlaybackSession playback = new(
+                recording.StartupConfiguration, recording.Replay);
+
+            Assert.Equal(startingLives,
+                recording.StartupConfiguration.StartingLives);
+            Assert.Equal(startingLives, playback.Game.Player.Lives);
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+            if (Directory.Exists(directory))
+                Directory.Delete(directory);
+        }
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(20)]
+    public void HeadlessModeUsesSelectedStartingLives(int startingLives)
+    {
+        Assert.True(HeadlessAdaptivePlayerCli.TryParse(
+            ["--headless-test-player", "--lives",
+             startingLives.ToString(
+                 System.Globalization.CultureInfo.InvariantCulture)],
+            out HeadlessAdaptivePlayerCli.HeadlessOptions options,
+            out string? error));
+        Assert.Null(error);
+        Assert.Equal(startingLives, options.StartingLives);
+    }
+
+    [Fact]
+    public void HeadlessModeDefaultsToThreeStartingLives()
+    {
+        Assert.True(HeadlessAdaptivePlayerCli.TryParse(
+            ["--headless-test-player"],
+            out HeadlessAdaptivePlayerCli.HeadlessOptions options,
+            out string? error));
+        Assert.Null(error);
+        Assert.Equal(3, options.StartingLives);
+    }
+
+    [Theory]
+    [InlineData("--headless-test-player", "--lives")]
+    [InlineData("--headless-test-player", "--lives", "0")]
+    [InlineData("--headless-test-player", "--lives", "-1")]
+    [InlineData("--headless-test-player", "--lives", "abc")]
+    [InlineData("--headless-test-player", "--lives", "3", "--lives", "5")]
+    public void HeadlessModeRejectsInvalidStartingLives(
+        params string[] arguments)
+    {
+        Assert.False(HeadlessAdaptivePlayerCli.TryParse(
+            arguments, out _, out string? error));
+        Assert.NotNull(error);
+    }
+
+    [Fact]
+    public void VisibleModeRecordingCapturesExecutedInputsWithoutChangingPlayback()
+    {
+        const int seed = 4225;
+        const int ticks = 2_500;
+        float originalK = Projection.K;
+        float originalZOffset = Projection.ZOffset;
+        Projection.K = 70;
+        Projection.ZOffset = 5;
+        VisibleAdaptivePlayerController recorded =
+            new(seed, SilentAudioEvents.Instance);
+        PlayerInputRecorder recorder = new(recorded.StartupConfiguration);
+
+        for (int tick = 0; tick < ticks && recorded.IsActive; tick++)
+        {
+            recorded.Step(recorder);
+            Assert.Equal(recorded.LastInput, recorder.Frames[tick].Input);
+            Assert.Equal(recorded.LastRestartPressed,
+                recorder.Frames[tick].RestartPressed);
+        }
+
+        Projection.K = 70;
+        Projection.ZOffset = 5;
+        VisibleAdaptivePlayerController control =
+            new(seed, SilentAudioEvents.Instance);
+        while (control.Ticks < ticks && control.IsActive)
+            control.Step();
+
+        Assert.Equal(control.Ticks, recorded.Ticks);
+        Assert.Equal(ticks, recorder.DurationTicks);
+        Assert.Contains(recorder.Frames, frame => frame.Input.Fire);
+        Assert.Contains(recorder.Frames,
+            frame => frame.Input.MouseDeltaX != 0 ||
+                frame.Input.ControllerAxis != 0 ||
+                frame.Input.Left ||
+                frame.Input.Right);
+        Assert.Equal(control.Game.CurrentLevel.Configuration.DisplayedLevel,
+            recorded.Game.CurrentLevel.Configuration.DisplayedLevel);
+        Assert.Equal(control.Game.Score.Score, recorded.Game.Score.Score);
+        Assert.Equal(control.Game.Player.Lives, recorded.Game.Player.Lives);
+
+        string directory = Path.Combine(
+            Path.GetTempPath(), $"tempest-visible-recording-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "adaptive.json");
+        try
+        {
+            GameplayRecordingFile.SaveNew(path, recorder);
+            GameplayRecording recording =
+                GameplayRecordingFile.LoadRecording(path);
+            Projection.K = 70;
+            Projection.ZOffset = 5;
+            GameplayPlaybackSession playback = new(
+                recording.StartupConfiguration, recording.Replay);
+            playback.RunToBoundary(ticks);
+
+            Assert.Equal(recorded.StartupConfiguration,
+                recording.StartupConfiguration);
+            Assert.Equal(recorded.Game.CurrentLevel.Configuration.DisplayedLevel,
+                playback.Game.CurrentLevel.Configuration.DisplayedLevel);
+            Assert.Equal(recorded.Game.Score.Score, playback.Game.Score.Score);
+            Assert.Equal(recorded.Game.Player.Lives, playback.Game.Player.Lives);
+            Assert.Equal(recorded.Game.Player.EdgeIndex,
+                playback.Game.Player.EdgeIndex);
+            Assert.Equal(recorded.Game.Player.EdgePosition,
+                playback.Game.Player.EdgePosition);
+            Assert.Equal(recorded.Game.Player.Depth, playback.Game.Player.Depth);
+            for (int tick = 0; tick < ticks; tick++)
+                Assert.Equal(new PlayerInputFrame(
+                    tick, recorder.Frames[tick].Input,
+                    recorder.Frames[tick].RestartPressed),
+                    recording.Replay.GetFrame(tick));
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+            if (Directory.Exists(directory))
+                Directory.Delete(directory);
+            Projection.K = originalK;
+            Projection.ZOffset = originalZOffset;
+        }
     }
 
     [Theory]
@@ -141,6 +416,10 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     [InlineData(49)]
     [InlineData(56)]
     [InlineData(64)]
+    [InlineData(65)]
+    [InlineData(80)]
+    [InlineData(90)]
+    [InlineData(99)]
     public void VisibleModeAcceptsSupportedStartingLevels(int startingLevel)
     {
         string[] arguments =
@@ -162,7 +441,6 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("0")]
-    [InlineData("65")]
     [InlineData("100")]
     public void VisibleModeRejectsStartingLevelsOutsideItsTerminalRange(
         string startingLevel)
@@ -485,7 +763,259 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
                 .RankTargets(snapshot, level));
 
         Assert.Equal(Tanker.PlayerHitsToDestroy, target.RequiredHits);
+        Assert.Equal(4, target.PlannedShots);
+        Assert.Equal(2, target.ExistingTankerObstructionCount);
+        Assert.Equal(1, target.AdditionalTankerFireAllowance);
+    }
+
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(1, 2)]
+    [InlineData(2, 1)]
+    public void TankerShotPlanUsesScheduledHoldoffOpportunities(
+        int shotDelayTicks, int expectedShots)
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 7, 250, TankerState.Climbing, 1.75f,
+                    true, null, FiringEligible: false,
+                    ShotDelayTicks: shotDelayTicks)
+            ]),
+            FutureEnemyFiringOpportunityTicks = new[] { 3, 6 },
+            MaximumActiveEnemyShots = 4,
+            TankerShotHoldoffTicks = 10
+        };
+
+        AdaptiveOffensiveTarget target =
+            Assert.Single(new AdaptiveOffensivePlayerPolicy()
+                .RankTargets(snapshot, level));
+
+        Assert.Equal(expectedShots, target.PlannedShots);
+        Assert.Equal(expectedShots - 1,
+            target.AdditionalTankerFireAllowance);
+    }
+
+    [Fact]
+    public void TankerShotPlanAllowsMultiplePossibleFiringEvents()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 7, 200, TankerState.Climbing, 1.75f,
+                    true, null, FiringEligible: true,
+                    ShotDelayTicks: 0)
+            ]),
+            FutureEnemyFiringOpportunityTicks = new[] { 3, 6, 9 },
+            MaximumActiveEnemyShots = 4,
+            TankerShotHoldoffTicks = 1
+        };
+
+        AdaptiveOffensiveTarget target =
+            Assert.Single(new AdaptiveOffensivePlayerPolicy()
+                .RankTargets(snapshot, level));
+
         Assert.Equal(3, target.PlannedShots);
+        Assert.Equal(2, target.AdditionalTankerFireAllowance);
+    }
+
+    [Fact]
+    public void TankerShotPlanDoesNotAllowFireAfterLeavingEligibleRegion()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 7, 340, TankerState.Climbing, 2,
+                    true, null, FiringEligible: true,
+                    ShotDelayTicks: 0)
+            ]),
+            FutureEnemyFiringOpportunityTicks = new[] { 3 }
+        };
+
+        AdaptiveOffensiveTarget target =
+            Assert.Single(new AdaptiveOffensivePlayerPolicy()
+                .RankTargets(snapshot, level));
+
+        Assert.Equal(1, target.PlannedShots);
+        Assert.Equal(0, target.AdditionalTankerFireAllowance);
+    }
+
+    [Fact]
+    public void TankerShotPlanRespectsProjectileCapacityUntilCapacityOpens()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        AdaptiveOffensiveTanker tanker = new(
+            1, 7, 250, TankerState.Climbing, 1.75f,
+            true, null, FiringEligible: true,
+            ShotDelayTicks: 0);
+        snapshot = snapshot with
+        {
+            Tankers = Array.AsReadOnly([tanker]),
+            FutureEnemyFiringOpportunityTicks = new[] { 6 },
+            MaximumActiveEnemyShots = 1,
+            EnemyBullets = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveEnemyBullet(8, 100, 3)
+            ])
+        };
+
+        AdaptiveOffensiveTarget blocked =
+            Assert.Single(new AdaptiveOffensivePlayerPolicy()
+                .RankTargets(snapshot, level));
+        AdaptiveOffensiveTarget capacityOpens =
+            Assert.Single(new AdaptiveOffensivePlayerPolicy()
+                .RankTargets(snapshot with
+                {
+                    EnemyBullets = Array.AsReadOnly(
+                    [
+                        new AdaptiveOffensiveEnemyBullet(8, 397, 3)
+                    ])
+                }, level));
+
+        Assert.Equal(1, blocked.PlannedShots);
+        Assert.Equal(2, capacityOpens.PlannedShots);
+    }
+
+    [Fact]
+    public void TankerCommitmentPreservesTheCalculatedSequence()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 7, 250, TankerState.Climbing, 1.75f,
+                    true, null, FiringEligible: true,
+                    ShotDelayTicks: 0)
+            ]),
+            FutureEnemyFiringOpportunityTicks = new[] { 3 },
+            TankerShotHoldoffTicks = 10
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        Assert.True(policy.GetInput(snapshot, level).Fire);
+        Assert.Equal(2, policy.ActiveManeuver?.PlannedShots);
+        Assert.Equal(1, policy.ActiveManeuver?.CommittedShots);
+
+        Assert.True(policy.GetInput(snapshot with
+        {
+            Tick = 1,
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 7, 251.75f, TankerState.Climbing, 1.75f,
+                    true, null, FiringEligible: false,
+                    ShotDelayTicks: 10)
+            ]),
+            FutureEnemyFiringOpportunityTicks = Array.Empty<int>()
+        }, level).Fire);
+
+        Assert.Null(policy.ActiveManeuver);
+        Assert.Equal(0, policy.TargetSwitchCount);
+
+        PlayerInput repeated = policy.GetInput(snapshot with
+        {
+            Tick = 2,
+            PlayerShots = Array.AsReadOnly(
+            [
+                new AdaptiveOffensivePlayerShot(7, 360),
+                new AdaptiveOffensivePlayerShot(7, 378)
+            ]),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 7, 253.5f, TankerState.Climbing, 1.75f,
+                    true, null, FiringEligible: true,
+                    ShotDelayTicks: 0)
+            ]),
+            FutureEnemyFiringOpportunityTicks = new[] { 2, 5, 8 }
+        }, level);
+
+        Assert.False(repeated.Fire);
+        Assert.Null(policy.ActiveManeuver);
+
+        PlayerInput reconsidered = policy.GetInput(snapshot with
+        {
+            Tick = 3,
+            PlayerShots = Array.Empty<AdaptiveOffensivePlayerShot>(),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 7, 260, TankerState.Climbing, 1.75f,
+                    true, null, FiringEligible: false,
+                    ShotDelayTicks: 10)
+            ]),
+            FutureEnemyFiringOpportunityTicks = Array.Empty<int>()
+        }, level);
+
+        Assert.True(reconsidered.Fire);
+    }
+
+    [Fact]
+    public void InFlightTankerShotContributesOnlyOnce()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            PlayerShots = Array.AsReadOnly(
+            [
+                new AdaptiveOffensivePlayerShot(7, 360)
+            ]),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 7, 250, TankerState.Climbing, 1.75f,
+                    true, null, FiringEligible: true,
+                    ShotDelayTicks: 0)
+            ]),
+            FutureEnemyFiringOpportunityTicks = new[] { 3 }
+        };
+        AdaptiveOffensiveTarget target =
+            Assert.Single(new AdaptiveOffensivePlayerPolicy()
+                .RankTargets(snapshot, level));
+
+        Assert.Equal(2, target.PlannedShots);
+        Assert.Equal(1, target.CommittedHits);
+        AdaptiveOffensivePlayerPolicy policy = new();
+        Assert.True(policy.GetInput(snapshot, level).Fire);
+        Assert.Null(policy.ActiveManeuver);
+    }
+
+    [Fact]
+    public void TankerShotBelowTargetDoesNotCountAsCommitted()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            PlayerShots = Array.AsReadOnly(
+            [
+                new AdaptiveOffensivePlayerShot(7, 240)
+            ]),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 7, 250, TankerState.Climbing, 1.75f,
+                    true, null, FiringEligible: false,
+                    ShotDelayTicks: 10)
+            ]),
+            FutureEnemyFiringOpportunityTicks = Array.Empty<int>()
+        };
+
+        AdaptiveOffensiveTarget target =
+            Assert.Single(new AdaptiveOffensivePlayerPolicy()
+                .RankTargets(snapshot, level));
+
+        Assert.Equal(0, target.CommittedHits);
     }
 
     [Fact]
@@ -509,6 +1039,355 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.True(input.Fire);
         Assert.NotEqual(0, input.MouseDeltaX);
         Assert.False(input.ZapPressed);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void EnclosedTubeOffensivelyApproachesNonThreateningRimFlipper(
+        int superZapperCharges)
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        snapshot = snapshot with
+        {
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 9, 10, Level.Depth,
+                    FlipperState.Flipping, false, 0,
+                    FlipperTrajectory(
+                        9, 10, completionTick: 6,
+                        initialHeight: Level.Depth, climbSpeed: 0))
+            ]),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    90_001, 0, 220, TankerState.Climbing,
+                    Tanker.DevelopmentClimbSpeed, true, null)
+            ]),
+            SuperZapperChargesRemaining = superZapperCharges,
+            EnemyEntryComplete = true
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.NotEqual(0, input.MouseDeltaX);
+        Assert.False(input.ZapPressed);
+        Assert.Equal(
+            AdaptiveOffensiveTargetKind.Flipper,
+            policy.ActiveManeuver?.TargetKind);
+        Assert.Equal(8, policy.ActiveManeuver?.Route[0]);
+        Assert.Equal(10, policy.ActiveManeuver?.DestinationLane);
+        Assert.Equal(0, policy.OffensiveZapperCount);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void OpenTubeOffensivelyApproachesNonThreateningRimFlipper(
+        int superZapperCharges)
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 40, playerLane: 12);
+        snapshot = snapshot with
+        {
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 13, 14, Level.Depth,
+                    FlipperState.Flipping, false, 0,
+                    FlipperTrajectory(
+                        13, 14, completionTick: 6,
+                        initialHeight: Level.Depth, climbSpeed: 0))
+            ]),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    90_001, 0, 220, TankerState.Climbing,
+                    Tanker.DevelopmentClimbSpeed, true, null)
+            ]),
+            SuperZapperChargesRemaining = superZapperCharges,
+            EnemyEntryComplete = true
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.NotEqual(0, input.MouseDeltaX);
+        Assert.False(input.ZapPressed);
+        Assert.Equal(
+            AdaptiveOffensiveTargetKind.Flipper,
+            policy.ActiveManeuver?.TargetKind);
+        Assert.Equal([13, 14], policy.ActiveManeuver?.Route);
+        Assert.Equal(14, policy.ActiveManeuver?.DestinationLane);
+        Assert.Equal(0, policy.OffensiveZapperCount);
+    }
+
+    [Fact]
+    public void EnclosedTubeRimOffenseUsesLegalWrapRoute()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 15);
+        snapshot = snapshot with
+        {
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 0, 1, Level.Depth,
+                    FlipperState.Flipping, false, 0,
+                    FlipperTrajectory(
+                        0, 1, completionTick: 6,
+                        initialHeight: Level.Depth, climbSpeed: 0))
+            ])
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.NotEqual(0, input.MouseDeltaX);
+        Assert.False(input.ZapPressed);
+        Assert.Equal([0, 1], policy.ActiveManeuver?.Route);
+    }
+
+    [Fact]
+    public void RimOffensePersistsAndReleasesAfterTargetCompletion()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        AdaptiveOffensiveFlipper flipper =
+            new(
+                1, 9, 10, Level.Depth,
+                FlipperState.Flipping, false, 0,
+                FlipperTrajectory(
+                    9, 10, completionTick: 6,
+                    initialHeight: Level.Depth, climbSpeed: 0));
+        snapshot = snapshot with
+        {
+            Flippers = Array.AsReadOnly([flipper])
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        policy.GetInput(snapshot, level);
+        int targetIdentity =
+            Assert.IsType<AdaptiveOffensiveManeuver>(
+                policy.ActiveManeuver).TargetIdentity;
+
+        policy.GetInput(snapshot with
+        {
+            Tick = 1,
+            PlayerLane = 8,
+            PlayerLanePosition = 0f,
+            Flippers = Array.Empty<AdaptiveOffensiveFlipper>(),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    90_001, 6, 250, TankerState.Climbing,
+                    Tanker.DevelopmentClimbSpeed, true, null)
+            ])
+        }, level);
+
+        Assert.NotEqual(targetIdentity, policy.ActiveManeuver?.TargetIdentity);
+        Assert.Equal(
+            AdaptiveOffensiveTargetKind.Tanker,
+            policy.ActiveManeuver?.TargetKind);
+    }
+
+    [Fact]
+    public void RimOffenseCompletesThePlannedMultiLaneRouteThenFires()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        snapshot = snapshot with
+        {
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 9, 10, Level.Depth,
+                    FlipperState.Flipping, false, 0,
+                    FlipperTrajectory(
+                        9, 10, completionTick: 6,
+                        initialHeight: Level.Depth, climbSpeed: 0))
+            ])
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput first = policy.GetInput(snapshot, level);
+        PlayerInput second = policy.GetInput(snapshot with
+        {
+            Tick = 1,
+            PlayerLane = 8,
+            PlayerLanePosition = 0f
+        }, level);
+        PlayerInput third = policy.GetInput(snapshot with
+        {
+            Tick = 2,
+            PlayerLane = 9,
+            PlayerLanePosition = 0f
+        }, level);
+        PlayerInput fire = policy.GetInput(snapshot with
+        {
+            Tick = 3,
+            PlayerLane = 10,
+            PlayerLanePosition = 0f
+        }, level);
+
+        Assert.NotEqual(0, first.MouseDeltaX);
+        Assert.NotEqual(0, second.MouseDeltaX);
+        Assert.NotEqual(0, third.MouseDeltaX);
+        Assert.True(fire.Fire);
+        Assert.Equal(0, fire.MouseDeltaX);
+        Assert.Equal(0, policy.ManeuverReplanCount);
+        Assert.Equal(1, policy.RimFlipperAttackCommitCount);
+        Assert.Equal(1, policy.RimFlipperAttackShotCount);
+        Assert.Equal(1, policy.RimFlipperAttackPlanCompletionCount);
+    }
+
+    [Fact]
+    public void RimOffenseDoesNotEnterCompletingPivotLaneWithoutAnAvailableShot()
+    {
+        (AdaptiveOffensiveSnapshot initial, Level level) =
+            CreateSnapshot(startingProductionLevel: 92, playerLane: 11);
+        initial = initial with
+        {
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 8, 9, Level.Depth,
+                    FlipperState.Flipping, true, 0,
+                    FlipperTrajectory(
+                        8, 9, completionTick: 8,
+                        initialHeight: Level.Depth, climbSpeed: 0))
+            ])
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput first = policy.GetInput(initial, level);
+
+        Assert.Equal(10, ResultingPlayerLane(initial, level, first));
+        Assert.Equal(9, policy.ActiveManeuver?.DestinationLane);
+        AdaptiveOffensiveSnapshot completingPivot = initial with
+        {
+            Tick = 1,
+            PlayerLane = 10,
+            PlayerLanePosition = 0,
+            PlayerShotAvailable = false,
+            PlayerShotReloadTicksRemaining = 1,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 10, 9, Level.Depth,
+                    FlipperState.Flipping, true, 0,
+                    FlipperTrajectory(
+                        10, 9, completionTick: 1,
+                        initialHeight: Level.Depth, climbSpeed: 0))
+            ])
+        };
+
+        PlayerInput finalStep = policy.GetInput(completingPivot, level);
+
+        Assert.NotEqual(9, ResultingPlayerLane(completingPivot, level, finalStep));
+        Assert.False(finalStep.Fire);
+        Assert.NotEqual(9, policy.ActiveManeuver?.DestinationLane);
+    }
+
+    [Fact]
+    public void RimOffenseCanEnterCompletingPivotLaneWhenANewShotIntercepts()
+    {
+        (AdaptiveOffensiveSnapshot initial, Level level) =
+            CreateRimFinalStepManeuver();
+        AdaptiveOffensivePlayerPolicy policy = new();
+        policy.GetInput(initial, level);
+        AdaptiveOffensiveSnapshot completingPivot =
+            CreateCompletingRimPivotSnapshot(initial) with
+            {
+                PlayerShotAvailable = true,
+                PlayerShotReloadTicksRemaining = 0
+            };
+
+        PlayerInput finalStep = policy.GetInput(completingPivot, level);
+
+        Assert.True(finalStep.Fire);
+        Assert.Equal(9, ResultingPlayerLane(completingPivot, level, finalStep));
+    }
+
+    [Fact]
+    public void RimOffenseCanUseAProductionValidExistingShotForFinalStep()
+    {
+        (AdaptiveOffensiveSnapshot initial, Level level) =
+            CreateRimFinalStepManeuver();
+        AdaptiveOffensivePlayerPolicy policy = new();
+        policy.GetInput(initial, level);
+        AdaptiveOffensiveSnapshot completingPivot =
+            CreateCompletingRimPivotSnapshot(initial) with
+            {
+                PlayerShotAvailable = false,
+                PlayerShotReloadTicksRemaining = 1,
+                PlayerShots = Array.AsReadOnly(
+                [
+                    new AdaptiveOffensivePlayerShot(10, Level.Depth)
+                ])
+            };
+
+        PlayerInput finalStep = policy.GetInput(completingPivot, level);
+
+        Assert.False(finalStep.Fire);
+        Assert.Equal(9, ResultingPlayerLane(completingPivot, level, finalStep));
+    }
+
+    [Fact]
+    public void RimOffenseRejectsLateExistingShotDuringFinalStep()
+    {
+        (AdaptiveOffensiveSnapshot initial, Level level) =
+            CreateRimFinalStepManeuver();
+        AdaptiveOffensivePlayerPolicy policy = new();
+        policy.GetInput(initial, level);
+        AdaptiveOffensiveSnapshot completingPivot =
+            CreateCompletingRimPivotSnapshot(initial) with
+            {
+                PlayerShotAvailable = false,
+                PlayerShotReloadTicksRemaining = 1,
+                PlayerShots = Array.AsReadOnly(
+                [
+                    new AdaptiveOffensivePlayerShot(10, 380)
+                ])
+            };
+
+        PlayerInput finalStep = policy.GetInput(completingPivot, level);
+
+        Assert.False(finalStep.Fire);
+        Assert.NotEqual(9, ResultingPlayerLane(completingPivot, level, finalStep));
+    }
+
+    [Fact]
+    public void RimOffenseRejectsAnObstructedExistingShotDuringFinalStep()
+    {
+        (AdaptiveOffensiveSnapshot initial, Level level) =
+            CreateRimFinalStepManeuver();
+        AdaptiveOffensivePlayerPolicy policy = new();
+        policy.GetInput(initial, level);
+        AdaptiveOffensiveSnapshot completingPivot =
+            CreateCompletingRimPivotSnapshot(initial) with
+            {
+                PlayerShotAvailable = false,
+                PlayerShotReloadTicksRemaining = 1,
+                PlayerShots = Array.AsReadOnly(
+                [
+                    new AdaptiveOffensivePlayerShot(10, Level.Depth)
+                ]),
+                EnemyBullets = Array.AsReadOnly(
+                [
+                    new AdaptiveOffensiveEnemyBullet(10, 398, 3)
+                ])
+            };
+
+        PlayerInput finalStep = policy.GetInput(completingPivot, level);
+
+        Assert.False(finalStep.Fire);
+        Assert.NotEqual(9, ResultingPlayerLane(completingPivot, level, finalStep));
     }
 
     [Fact]
@@ -816,6 +1695,105 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void OffensiveSuperZapperWaitsForAllEnemyEntryObligations()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Flippers = MultipleZapperTargets(),
+            EnemyEntryComplete = false,
+            SuperZapperChargesRemaining = 2
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.False(input.ZapPressed);
+        Assert.Equal(0, policy.OffensiveZapperCount);
+    }
+
+    [Fact]
+    public void OffensiveSuperZapperDoesNotWasteAChargeOnOneEasyEnemy()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 7, 7, 200, FlipperState.Climbing,
+                    false, 2)
+            ]),
+            EnemyEntryComplete = true,
+            SuperZapperChargesRemaining = 2
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.False(input.ZapPressed);
+        Assert.Equal(0, policy.OffensiveZapperCount);
+    }
+
+    [Fact]
+    public void OffensiveSuperZapperClearsAUsefulEndOfWavePopulation()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Flippers = MultipleZapperTargets(),
+            EnemyEntryComplete = true,
+            SuperZapperChargesRemaining = 2
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.True(input.ZapPressed);
+        Assert.Equal(1, policy.OffensiveZapperCount);
+        Assert.Equal(0, policy.EmergencyZapperCount);
+    }
+
+    [Fact]
+    public void OffensiveSuperZapperRespectsChargeStrength()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 7, 7, 200, FlipperState.Climbing,
+                    false, 2),
+                new AdaptiveOffensiveFlipper(
+                    2, 8, 8, 220, FlipperState.Climbing,
+                    false, 2)
+            ]),
+            EnemyEntryComplete = true,
+            SuperZapperChargesRemaining = 1
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.False(input.ZapPressed);
+        Assert.Equal(0, policy.OffensiveZapperCount);
+    }
+
+    [Fact]
+    public void InitialProductionWaveStillHasEnemyEntryObligations()
+    {
+        TempestGame game = new(
+            startingProductionLevel: 33,
+            random: new Random(4225));
+
+        AdaptiveOffensiveSnapshot snapshot =
+            AdaptiveOffensiveSnapshot.Capture(game, 0);
+
+        Assert.False(snapshot.EnemyEntryComplete);
+    }
+
+    [Fact]
     public void SpikeExitChoosesALowHazardLaneThenFiresDuringZoom()
     {
         (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
@@ -825,8 +1803,15 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             PlayerLane = 7,
             Spikes = Array.AsReadOnly(
             [
-                new AdaptiveOffensiveSpike(7, 200),
-                new AdaptiveOffensiveSpike(8, 20)
+                .. Enumerable.Range(0, level.PlayableLaneCount)
+                    .Select(lane =>
+                        new AdaptiveOffensiveSpike(
+                            lane, lane switch
+                            {
+                                7 => 200,
+                                8 => 20,
+                                _ => 300
+                            }))
             ])
         };
         AdaptiveOffensivePlayerPolicy policy = new();
@@ -849,6 +1834,333 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.False(zoom.Left || zoom.Right);
     }
 
+    [Fact]
+    public void SpikeExitPreservesThePreferredLaneWhenItsRouteIsSafe()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = CreateExitSnapshot(
+            snapshot,
+            LevelState.AvoidSpikes,
+            Enumerable.Range(0, level.PlayableLaneCount)
+                .Select(lane =>
+                    new AdaptiveOffensiveSpike(
+                        lane, lane == 8 ? 20 : 180))
+                .ToArray(),
+            preparationTicks: 60);
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.NotNull(policy.ActiveExitRoutePlan);
+        Assert.Equal(8, policy.ActiveExitRoutePlan.DestinationLane);
+        Assert.NotEqual(0, input.MouseDeltaX);
+    }
+
+    [Fact]
+    public void SpikeExitRejectsAnUnsafeIntermediateLane()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = CreateExitSnapshot(
+            snapshot,
+            LevelState.ExitZoom,
+            Enumerable.Range(0, level.PlayableLaneCount)
+                .Select(lane =>
+                    new AdaptiveOffensiveSpike(
+                        lane,
+                        lane switch
+                        {
+                            6 => 1,
+                            7 => 380,
+                            9 => 0,
+                            _ => 399
+                        }))
+                .ToArray());
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.NotNull(policy.ActiveExitRoutePlan);
+        Assert.Equal(6, policy.ActiveExitRoutePlan.DestinationLane);
+        Assert.Empty(policy.ActiveExitRoutePlan.RemainingRoute);
+        Assert.NotEqual(0, input.MouseDeltaX);
+    }
+
+    [Fact]
+    public void SpikeExitCountsExistingShotsBeforePlanningMoreClearance()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        IReadOnlyList<AdaptiveOffensiveSpike> spikes =
+            Enumerable.Range(0, level.PlayableLaneCount)
+                .Select(lane =>
+                    new AdaptiveOffensiveSpike(
+                        lane, lane == 7 ? 50 : 399))
+                .ToArray();
+        AdaptiveOffensiveSnapshot withoutExistingShot = CreateExitSnapshot(
+            snapshot, LevelState.ExitZoom, spikes);
+        AdaptiveOffensiveSnapshot withExistingShot =
+            withoutExistingShot with
+            {
+                PlayerShots = Array.AsReadOnly(
+                [
+                    new AdaptiveOffensivePlayerShot(7, 55)
+                ])
+            };
+        AdaptiveOffensivePlayerPolicy withoutPolicy = new();
+        AdaptiveOffensivePlayerPolicy withPolicy = new();
+
+        withoutPolicy.GetInput(withoutExistingShot, level);
+        withPolicy.GetInput(withExistingShot, level);
+
+        Assert.NotNull(withoutPolicy.ActiveExitRoutePlan);
+        Assert.NotNull(withPolicy.ActiveExitRoutePlan);
+        Assert.True(
+            withPolicy.ActiveExitRoutePlan.AdditionalShotsRequired <
+            withoutPolicy.ActiveExitRoutePlan.AdditionalShotsRequired);
+    }
+
+    [Fact]
+    public void SpikeExitHoldsAndFiresUntilCalculatedClearanceIsIssued()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = CreateExitSnapshot(
+            snapshot,
+            LevelState.ExitZoom,
+            Enumerable.Range(0, level.PlayableLaneCount)
+                .Select(lane =>
+                    new AdaptiveOffensiveSpike(
+                        lane, lane == 7 ? 20 : 399))
+                .ToArray());
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.True(input.Fire);
+        Assert.Equal(0, input.MouseDeltaX);
+        Assert.NotNull(policy.ActiveExitRoutePlan);
+        Assert.True(
+            policy.ActiveExitRoutePlan.AdditionalShotsRequired > 0);
+        Assert.Equal(1, policy.ExitSpikeClearFireCount);
+    }
+
+    [Fact]
+    public void SpikeExitDoesNotFireWhenTheSpikeCannotEndangerTheExit()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = CreateExitSnapshot(
+            snapshot,
+            LevelState.ExitZoom,
+            Enumerable.Range(0, level.PlayableLaneCount)
+                .Select(lane =>
+                    new AdaptiveOffensiveSpike(
+                        lane, lane == 7 ? 5 : 399))
+                .ToArray());
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.False(input.Fire);
+        Assert.Equal(0, policy.ExitSpikeClearFireCount);
+        Assert.Equal(
+            0,
+            policy.ActiveExitRoutePlan!.AdditionalShotsRequired);
+    }
+
+    [Fact]
+    public void SpikeExitWaitsForReloadWithoutCrossingAnUnclearedRoute()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = CreateExitSnapshot(
+            snapshot,
+            LevelState.ExitZoom,
+            Enumerable.Range(0, level.PlayableLaneCount)
+                .Select(lane =>
+                    new AdaptiveOffensiveSpike(
+                        lane, lane == 7 ? 20 : 399))
+                .ToArray()) with
+        {
+            PlayerShotAvailable = false,
+            PlayerShotReloadTicksRemaining = 2
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.False(input.Fire);
+        Assert.Equal(0, input.MouseDeltaX);
+        Assert.True(
+            policy.ActiveExitRoutePlan!
+                .AdditionalShotsRequired > 0);
+    }
+
+    [Fact]
+    public void SpikeExitReplansWhenTheSelectedRouteBecomesUnsafe()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = CreateExitSnapshot(
+            snapshot,
+            LevelState.ExitZoom,
+            Enumerable.Range(0, level.PlayableLaneCount)
+                .Select(lane =>
+                    new AdaptiveOffensiveSpike(
+                        lane, lane switch
+                        {
+                            6 => 1,
+                            7 => 380,
+                            8 => 399,
+                            9 => 0,
+                            _ => 398
+                        }))
+                .ToArray());
+        AdaptiveOffensivePlayerPolicy policy = new();
+        policy.GetInput(snapshot, level);
+        int firstDestination =
+            policy.ActiveExitRoutePlan!.DestinationLane;
+
+        PlayerInput replanned = policy.GetInput(snapshot with
+        {
+            Tick = 1,
+            Spikes = Array.AsReadOnly(
+            [
+                .. Enumerable.Range(0, level.PlayableLaneCount)
+                    .Where(lane => lane != firstDestination)
+                    .Select(lane =>
+                        new AdaptiveOffensiveSpike(
+                            lane, lane switch
+                            {
+                                5 => 1,
+                                7 => 380,
+                                _ => 399
+                            })),
+                new AdaptiveOffensiveSpike(firstDestination, 399)
+            ])
+        }, level);
+
+        Assert.Equal(1, policy.ExitRouteReplanCount);
+        Assert.True(replanned.Fire);
+        Assert.NotEqual(
+            firstDestination,
+            policy.ActiveExitRoutePlan!.DestinationLane);
+    }
+
+    [Fact]
+    public void SpikeExitUsesClosedTubeWrappingWhenItIsTheSafeRoute()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = CreateExitSnapshot(
+            snapshot with
+            {
+                PlayerLane = level.PlayableLaneCount - 1
+            },
+            LevelState.ExitZoom,
+            Enumerable.Range(0, level.PlayableLaneCount)
+                .Select(lane =>
+                    new AdaptiveOffensiveSpike(
+                        lane, lane switch
+                        {
+                            0 => 1,
+                            _ when lane ==
+                                level.PlayableLaneCount - 1 => 380,
+                            _ => 399
+                        }))
+                .ToArray());
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        policy.GetInput(snapshot, level);
+
+        Assert.NotNull(policy.ActiveExitRoutePlan);
+        Assert.Equal(0, policy.ActiveExitRoutePlan.DestinationLane);
+        Assert.DoesNotContain(
+            policy.ActiveExitRoutePlan.RemainingRoute,
+            lane => lane < 0 || lane >= level.PlayableLaneCount);
+    }
+
+    [Fact]
+    public void SpikeExitRespectsOpenTubeEndpoints()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 40, playerLane: 0);
+        snapshot = CreateExitSnapshot(
+            snapshot,
+            LevelState.ExitZoom,
+            Enumerable.Range(0, level.PlayableLaneCount)
+                .Select(lane =>
+                    new AdaptiveOffensiveSpike(
+                        lane, lane switch
+                        {
+                            0 => 380,
+                            1 => 1,
+                            _ => 399
+                        }))
+                .ToArray());
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        policy.GetInput(snapshot, level);
+
+        Assert.NotNull(policy.ActiveExitRoutePlan);
+        Assert.Equal(1, policy.ActiveExitRoutePlan.DestinationLane);
+        Assert.DoesNotContain(
+            policy.ActiveExitRoutePlan.RemainingRoute,
+            lane => lane < 0 || lane >= level.PlayableLaneCount);
+    }
+
+    [Fact]
+    public void IntegratedExitUsesAnAlternativeRouteAroundAnUnsafeSpike()
+    {
+        TempestGame game = new(
+            startingProductionLevel: 7,
+            random: new Random(4225),
+            startingLives: 20);
+        foreach (Spike spike in game.Spikes.ToArray())
+            game.CurrentLevel.RemoveSpike(spike);
+        for (int lane = 0;
+             lane < game.CurrentLevel.PlayableLaneCount;
+             lane++)
+            game.CurrentLevel.CreateSpike(
+                lane,
+                lane switch
+                {
+                    6 => 1,
+                    7 => 380,
+                    9 => 0,
+                    _ => 399
+                });
+        game.CurrentLevel.State = LevelState.ExitZoom;
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        RunExitSimulation(game, policy, maximumTicks: 260);
+
+        Assert.Equal(20, game.Player.Lives);
+        Assert.False(game.IsExiting);
+        Assert.Equal(0, policy.ExitNoSafeRouteCount);
+        Assert.NotNull(policy.ActiveExitRoutePlan);
+        Assert.Equal(6, policy.ActiveExitRoutePlan.DestinationLane);
+    }
+
+    [Fact]
+    public void IntegratedExitShortensSpikesBeforeLethalDepthCrossing()
+    {
+        TempestGame game = new(
+            startingProductionLevel: 7,
+            random: new Random(4225),
+            startingLives: 20);
+        foreach (Spike spike in game.Spikes.ToArray())
+            game.CurrentLevel.RemoveSpike(spike);
+        for (int lane = 0;
+             lane < game.CurrentLevel.PlayableLaneCount;
+             lane++)
+            game.CurrentLevel.CreateSpike(
+                lane, lane == 7 ? 390 : 399);
+        game.CurrentLevel.State = LevelState.ExitZoom;
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        RunExitSimulation(game, policy, maximumTicks: 260);
+
+        Assert.Equal(20, game.Player.Lives);
+        Assert.False(game.IsExiting);
+        Assert.True(policy.ExitSpikeClearFireCount > 0);
+        Assert.Equal(0, policy.ExitNoSafeRouteCount);
+    }
+
     [Theory]
     [InlineData(4225, 1)]
     [InlineData(12345, 17)]
@@ -858,6 +2170,10 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     [InlineData(1234, 49)]
     [InlineData(2468, 56)]
     [InlineData(98765, 64)]
+    [InlineData(13579, 65)]
+    [InlineData(24680, 80)]
+    [InlineData(31415, 90)]
+    [InlineData(8675309, 99)]
     public void BoundedSeedSamplesReportStableOutcomes(
         int seed, int startingLevel)
     {
@@ -874,7 +2190,11 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             $"lives={first.Game.Player.Lives}; score={first.Game.Score.Score}; " +
             $"switches={first.Policy.TargetSwitchCount}; " +
             $"replans={first.Policy.ManeuverReplanCount}; " +
-            $"zappers={first.Policy.EmergencyZapperCount}; " +
+            $"emergencyZappers={first.Policy.EmergencyZapperCount}; " +
+            $"offensiveZappers={first.Policy.OffensiveZapperCount}; " +
+            $"exitReplans={first.Policy.ExitRouteReplanCount}; " +
+            $"exitClearShots={first.Policy.ExitSpikeClearFireCount}; " +
+            $"exitNoSafeRoute={first.Policy.ExitNoSafeRouteCount}; " +
             $"defensiveMoves={first.Policy.DefensiveMoveCount}; " +
             $"longestDefense={first.Policy.LongestDefensiveStreak}; " +
             $"fuseballRimBlocks={first.Policy.FuseballRimBlockCount}; " +
@@ -886,7 +2206,10 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             $"spikerPlansComplete={first.Policy.SpikerAttackPlanCompletionCount}; " +
             $"spikerAbandoned={first.Policy.SpikerAttackAbandonmentCount}; " +
             $"pulsarAvoidance={first.Policy.PulsarHazardAvoidanceCount}; " +
-            $"pulsarRetreats={first.Policy.PulsarAttackRetreatCount}");
+            $"pulsarRetreats={first.Policy.PulsarAttackRetreatCount}; " +
+            $"rimFlipperCommits={first.Policy.RimFlipperAttackCommitCount}; " +
+            $"rimFlipperShots={first.Policy.RimFlipperAttackShotCount}; " +
+            $"rimFlipperPlansComplete={first.Policy.RimFlipperAttackPlanCompletionCount}");
         Assert.InRange(
             first.Game.CurrentLevel.Configuration.DisplayedLevel,
             startingLevel,
@@ -986,6 +2309,10 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     [InlineData(24680, 33)]
     [InlineData(31415, 40)]
     [InlineData(8675309, 48)]
+    [InlineData(13579, 65)]
+    [InlineData(24680, 80)]
+    [InlineData(31415, 90)]
+    [InlineData(8675309, 99)]
     public void BoundedCampaignSamplesReachExplicitTerminalOutcomes(
         int seed, int startingLevel)
     {
@@ -1009,7 +2336,10 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             $"spikerPlansComplete={controller.Policy.SpikerAttackPlanCompletionCount}; " +
             $"spikerAbandoned={controller.Policy.SpikerAttackAbandonmentCount}; " +
             $"pulsarAvoidance={controller.Policy.PulsarHazardAvoidanceCount}; " +
-            $"pulsarRetreats={controller.Policy.PulsarAttackRetreatCount}");
+            $"pulsarRetreats={controller.Policy.PulsarAttackRetreatCount}; " +
+            $"rimFlipperCommits={controller.Policy.RimFlipperAttackCommitCount}; " +
+            $"rimFlipperShots={controller.Policy.RimFlipperAttackShotCount}; " +
+            $"rimFlipperPlansComplete={controller.Policy.RimFlipperAttackPlanCompletionCount}");
 
         Assert.NotEqual(VisibleAdaptiveRunOutcome.Running, controller.Outcome);
         Assert.InRange(controller.Ticks, 1, controller.MaximumTicksForRun);
@@ -1130,6 +2460,33 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
              game.CurrentLevel.NextEdge(tanker.EdgeIndex)],
             captured.CargoReleaseLanes);
         Assert.NotNull(captured.PulsarCargoMovement);
+    }
+
+    [Fact]
+    public void SnapshotCapturesProductionTankerFiringWindow()
+    {
+        TempestGame game = new(
+            startingProductionLevel: 65,
+            random: new Random(4225));
+        Tanker tanker = new(5, 0);
+        tanker.ReloadShotDelay(7);
+        GetPrivateList<Tanker>(game, "tankers").Add(tanker);
+
+        AdaptiveOffensiveSnapshot snapshot =
+            AdaptiveOffensiveSnapshot.Capture(game, 0);
+        AdaptiveOffensiveTanker captured = Assert.Single(snapshot.Tankers);
+
+        Assert.Equal(7, captured.ShotDelayTicks);
+        Assert.Equal(
+            game.CurrentLevel.Configuration.FlipperShotHoldoffTicks,
+            snapshot.TankerShotHoldoffTicks);
+        Assert.Equal(
+            game.CurrentLevel.Configuration.MaximumActiveEnemyShots,
+            snapshot.MaximumActiveEnemyShots);
+        Assert.Equal(
+            game.CurrentLevel.Configuration.EnemyBulletMovementSpeed,
+            snapshot.EnemyBulletMovementSpeed);
+        Assert.NotEmpty(snapshot.FutureEnemyFiringOpportunityTicks!);
     }
 
     [Fact]
@@ -1331,8 +2688,7 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
 
         Assert.True(input.Fire);
         Assert.False(input.ZapPressed);
-        Assert.Equal(10, policy.ActiveManeuver?.DestinationLane);
-        Assert.Empty(policy.ActiveManeuver?.Route ?? []);
+        Assert.Null(policy.ActiveManeuver);
     }
 
     [Fact]
@@ -1591,6 +2947,96 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void PossibleOneUpdateFuseballArrivalRejectsUnsafeEntry()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            PlayerLane = 7,
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 10, 250, TankerState.Climbing,
+                    Tanker.DevelopmentClimbSpeed, true, null)
+            ]),
+            Fuseballs = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFuseball(
+                    2, 8, Level.Depth, 1,
+                    FuseballState.Lateral, 10,
+                    EarliestRimCollisionTicks:
+                        EarliestFuseballArrival(
+                            level, 8, 1))
+            ])
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        policy.GetInput(snapshot, level);
+
+        Assert.NotNull(policy.ActiveManeuver);
+        Assert.DoesNotContain(8, policy.ActiveManeuver.Route);
+        Assert.True(policy.FuseballRimBlockCount > 0);
+    }
+
+    [Fact]
+    public void StationaryBlasterEvadesPossibleNextUpdateFuseballArrival()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            PlayerLane = 4,
+            Tankers = Array.Empty<AdaptiveOffensiveTanker>(),
+            Flippers = Array.Empty<AdaptiveOffensiveFlipper>(),
+            Spikers = Array.Empty<AdaptiveOffensiveSpiker>(),
+            Pulsars = Array.Empty<AdaptiveOffensivePulsar>(),
+            Fuseballs = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFuseball(
+                    2, 4, Level.Depth, 1,
+                    FuseballState.Lateral, 10,
+                    EarliestRimCollisionTicks:
+                        EarliestFuseballArrival(level, 4, 1))
+            ])
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.NotEqual(0, input.MouseDeltaX);
+        Assert.Equal(1, policy.DefensiveMoveCount);
+    }
+
+    [Fact]
+    public void LaterFuseballArrivalRestoresSafeRouteAccess()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    1, 10, 250, TankerState.Climbing,
+                    Tanker.DevelopmentClimbSpeed, true, null)
+            ]),
+            Fuseballs = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFuseball(
+                    2, 8, 390, 0,
+                    FuseballState.Climbing, 3.3f,
+                    EarliestRimCollisionTicks:
+                        EarliestFuseballArrival(level, 8, 22))
+            ])
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        policy.GetInput(snapshot, level);
+
+        Assert.NotNull(policy.ActiveManeuver);
+        Assert.Contains(8, policy.ActiveManeuver.Route);
+        Assert.Equal(0, policy.FuseballRimBlockCount);
+    }
+
+    [Fact]
     public void OpenTubeDoesNotInventPassageAroundRimFuseball()
     {
         TempestGame game = new(
@@ -1759,6 +3205,35 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void SpikerShotPlanPredictsRegrowingSpikeInterceptions()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Spikers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveSpiker(
+                    1, 7, 250, SpikerState.Building, 2,
+                    FiringEligible: true, CollisionOrder: 1)
+            ]),
+            Spikes = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveSpike(
+                    7, 246, CollisionOrder: 0)
+            ])
+        };
+
+        AdaptiveOffensiveTarget target =
+            Assert.Single(new AdaptiveOffensivePlayerPolicy()
+                .RankTargets(snapshot, level));
+
+        Assert.Equal(4, target.PlannedShots);
+        Assert.True(target.PredictedSpikeHits > 0);
+        Assert.Equal(0, target.PredictedProjectileHits);
+        Assert.Equal(1, target.AdditionalSpikerFireAllowance);
+    }
+
+    [Fact]
     public void AscendingSpikerCommitmentSurvivesOrdinaryTargetChanges()
     {
         (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
@@ -1796,7 +3271,8 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.Equal(1, policy.SpikerAttackCommitCount);
         Assert.Equal(2, policy.SpikerAttackShotCount);
         Assert.Equal(1, policy.SpikerAttackPlanCompletionCount);
-        Assert.Equal(2, policy.ActiveManeuver?.CommittedShots);
+        Assert.Null(policy.ActiveManeuver);
+        Assert.Equal(0, policy.SpikerAttackAbandonmentCount);
     }
 
     [Fact]
@@ -1823,7 +3299,51 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.Equal(1, policy.ActiveManeuver?.CommittedShots);
         Assert.True(policy.GetInput(
             snapshot with { PlayerShotAvailable = true }, level).Fire);
-        Assert.Equal(2, policy.ActiveManeuver?.CommittedShots);
+        Assert.Null(policy.ActiveManeuver);
+        Assert.Equal(1, policy.SpikerAttackPlanCompletionCount);
+        Assert.Equal(0, policy.SpikerAttackAbandonmentCount);
+    }
+
+    [Fact]
+    public void CompletedSpikerPlanReleasesCommitmentBeforeImpact()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) = CreateSnapshot();
+        snapshot = snapshot with
+        {
+            Spikers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveSpiker(
+                    1, 7, 250, SpikerState.Building, 2.5f,
+                    FiringEligible: true)
+            ])
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        Assert.True(policy.GetInput(snapshot, level).Fire);
+        Assert.NotNull(policy.ActiveManeuver);
+        Assert.True(policy.GetInput(
+            snapshot with { Tick = 1 }, level).Fire);
+        Assert.Null(policy.ActiveManeuver);
+
+        policy.GetInput(snapshot with
+        {
+            Tick = 2,
+            PlayerShots = Array.AsReadOnly(
+            [
+                new AdaptiveOffensivePlayerShot(7, 388),
+                new AdaptiveOffensivePlayerShot(7, 394)
+            ]),
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    2, 8, 8, 250, FlipperState.Climbing,
+                    IsTankerCargo: false, ClimbSpeed: 2)
+            ])
+        }, level);
+
+        Assert.Equal(AdaptiveOffensiveTargetKind.Flipper,
+            policy.ActiveManeuver?.TargetKind);
+        Assert.Equal(1, policy.SpikerAttackPlanCompletionCount);
     }
 
     [Fact]
@@ -2040,11 +3560,22 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
                 lane, height, w, state))
             .ToArray();
 
+    private static IReadOnlyList<int> EarliestFuseballArrival(
+        Level level, int lane, int tick)
+    {
+        int[] arrivals = Enumerable.Repeat(
+            AdaptiveOffensiveSnapshot.PredictionHorizonUpdates + 1,
+            level.PlayableLaneCount).ToArray();
+        arrivals[lane] = tick;
+        return arrivals;
+    }
+
     private static VisibleAdaptivePlayerController RunVisibleController(
         int seed, int startingLevel = 1, int maximumTicks = int.MaxValue)
     {
         VisibleAdaptivePlayerController controller =
-            new(seed, SilentAudioEvents.Instance, startingLevel: startingLevel);
+            new(seed, SilentAudioEvents.Instance, startingLevel: startingLevel,
+                boundedCampaign: true);
         int effectiveLimit = Math.Min(
             maximumTicks, controller.MaximumTicksForRun);
         while (controller.IsActive &&
@@ -2206,6 +3737,58 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             ])
         };
 
+    private static IReadOnlyList<AdaptiveOffensiveFlipper>
+        MultipleZapperTargets() =>
+        Array.AsReadOnly(
+        [
+            new AdaptiveOffensiveFlipper(
+                1, 7, 7, 200, FlipperState.Climbing,
+                false, 2),
+            new AdaptiveOffensiveFlipper(
+                2, 8, 8, 220, FlipperState.Climbing,
+                false, 2),
+            new AdaptiveOffensiveFlipper(
+                3, 9, 9, 240, FlipperState.Climbing,
+                false, 2)
+        ]);
+
+    private static AdaptiveOffensiveSnapshot CreateExitSnapshot(
+        AdaptiveOffensiveSnapshot snapshot,
+        LevelState state,
+        IReadOnlyList<AdaptiveOffensiveSpike> spikes,
+        int preparationTicks = 0) =>
+        snapshot with
+        {
+            State = state,
+            PlayerDepth = Level.Depth,
+            PlayerLanePosition = 0.5f,
+            Spikes = Array.AsReadOnly(spikes.ToArray()),
+            PlayerShots = Array.Empty<AdaptiveOffensivePlayerShot>(),
+            PlayerShotAvailable = true,
+            PlayerShotReloadTicksRemaining = 0,
+            PlayerShotCapacityAvailable = true,
+            PlayerShotLimit = TempestGame.MaximumShots,
+            ExitPreparationTicksRemaining = preparationTicks,
+            ExitZoomZOffset = 5
+        };
+
+    private static void RunExitSimulation(
+        TempestGame game,
+        AdaptiveOffensivePlayerPolicy policy,
+        int maximumTicks)
+    {
+        for (int tick = 0;
+             tick < maximumTicks && game.IsExiting;
+             tick++)
+        {
+            AdaptiveOffensiveSnapshot snapshot =
+                AdaptiveOffensiveSnapshot.Capture(game, tick);
+            game.RunOneStep(
+                policy.GetInput(snapshot, game.CurrentLevel),
+                restartPressed: false);
+        }
+    }
+
     private static void ApplyPlayerMovement(
         TempestGame game, PlayerInput input)
     {
@@ -2215,6 +3798,61 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             game.CurrentLevel.ClockwiseLaneIndexDelta;
         game.Player.MoveAlongTube(movement, game.CurrentLevel);
     }
+
+    private static int ResultingPlayerLane(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        PlayerInput input)
+    {
+        Player player = new();
+        player.ResetPosition(
+            snapshot.PlayerLane, snapshot.PlayerLanePosition);
+        player.MoveAlongTube(
+            input.MouseDeltaX *
+            TempestGame.TestPlayerSpinnerSensitivity *
+            level.ClockwiseLaneIndexDelta,
+            level);
+        return player.EdgeIndex;
+    }
+
+    private static (AdaptiveOffensiveSnapshot Snapshot, Level Level)
+        CreateRimFinalStepManeuver()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 92, playerLane: 11);
+        return (snapshot with
+        {
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 8, 9, Level.Depth,
+                    FlipperState.Flipping, true, 0,
+                    FlipperTrajectory(
+                        8, 9, completionTick: 8,
+                        initialHeight: Level.Depth, climbSpeed: 0))
+            ])
+        }, level);
+    }
+
+    private static AdaptiveOffensiveSnapshot CreateCompletingRimPivotSnapshot(
+        AdaptiveOffensiveSnapshot initial) =>
+        initial with
+        {
+            Tick = 1,
+            PlayerLane = 10,
+            PlayerLanePosition = 0,
+            PlayerShotAvailable = false,
+            PlayerShotReloadTicksRemaining = 1,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 10, 9, Level.Depth,
+                    FlipperState.Flipping, true, 0,
+                    FlipperTrajectory(
+                        10, 9, completionTick: 1,
+                        initialHeight: Level.Depth, climbSpeed: 0))
+            ])
+        };
 
     private static (AdaptiveOffensiveSnapshot Snapshot, Level Level)
         CreateSnapshot(int startingProductionLevel, int playerLane)

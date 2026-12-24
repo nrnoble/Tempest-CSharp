@@ -176,30 +176,52 @@ Level-specific `--levelN-test` and scenario selectors remain separate
 development diagnostics, not production campaign selectors. `--lives` remains
 available in either argument order.
 
-## Development-only visible adaptive Test Player
+## Development-only adaptive Test Player
 
-`--visible-test-player` runs the adaptive Test Player in the normal visible
-game window. By default it starts at Level 1 with 20 lives, uses normal damage,
-progresses naturally through Level 64, and stops in the normal completed state
-after Level 64. `--level N` selects any production starting level from 1 through
-64. The controller reads simulation state and supplies ordinary movement and
-firing input; it does not replace collision, cooldown, movement, death, or
-level-transition behavior. `--speed` changes visible pacing without changing
-fixed simulation-tick decisions.
+**DEVELOPMENT-ONLY / NEAL-MANUAL-ACCEPTANCE: PASS.** The adaptive Test Player
+is complete and accepted. Its deterministic policy covers predictive Tanker,
+Flipper, rim-Flipper, Fuseball, Spiker, and Pulsar decisions; projectile
+defense; complete-route movement; safe exits; and emergency/end-of-wave Super
+Zapper use. These are development-tool controller strategies, not original
+arcade AI or arcade-fidelity claims.
+
+`--visible-test-player` starts at Level 1 with 3 lives by default, uses normal
+damage, and continues through production progression until Game Over or the
+user quits. `--lives N` overrides the starting life count; this development
+selector does not change ordinary human gameplay defaults. Level 99 retains
+the production repeat behavior, so visible play can continue beyond Level 99.
+`--level N` selects a production start from 1 through 99, and `--speed` changes
+visible pacing without changing fixed-step decisions.
 
 ```powershell
 dotnet run --project src\Tempest.Game -- --visible-test-player
-dotnet run --project src\Tempest.Game -- --visible-test-player --level 49
-dotnet run --project src\Tempest.Game -- --visible-test-player --level 56 --speed 0.5 --test-player-seed 12345
-dotnet run --project src\Tempest.Game -- --visible-test-player --level 64
+dotnet run --project src\Tempest.Game -- --visible-test-player --level 65
+dotnet run --project src\Tempest.Game -- --visible-test-player --lives 20
+dotnet run --project src\Tempest.Game -- --visible-test-player --lives 5 --record-gameplay Temp\GameplayRecordings\adaptive-five-lives.json
+dotnet run --project src\Tempest.Game -- --visible-test-player --level 80 --speed 0.5 --test-player-seed 12345
+dotnet run --project src\Tempest.Game -- --visible-test-player --level 65 --test-player-seed 4225 --record-gameplay Temp\GameplayRecordings\adaptive-level65.json
+dotnet run --project src\Tempest.Game -- --playback-file Temp\GameplayRecordings\adaptive-level65.json
 ```
 
-This development mode cannot be combined with `--start-level`, recording,
-playback, scenario, invincibility, or starting-life selectors. Fixed-seed
-automated validation uses the same policy; interactive visible gameplay is not
-prerecorded playback. `--test-player-seed` accepts a decimal integer from 0
-through 2147483647, defaults to 4225, and is valid only with
-`--visible-test-player`. The effective seed is printed at startup.
+Visible recording uses the ordinary fixed-step recording format and captures the
+adaptive controller's executed, production-gated inputs. The explicit recording
+file path is required. Normal quit and Game Over finalize the recording, and
+ordinary playback reproduces the recorded deterministic input sequence.
+
+This development mode cannot be combined with `--start-level`, playback,
+scenario, or invincibility selectors. Headless automated validation uses the
+same policy and `--lives N` option but retains explicit tick/process limits and
+the Level 99 test boundary. Interactive visible gameplay is not prerecorded
+playback. `--test-player-seed` accepts a decimal integer from 0 through
+2147483647, defaults to 4225, and is valid only with `--visible-test-player` or
+`--headless-test-player`. The effective seed is printed at startup.
+
+Neal completed multiple deterministic-seed campaigns through Level 99 without
+losing a life. With the final three-life integration, he also completed Levels
+1-99, continued approximately 20 levels beyond Level 99 without a death, and
+verified the `--lives N` override. Automated tests establish mechanics and
+determinism only; they do not independently establish these manual gameplay
+observations. Minor strategy refinements are indefinitely deferred.
 
 ## Development-only global invincible Blaster diagnostic
 

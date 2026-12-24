@@ -81,6 +81,187 @@ public sealed class Fuseball : Enemy
         return trajectory;
     }
 
+    /// <summary>
+    /// Computes safety lower bounds without consulting or advancing gameplay RNG.
+    /// Unresolved direction, vertical-duration, and lane-change choices use the
+    /// earliest production-legal outcome for each relevant lane.
+    /// </summary>
+    public IReadOnlyList<int> PredictEarliestRimCollisionTicks(
+        Level level, int updates, bool hurryUp = false,
+        int? pendingGenericSupply = null)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentOutOfRangeException.ThrowIfNegative(updates);
+        if (pendingGenericSupply is < 0)
+            throw new ArgumentOutOfRangeException(nameof(pendingGenericSupply));
+
+        int unavailable = updates + 1;
+        int[] arrivalTicks = Enumerable.Repeat(
+            unavailable, level.PlayableLaneCount).ToArray();
+        if (State is FuseballState.TerminalRimward or
+            FuseballState.KillingPlayer)
+            return arrivalTicks;
+
+        int rimInteriorTicks = RimInteriorTicks(W, StateTicks);
+        if (State == FuseballState.Lateral)
+        {
+            if (Height == Level.Depth)
+            {
+                arrivalTicks[EdgeIndex] = rimInteriorTicks;
+                AddAdjacentRimDriftBounds(
+                    arrivalTicks, level, 0);
+                return arrivalTicks;
+            }
+
+            int boundaryTicks = LateralBoundaryTicks(W, StateTicks);
+            arrivalTicks[EdgeIndex] = unavailable;
+            AddClimbingLaneBounds(
+                arrivalTicks, level, EdgeIndex, boundaryTicks,
+                Height, hurryUp, pendingGenericSupply,
+                0);
+            return arrivalTicks;
+        }
+
+        if (State == FuseballState.Descending)
+        {
+            int verticalStopTicks =
+                Math.Max(1, 26 - StateTicks);
+            int boundaryTicks =
+                verticalStopTicks + 9;
+            float stoppedHeight =
+                MathF.Max(
+                    0,
+                    Height -
+                    ClimbSpeed * verticalStopTicks);
+            AddClimbingLaneBounds(
+                arrivalTicks, level, EdgeIndex, boundaryTicks,
+                stoppedHeight, hurryUp,
+                pendingGenericSupply, 0);
+            return arrivalTicks;
+        }
+
+        int climbTicks =
+            VerticalRimTicks(Height, hurryUp);
+        int remainingCommittedClimbTicks =
+            Math.Max(0, 76 - StateTicks);
+        if (pendingGenericSupply != 0 &&
+            climbTicks <= remainingCommittedClimbTicks)
+        {
+            int transitionTicks =
+                StateTicks + climbTicks > 25
+                    ? climbTicks
+                    : climbTicks + 1;
+            arrivalTicks[EdgeIndex] =
+                transitionTicks + RimInteriorTicks(W, 0);
+            AddAdjacentRimDriftBounds(
+                arrivalTicks, level, transitionTicks);
+        }
+        return arrivalTicks;
+    }
+
+    private void AddClimbingLaneBounds(
+        int[] arrivalTicks,
+        Level level,
+        int startingLane,
+        int delayTicks,
+        float startingHeight,
+        bool hurryUp,
+        int? pendingGenericSupply,
+        int climbStateTicks)
+    {
+        if (pendingGenericSupply == 0)
+            return;
+        int climbTicks = VerticalRimTicks(
+            startingHeight, hurryUp);
+        if (climbTicks > Math.Max(0, 76 - climbStateTicks))
+            return;
+        int transitionTicks = climbStateTicks + climbTicks > 25
+            ? climbTicks
+            : climbTicks + 1;
+        int interiorDelay =
+            delayTicks + transitionTicks;
+        if (level.TryGetAdjacentLane(
+                startingLane, 1, out int nextLane))
+        {
+            arrivalTicks[nextLane] = Math.Min(
+                arrivalTicks[nextLane],
+                interiorDelay + RimInteriorTicks(0, 0));
+        }
+        if (level.TryGetAdjacentLane(
+                startingLane, -1, out int previousLane))
+        {
+            arrivalTicks[previousLane] = Math.Min(
+                arrivalTicks[previousLane],
+                interiorDelay + RimInteriorTicks(8, 0));
+        }
+    }
+
+    private void AddAdjacentRimDriftBounds(
+        int[] arrivalTicks, Level level, int baseTicks)
+    {
+        if (level.TryGetAdjacentLane(
+                EdgeIndex, 1, out int nextLane))
+        {
+            int driftTicks =
+                LateralCrossingTicks(W, StateTicks, 1);
+            arrivalTicks[nextLane] = Math.Min(
+                arrivalTicks[nextLane],
+                baseTicks + driftTicks +
+                RimInteriorTicks(0, 0) + 1);
+        }
+        if (level.TryGetAdjacentLane(
+                EdgeIndex, -1, out int previousLane))
+        {
+            int driftTicks =
+                LateralCrossingTicks(W, StateTicks, -1);
+            arrivalTicks[previousLane] = Math.Min(
+                arrivalTicks[previousLane],
+                baseTicks + driftTicks +
+                RimInteriorTicks(8, 0) + 1);
+        }
+    }
+
+    private int VerticalRimTicks(float height, bool hurryUp)
+    {
+        float effectiveSpeed = ClimbSpeed * (hurryUp ? 2 : 1);
+        return Math.Max(
+            1,
+            (int)Math.Ceiling(
+                (Level.Depth - height) / effectiveSpeed));
+    }
+
+    private static int RimInteriorTicks(int w, int stateTicks)
+    {
+        if (w is > 1 and < 7)
+            return 1;
+        int firstMoveTicks = Math.Max(1, 9 - stateTicks);
+        if (w is 0)
+            return firstMoveTicks + 9;
+        if (w is 8)
+            return firstMoveTicks;
+        return firstMoveTicks;
+    }
+
+    private static int LateralBoundaryTicks(int w, int stateTicks)
+    {
+        int firstMoveTicks = Math.Max(1, 9 - stateTicks);
+        int movesToBoundary = Math.Min(
+            w == 0 ? 1 : w,
+            w == 8 ? 1 : 8 - w);
+        return firstMoveTicks +
+            Math.Max(0, movesToBoundary - 1) * 9;
+    }
+
+    private static int LateralCrossingTicks(
+        int w, int stateTicks, int direction)
+    {
+        int firstMoveTicks = Math.Max(1, 9 - stateTicks);
+        int moves = direction > 0
+            ? 9 - w
+            : w + 1;
+        return firstMoveTicks + Math.Max(0, moves - 1) * 9;
+    }
+
     private FuseballForecast ToForecast() =>
         new(EdgeIndex, Height, W, State);
 

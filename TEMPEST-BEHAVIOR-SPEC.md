@@ -2165,49 +2165,45 @@ This manual acceptance does not prove C# firing cadence, repeat-fire
 distribution, or arcade behavior. MAME observations and other arcade evidence
 remain independent external authority.
 
-### Visible adaptive Test Player Levels 1-64 final acceptance
+### Adaptive Test Player final acceptance
 
-**DEVELOPMENT-ONLY / MANUAL ACCEPTANCE: PASS (2026-12-22).** Neal manually
-completed Levels 33-48 and then Levels 1-48 without losing a life after the
-Tanker-released Pulsar correction. Both campaigns were nearly perfect. After
-the open-tube rim-Flipper correction, Neal completed Levels 1-48 again and
-reported nearly perfect gameplay, excellent timing and targeting, and no new
-problems or regressions. The current implementation is fully accepted for this
-development-only milestone.
+**DEVELOPMENT-ONLY / FINAL MANUAL ACCEPTANCE: PASS (2026-12-23) /
+DEVELOPMENT COMPLETE.** The visible and bounded headless Test Players share
+one accepted deterministic controller policy. It is not production gameplay
+AI and does not represent original arcade AI.
 
-The visible controller supports deterministic seed selection, direct starts at
-Levels 1-64, visible `--speed` pacing, and 20 starting lives with normal damage.
-It progresses naturally through the production levels and stops after Level 64
-without initializing Level 65. Accepted behavior includes predictive Flipper
-and Tanker targeting, precise Fuseball targeting, Fuseball rim-occupancy
-safety, global Spiker firing, ascending-only Spiker pursuit, Pulsar timing and
-avoidance, anticipation of Tanker-released Pulsars, complete-route movement,
-projectile-aware firing, and emergency Super Zapper use.
+The accepted policy predicts Tanker attacks, Flipper and rim-Flipper targets,
+Fuseball rim arrival, Spiker interception, Pulsar timing/hazards, and
+Tanker-released Pulsars. It also performs projectile defense, complete-route
+movement, safe-exit/Spike routing, emergency Super Zapper use, end-of-wave
+offensive Super Zapper use, and final-step revalidation for lethal rim moves.
+Deterministic seed selection, direct starts, adjustable visible speed,
+normal damage, ordinary recording/playback, and bounded headless execution are
+supported.
 
-For open tubes, the accepted rim-defense policy evaluates hold-and-fire,
-movement-and-fire, bounded reload waiting, legal timed pivot passage, and
-bounded short routes before using the Super Zapper. Enclosed tubes retain the
-earlier adjacent-lane policy. These are **DEVELOPMENT-ONLY controller decisions
-derived from production-observed state**, not changes to production collision
-or movement.
+Visible `--visible-test-player` play defaults to 3 starting lives and supports
+the positive-integer `--lives N` override. It accepts direct production starts
+through Level 99 and continues beyond Level 99 through the existing production
+repeat until Game Over or quit. The bounded headless mode uses the same policy
+and life configuration but retains explicit Level 99, simulation-tick, and
+wall-clock bounds.
 
-**DEVELOPMENT-ONLY / MANUAL ACCEPTANCE: PASS FOR LEVELS 49-64 (2026-12-22).**
-Neal manually tested the visible Test Player on Levels 49-64. Its gameplay was
-as effective as on the preceding 16 levels, including successful handling of
-the increased Fuseball populations, with no new problems, regressions, or need
-for additional targeting or defensive changes. The Levels 1-48 controller
-strategy remains unchanged.
+The controller reads production-derived state and emits ordinary `PlayerInput`.
+It does not alter production movement, collision, firing, RNG, damage, enemy
+behavior, progression, score, or level definitions. Recording captures the
+executed gated input through the ordinary fixed-step recording format;
+deterministic playback uses that same production path.
 
-Visible direct-level starts are supported from Level 1 through Level 64. The
-development mode progresses naturally and stops after Level 64 without
-initializing Level 65, while ordinary human gameplay remains able to continue
-from Level 64 to Level 65. Seed, speed, 20 starting lives, normal damage, and
-no-invincibility behavior are preserved.
+Neal manually completed multiple seed-varied 99-level campaigns without losing
+a life. After starting-life integration he additionally verified the 3-life
+default, `--lives N`, completion through Level 99, and approximately 20 further
+levels without a death. Minor refinements may exist but are intentionally
+deferred indefinitely.
 
-The 98 focused automated tests, successful Release build, and diff integrity
-check are mechanical validation and remain distinct from manual acceptance.
-This milestone does not claim arcade-fidelity equivalence or mathematically
-optimal play. The next separate controller milestone is Levels 65-80.
+**Classification:** controller behavior is **DEVELOPMENT-ONLY** and accepted
+as a **PROJECT DECISION**. It is not **ARCADE-OBSERVED**, **ROM-BACKED**, or
+**REFERENCE-DERIVED**, and automated tests do not independently establish
+Neal's manual campaign observations.
 
 ### Level 5 post-death invalid-direction fix (manually accepted)
 

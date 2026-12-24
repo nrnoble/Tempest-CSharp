@@ -7,8 +7,27 @@ using Xunit;
 
 namespace Tempest.Game.Tests;
 
+[Collection("Level 2 tests")]
 public sealed class EnemyFiringGovernorTests
 {
+    [Fact]
+    public void OpportunityPredictionMatchesAdvancementWithoutMutation()
+    {
+        EnemyFiringOpportunityScheduler predicted = new(20);
+        IReadOnlyList<int> future =
+            predicted.PredictFutureOpportunityUpdates(30);
+        IReadOnlyList<int> repeated =
+            predicted.PredictFutureOpportunityUpdates(30);
+        EnemyFiringOpportunityScheduler advanced = new(20);
+        List<int> actual = [];
+        for (int update = 1; update <= 30; update++)
+            if (advanced.AdvanceOneSimulationUpdate())
+                actual.Add(update);
+
+        Assert.Equal(future, repeated);
+        Assert.Equal(actual, future);
+    }
+
     [Theory]
     [InlineData(0, 0x00)]
     [InlineData(1, 0xE0)]

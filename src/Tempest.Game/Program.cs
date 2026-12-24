@@ -49,7 +49,8 @@ if (args.Contains("--help", StringComparer.Ordinal))
 {
     Console.WriteLine(
         "Interactive gameplay defaults to the accepted Atari portrait presentation.\n" +
-        "  --visible-test-player runs live adaptive Levels 1-64 play in this visible window with 20 lives and normal damage; optional --level N starts from N.\n" +
+        "  --visible-test-player runs continuous adaptive production play in this visible window with 3 lives by default and normal damage; --lives N overrides it; optional --level N starts from N.\n" +
+        "  --record-gameplay <file> may record the visible Test Player's executed adaptive inputs.\n" +
         "  --speed <0.25..4.0> adjusts visible playback pacing without changing fixed simulation ticks.\n" +
         "  --test-player-seed <N> sets the visible adaptive player RNG seed (decimal integer 0..2147483647); default 4225.\n" +
         "  --invincible enables the DEVELOPMENT-ONLY global Blaster diagnostic; enemy threats remain active but cannot destroy the Blaster.\n" +
@@ -122,6 +123,8 @@ if (!DebugController.TryParseVisibleAdaptiveTestPlayerSeed(
     Console.Error.WriteLine(visibleAdaptiveTestPlayerSeedError);
     return 2;
 }
+if (HeadlessAdaptivePlayerCli.IsRequested(args))
+    return HeadlessAdaptivePlayerCli.Run(args, Console.Out, Console.Error);
 
 if (!DebugController.TryParseBackgroundOpacityOptions(args,
     out BackgroundOpacityOptions backgroundOpacityOptions, out string? backgroundOpacityError))
@@ -564,23 +567,36 @@ try
     {
         recordingPath = GameplayRecordingFile.PrepareOutputPath(
             ApplicationPaths.Current.ResolveGameplayRecordingPath(gameplayFileCommand.Path));
-        int randomSeed = Random.Shared.Next();
-        gameplayStartupConfiguration = new GameplayStartupConfiguration(
-            gameplayFileCommand.StartingDisplayedLevel ?? LevelConfiguration.Level1.DisplayedLevel,
-            gameplayFileCommand.StartingLives ?? Player.DefaultStartingLives,
-            gameplayFileCommand.RimSpeedMultiplier ?? 1.0,
-            randomSeed,
-            gameplayFileCommand.Level7SpikerSpeedOverride,
-            level9SpikerSpeedOverride: gameplayFileCommand.Level9SpikerSpeedOverride,
-            pulsarCycleUpdates: pulsarCycleUpdates,
-            pulsarHazardUpdates: pulsarHazardUpdates,
-            pulsarPulseAudioRate: pulsarPulseAudioRate ?? 1.0f,
-            level14RomEnemyFiring: level14RomEnemyFiring,
-            level14EnemyShotHoldoffRequestedMilliseconds:
-                level14EnemyShotHoldoffRequestedMilliseconds,
-            level14EnemyShotHoldoffUpdates: level14EnemyShotHoldoffUpdates,
-            enemyFiringOpportunityHz: enemyFiringOpportunityHz,
-            bonusLifeInterval: bonusLifeInterval);
+        int randomSeed = visibleAdaptiveTestPlayerEnabled
+            ? visibleAdaptiveTestPlayerRandomSeed
+            : Random.Shared.Next();
+        gameplayStartupConfiguration = visibleAdaptiveTestPlayerEnabled
+            ? new GameplayStartupConfiguration(
+                startingProductionLevel ??
+                    VisibleAdaptivePlayerController.DefaultStartingLevel,
+                DebugController.GetStartingLives(args),
+                1.0,
+                randomSeed)
+            : new GameplayStartupConfiguration(
+                gameplayFileCommand.StartingDisplayedLevel ??
+                    LevelConfiguration.Level1.DisplayedLevel,
+                gameplayFileCommand.StartingLives ??
+                    Player.DefaultStartingLives,
+                gameplayFileCommand.RimSpeedMultiplier ?? 1.0,
+                randomSeed,
+                gameplayFileCommand.Level7SpikerSpeedOverride,
+                level9SpikerSpeedOverride:
+                    gameplayFileCommand.Level9SpikerSpeedOverride,
+                pulsarCycleUpdates: pulsarCycleUpdates,
+                pulsarHazardUpdates: pulsarHazardUpdates,
+                pulsarPulseAudioRate: pulsarPulseAudioRate ?? 1.0f,
+                level14RomEnemyFiring: level14RomEnemyFiring,
+                level14EnemyShotHoldoffRequestedMilliseconds:
+                    level14EnemyShotHoldoffRequestedMilliseconds,
+                level14EnemyShotHoldoffUpdates:
+                    level14EnemyShotHoldoffUpdates,
+                enemyFiringOpportunityHz: enemyFiringOpportunityHz,
+                bonusLifeInterval: bonusLifeInterval);
         recording = new PlayerInputRecorder(gameplayStartupConfiguration);
         Console.WriteLine(
             $"Gameplay recording active: {recordingPath} (Level {gameplayStartupConfiguration.StartingDisplayedLevel}, " +
@@ -647,7 +663,7 @@ Raylib.InitWindow(VectorRenderer.ScreenWidth, VectorRenderer.ScreenHeight,
     attractModeEnabled
         ? "Tempest C# - Attract Mode" :
     visibleAdaptiveTestPlayerEnabled
-        ? $"Tempest C# - Adaptive Test Player Levels {startingProductionLevel ?? VisibleAdaptivePlayerController.DefaultStartingLevel}-{VisibleAdaptivePlayerController.TerminalLevel}" :
+        ? $"Tempest C# - Continuous Adaptive Test Player from Level {startingProductionLevel ?? VisibleAdaptivePlayerController.DefaultStartingLevel}" :
     recording is not null
         ? $"Tempest C# - Recording Level {recording.StartupConfiguration.StartingDisplayedLevel}" :
     playback is not null
@@ -931,6 +947,7 @@ try
     bool playbackCompletionReported = false;
     bool captureCompleted = false;
     bool captureRequestedThisStep = false;
+    bool visibleAdaptiveSessionEnded = false;
 
     while (true)
     {
@@ -1186,13 +1203,16 @@ try
 
                 if (visibleAdaptivePlayerController is not null)
                 {
-                    simulationTick += visibleAdaptivePlayerController.Step();
+                    simulationTick += visibleAdaptivePlayerController.Step(recording);
                     if (!visibleAdaptivePlayerController.IsActive &&
                         !visibleAdaptiveOutcomeReported)
                     {
                         Console.WriteLine(
                             visibleAdaptivePlayerController.GetCompletionMessage());
                         visibleAdaptiveOutcomeReported = true;
+                        visibleAdaptiveSessionEnded =
+                            visibleAdaptivePlayerController.Outcome ==
+                                VisibleAdaptiveRunOutcome.GameOver;
                     }
                 }
                 else
@@ -1330,7 +1350,7 @@ try
                 overlayStatus,
                 screenshotCaptureAfterRender,
                 presentationMode);
-        if (captureCompleted)
+        if (captureCompleted || visibleAdaptiveSessionEnded)
             break;
         }
 

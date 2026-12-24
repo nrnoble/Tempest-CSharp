@@ -3554,51 +3554,40 @@ automated mechanics tests, and Neal's normal manual gameplay remain
 complementary. The Test Player itself does not prove arcade firing fidelity;
 its manual MAME timing observations remain external evidence.
 
-### Visible adaptive Test Player Levels 1-64 final acceptance (2026-12-22)
+### Adaptive Test Player final acceptance (2026-12-23)
 
-**DEVELOPMENT-ONLY / FINAL MANUAL ACCEPTANCE: PASS.** After the
-Tanker-released Pulsar safety correction, Neal completed Levels 33-48 and a
-separate Levels 1-48 campaign without losing a life; both were nearly
-perfect. After the later open-tube rim-Flipper defense correction, Neal again
-completed Levels 1-48 with nearly perfect play, excellent timing and targeting,
-and no new problems or regressions. No obvious rim-combat difference was
-noticeable because enemies rarely reached the rim. The correction is accepted.
+**DEVELOPMENT-ONLY / FINAL MANUAL ACCEPTANCE: PASS / DEVELOPMENT COMPLETE.**
+Neal completed multiple full Levels 1-99 campaigns with different deterministic
+seeds without losing a life. After the starting-lives integration he verified
+the 3-life default, the positive `--lives N` override, completion of Levels
+1-99, approximately 20 additional levels beyond Level 99, continuous
+post-Level-99 play, and no deaths during that extended campaign. The accepted
+targeting, movement, and defensive strategies remain satisfactory. Possible
+minor refinements are indefinitely deferred.
 
-The visible controller is a deterministic `--visible-test-player` development
-mode with `--level 1` through `--level 64`, `--speed`, and
-`--test-player-seed` options. It starts with 20 lives and normal damage,
-progresses naturally, and stops after Level 64 without initializing Level 65.
-The accepted policy includes predictive Flipper and Tanker targeting, precise
-Fuseball targeting and rim-occupancy safety, global Spiker firing with
-ascending-only pursuit, Pulsar timing and avoidance, Tanker-released Pulsar
-anticipation, complete-route movement, projectile-aware firing, open-tube
-rim-Flipper defense, and emergency Super Zapper behavior.
+The completed development controller includes predictive Tanker attack
+planning, offensive Flipper and rim-Flipper targeting, final-step rim safety,
+predictive Fuseball and Spiker interception/avoidance, Pulsar and released
+Pulsar anticipation, complete-route planning, projectile defense, safe-exit
+routing, emergency and end-of-wave Super Zapper use, deterministic seeds,
+direct levels, visible speed control, recording/playback, and bounded headless
+campaigns. It starts with 3 lives in both visible and headless modes unless
+`--lives N` is supplied.
 
-For open tubes, the accepted correction evaluates hold-and-fire,
-movement-and-fire, bounded reload waiting, legal timed passage beneath an
-active Flipper pivot, and a bounded short route before Super Zapper. Enclosed
-tubes retain their previous adjacent-lane defensive path. The strategy reads
-production-derived state and emits ordinary player input; production gameplay
-was not changed by this Test Player feature.
+Visible play supports Levels 1-99 starts and then continues through the
+production Level 99 repeat until normal Game Over or quit; the bounded
+headless mode retains its explicit Level 99 and time/process limits. Recording
+captures the controller's executed, production-gated inputs through the
+ordinary recording format. The controller consumes production-derived state
+and emits ordinary `PlayerInput`; it does not replace production movement,
+collision, damage, RNG, progression, enemy behavior, or scoring.
 
-**DEVELOPMENT-ONLY / FINAL MANUAL ACCEPTANCE: PASS FOR LEVELS 49-64.** Neal
-manually tested the visible adaptive Test Player through Levels 49-64 and found
-it as effective as on the preceding 16 levels. The increased Fuseball
-population was handled successfully, with no new problems and no regressions.
-The existing targeting and defensive strategies were preserved; no further
-Fuseball, Spiker, Pulsar, rim-defense, or Super Zapper changes were needed.
-
-Visible direct-level starts are now supported through Level 64, and the Test
-Player stops after Level 64 without initializing Level 65. Ordinary human
-gameplay can still progress from Level 64 to Level 65. Existing seed selection,
-visible speed control, 20 starting lives, normal damage, no invincibility, and
-the accepted Levels 1-48 strategy remain unchanged.
-
-Automated acceptance evidence is separate from Neal's manual acceptance: 98
-focused tests passed, followed by a successful non-incremental Release build
-and `git diff --check`. Neither result establishes arcade-fidelity equivalence
-or mathematically optimal play. The next separate Test Player milestone is
-Levels 65-80.
+This is a **DEVELOPMENT-ONLY** test and diagnostic player. Its strategies do
+not reproduce or claim original arcade AI and are not
+**ARCADE-OBSERVED**, **ROM-BACKED**, or **REFERENCE-DERIVED** behavior. Its
+accepted manual status is a **PROJECT DECISION** for development tooling.
+Focused automated tests establish mechanical and deterministic contracts;
+they do not independently establish Neal's manual full-campaign observations.
 
 ### Level 5 post-death invalid-direction fix (manually accepted)
 

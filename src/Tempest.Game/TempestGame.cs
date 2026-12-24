@@ -44,9 +44,9 @@ public sealed class TempestGame
     internal const float PlayerSpeed = 0.05f;
     private const float SpinnerSensitivity = 0.0125f;
     internal const float TestPlayerSpinnerSensitivity = SpinnerSensitivity;
-    private const int MaximumShots = 10;
+    internal const int MaximumShots = 10;
     private const int MaximumActiveProductionFlippers = 4;
-    private const int PlayerShotCooldownTicks = 3;
+    internal const int PlayerShotCooldownTicks = 3;
     private const int EnemyShotAnimationTicksPerFrame = 4;
     private const int EnemyShotAnimationFrameCount = 4;
     internal const float MinimumLevel7SpikerSpeedOverride =
@@ -128,6 +128,9 @@ public sealed class TempestGame
     private readonly float? level14EnemyShotHoldoffRequestedMilliseconds;
     private readonly Queue<Level14TankerFiringDecision> level14TankerFiringTelemetry = new();
     private List<EnemyActorTelemetryEvent>? enemyActorTelemetryEvents;
+    private Dictionary<EnemyBullet, Enemy>? playerDeathProjectileSources;
+    private List<PlayerShotProjectileInterceptionDiagnostic>?
+        playerShotProjectileInterceptions;
     private readonly EnemyFiringOpportunityScheduler enemyFiringOpportunityScheduler;
     private bool enemyFiringOpportunityReady;
     private float pulseZh;
@@ -163,6 +166,12 @@ public sealed class TempestGame
     internal bool PlayerShotCapacityAvailable => shots.Count < MaximumShots;
     internal int PlayerShotReloadTicksRemaining =>
         Math.Max(0, PlayerShotCooldownTicks - shotTimer);
+    internal IReadOnlyList<int> PredictEnemyFiringOpportunityUpdates(
+        int horizonUpdates) =>
+        enemyFiringOpportunityScheduler.PredictFutureOpportunityUpdates(
+            horizonUpdates);
+    internal int GetDevelopmentCollisionOrder(object target) =>
+        developmentCollisionOrder.IndexOf(target);
     public IReadOnlyList<EnemyBullet> EnemyBullets => enemyBullets;
     public IReadOnlyList<Flipper> Flippers => flippers;
     public IReadOnlyList<Egg> Eggs => CurrentLevel.Eggs;
@@ -194,6 +203,13 @@ public sealed class TempestGame
     internal IReadOnlyList<EnemyActorTelemetryEvent> EnemyActorTelemetryEvents =>
         enemyActorTelemetryEvents ??
         (IReadOnlyList<EnemyActorTelemetryEvent>)Array.Empty<EnemyActorTelemetryEvent>();
+    internal PlayerDeathCauseDiagnostic? LastPlayerDeathCause { get; private set; }
+    internal long PlayerDeathCauseSequence { get; private set; }
+    internal IReadOnlyList<PlayerShotProjectileInterceptionDiagnostic>
+        PlayerShotProjectileInterceptions =>
+        playerShotProjectileInterceptions ??
+        (IReadOnlyList<PlayerShotProjectileInterceptionDiagnostic>)
+        Array.Empty<PlayerShotProjectileInterceptionDiagnostic>();
     public bool NaturalProgressionEnabled => naturalProgressionEnabled;
     public int? TerminalDisplayedLevel => terminalDisplayedLevel;
     public LevelApproach? CurrentApproach { get; private set; }
@@ -419,6 +435,18 @@ public sealed class TempestGame
     public int TankerActiveTotal => Eggs.Count + tankers.Count + flippers.Count + spikers.Count;
     public int DeathTicks { get; private set; }
     public int SuperZapperChargesRemaining => SuperZapper.ChargesRemaining;
+    internal bool AllEnemyEntryObligationsResolved =>
+        CurrentLevel.ReserveEggs == 0 &&
+        CurrentLevel.Level3CargoReserveEggs == 0 &&
+        CurrentLevel.PendingTankerCargoEggs == 0 &&
+        Eggs.Count == 0 &&
+        pendingPulsarAdmissions.Count == 0 &&
+        shotReleasedCargoPendingActivation.Count == 0 &&
+        shotReleasedFuseballCargoPendingActivation.Count == 0 &&
+        shotReleasedPulsarCargoPendingActivation.Count == 0 &&
+        (CurrentLevel.Level3Ledger is null ||
+         !CurrentLevel.Level3Ledger.HasLatentCargo &&
+         !CurrentLevel.Level3Ledger.HasPendingShotActivation);
     public LevelState State => CurrentLevel.State;
     public bool GameOver => State == LevelState.GameOver;
     public bool LevelComplete => State == LevelState.Complete;
@@ -801,8 +829,20 @@ public sealed class TempestGame
         enemyActorTelemetryEvents = [];
     }
 
+    internal void EnablePlayerDeathTelemetryCapture()
+    {
+        if (simulationUpdate != 0)
+            throw new InvalidOperationException(
+                "Player death telemetry must be enabled before simulation starts.");
+        playerDeathProjectileSources =
+            new Dictionary<EnemyBullet, Enemy>(ReferenceEqualityComparer.Instance);
+        playerShotProjectileInterceptions = [];
+    }
+
     private void RecordEnemyFired(Enemy actor, EnemyBullet projectile)
     {
+        if (playerDeathProjectileSources is not null)
+            playerDeathProjectileSources[projectile] = actor;
         enemyActorTelemetryEvents?.Add(new EnemyActorTelemetryEvent(
             simulationUpdate,
             EnemyActorTelemetryEventKind.Fired,
@@ -909,6 +949,14 @@ public sealed class TempestGame
 
     public void RunOneStep(PlayerInput input = default, bool restartPressed = false)
     {
+        playerShotProjectileInterceptions?.Clear();
+        if (playerDeathProjectileSources is not null)
+        {
+            foreach (EnemyBullet projectile in playerDeathProjectileSources.Keys
+                         .Where(projectile => !enemyBullets.Contains(projectile))
+                         .ToArray())
+                playerDeathProjectileSources.Remove(projectile);
+        }
         simulationUpdate++;
         CancelPulsarAudioIfNoPulsars();
         BonusLifeTubeColorAnimation.AdvanceDisplayStep();
@@ -1356,7 +1404,14 @@ public sealed class TempestGame
             CurrentLevel.State = LevelState.GameOver;
     }
 
-    private bool KillPlayer()
+    private bool KillPlayer() => KillPlayerFrom(
+        PlayerDeathCauseKind.Unknown);
+
+    private bool KillPlayerFrom(
+        PlayerDeathCauseKind cause,
+        Enemy? responsibleActor = null,
+        string? detail = null,
+        EnemyBullet? responsibleProjectile = null)
     {
         // Single entry to the death lifecycle; the Playing guard prevents a second lethal event in
         // the same update from restarting the sequence or deducting another life.
@@ -1365,12 +1420,115 @@ public sealed class TempestGame
         if (invincible)
             return false;
 
+        RecordPlayerDeathCause(
+            cause, responsibleActor, detail, responsibleProjectile);
         CancelPulsarAudio();
         DeathTicks = PlayerDeathTicks;
         DeathPresentation.Start();
         CurrentLevel.State = LevelState.PlayerDying;
         shots.Clear();
         return true;
+    }
+
+    private void RecordPlayerDeathCause(
+        PlayerDeathCauseKind cause,
+        Enemy? responsibleActor = null,
+        string? detail = null,
+        EnemyBullet? responsibleProjectile = null,
+        Spike? responsibleSpike = null)
+    {
+        if (playerDeathProjectileSources is null)
+            return;
+
+        Enemy? projectileSource = responsibleProjectile is not null &&
+            playerDeathProjectileSources.TryGetValue(
+                responsibleProjectile, out Enemy? source)
+                ? source
+                : null;
+        int lane = responsibleProjectile?.EdgeIndex ??
+            responsibleActor?.EdgeIndex ??
+            responsibleSpike?.EdgeIndex ??
+            Player.EdgeIndex;
+        float depth = responsibleProjectile?.Height ??
+            responsibleActor?.Height ??
+            responsibleSpike?.Height ??
+            Player.Depth;
+        LastPlayerDeathCause = new PlayerDeathCauseDiagnostic(
+            ++PlayerDeathCauseSequence,
+            simulationUpdate,
+            CurrentLevel.Configuration.DisplayedLevel,
+            cause,
+            GetDiagnosticActorKind(
+                responsibleActor ?? projectileSource),
+            GetDiagnosticActorIdentity(
+                responsibleActor ?? projectileSource),
+            lane,
+            depth,
+            detail,
+            responsibleProjectile is null
+                ? null
+                : $"projectile:{GetDevelopmentCollisionOrder(responsibleProjectile)}",
+            GetDiagnosticActorKind(projectileSource),
+            GetDiagnosticActorIdentity(projectileSource));
+    }
+
+    private string? GetDiagnosticActorIdentity(Enemy? actor) => actor switch
+    {
+        Flipper flipper when flipper.IsTankerCargo =>
+            $"cargo-flipper:{flipper.CargoUnitId}",
+        Flipper flipper when flipper.OriginalSlotId >= 0 =>
+            $"original-flipper:{flipper.OriginalSlotId}",
+        Flipper => $"flipper:{developmentCollisionOrder.IndexOf(actor)}",
+        Tanker tanker => $"tanker:{tanker.OriginalSlotId}",
+        Spiker spiker => $"spiker:{spiker.OriginalSlotId}",
+        Fuseball fuseball when fuseball.IsTankerCargo =>
+            $"cargo-fuseball:{fuseball.CargoUnitId}",
+        Fuseball fuseball => $"original-fuseball:{fuseball.OriginalSlotId}",
+        Pulsar pulsar when pulsar.IsTankerCargo =>
+            $"cargo-pulsar:{pulsar.CargoUnitId}",
+        Pulsar pulsar => $"original-pulsar:{pulsar.OriginalSlotId}",
+        null => null,
+        _ => $"other:{developmentCollisionOrder.IndexOf(actor)}"
+    };
+
+    private static string? GetDiagnosticActorKind(Enemy? actor) => actor switch
+    {
+        Flipper => nameof(Flipper),
+        Tanker => nameof(Tanker),
+        Spiker => nameof(Spiker),
+        Fuseball => nameof(Fuseball),
+        Pulsar => nameof(Pulsar),
+        null => null,
+        _ => actor.GetType().Name
+    };
+
+    internal (string? Kind, string? Identity)
+        GetPlayerDeathProjectileSource(EnemyBullet projectile)
+    {
+        if (playerDeathProjectileSources is null ||
+            !playerDeathProjectileSources.TryGetValue(projectile, out Enemy? source))
+            return (null, null);
+        return (
+            GetDiagnosticActorKind(source),
+            GetDiagnosticActorIdentity(source));
+    }
+
+    private void RecordPlayerShotProjectileInterception(
+        Shot shot,
+        EnemyBullet projectile)
+    {
+        if (playerShotProjectileInterceptions is null)
+            return;
+        (string? sourceKind, string? sourceIdentity) =
+            GetPlayerDeathProjectileSource(projectile);
+        playerShotProjectileInterceptions.Add(
+            new PlayerShotProjectileInterceptionDiagnostic(
+                simulationUpdate,
+                projectile.EdgeIndex,
+                shot.Height,
+                projectile.Height,
+                sourceKind,
+                sourceIdentity));
     }
 
     private void UpdatePlayer(
@@ -1506,6 +1664,7 @@ public sealed class TempestGame
             if (!bullet.IsHitBy(shot))
                 continue;
 
+            RecordPlayerShotProjectileInterception(shot, bullet);
             enemyDestructionEffects.Add(bullet.EdgeIndex, bullet.Height);
             enemyBullets.RemoveAt(bulletIndex);
             developmentCollisionOrder.Remove(bullet);
@@ -3450,6 +3609,7 @@ public sealed class TempestGame
                     audioEvents.Play(AudioEvent.EnemyDestroyed);
                     return true;
                 case EnemyBullet enemyBullet when enemyBullet.IsHitBy(shot):
+                    RecordPlayerShotProjectileInterception(shot, enemyBullet);
                     enemyDestructionEffects.Add(enemyBullet.EdgeIndex, enemyBullet.Height);
                     enemyBullets.Remove(enemyBullet);
                     developmentCollisionOrder.Remove(enemyBullet);
@@ -4055,7 +4215,10 @@ public sealed class TempestGame
 
             if (collision == PulsarCollision.Rim)
                 pulsar.BeginRimPlayerKill();
-            if (KillPlayer())
+            if (KillPlayerFrom(
+                    PlayerDeathCauseKind.Pulsar,
+                    pulsar,
+                    collision.ToString()))
                 audioEvents.Play(AudioEvent.PlayerKilledByEnemy);
             return;
         }
@@ -4072,7 +4235,9 @@ public sealed class TempestGame
                 continue;
 
             fuseball.BeginPlayerKill();
-            if (KillPlayer())
+            if (KillPlayerFrom(
+                    PlayerDeathCauseKind.Fuseball,
+                    fuseball))
                 audioEvents.Play(AudioEvent.PlayerKilledByEnemy);
             return;
         }
@@ -4666,7 +4831,10 @@ public sealed class TempestGame
 
             enemyBullets.RemoveAt(bulletIndex);
             developmentCollisionOrder.Remove(bullet);
-            if (KillPlayer())
+            if (KillPlayerFrom(
+                    PlayerDeathCauseKind.EnemyProjectile,
+                    detail: "Enemy projectile collision",
+                    responsibleProjectile: bullet))
                 audioEvents.Play(AudioEvent.PlayerKilledByBullet);
             return;
         }
@@ -4683,7 +4851,9 @@ public sealed class TempestGame
                 continue;
 
             flipper.ClearCompletedCollision();
-            if (KillPlayer())
+            if (KillPlayerFrom(
+                    PlayerDeathCauseKind.RimFlipper,
+                    flipper))
                 audioEvents.Play(AudioEvent.PlayerKilledByEnemy);
             return;
         }
@@ -5259,18 +5429,24 @@ public sealed class TempestGame
             DeathTicks > 0 ||
             State is not (LevelState.Playing or LevelState.AvoidSpikes or LevelState.ExitDelay or LevelState.ExitZoom))
             return;
-        bool collided = Spikes.Any(spike =>
+        Spike? collidedSpike = Spikes.FirstOrDefault(spike =>
             spike.EdgeIndex == Player.EdgeIndex &&
             (spike.HitsPlayer(Player) ||
              previousPlayerDepth is float previousDepth &&
              previousDepth >= spike.Height &&
              Player.Depth <= spike.Height &&
              previousDepth > Player.Depth));
-        if (!collided)
+        if (collidedSpike is null)
             return;
         if (invincible)
             return;
 
+        RecordPlayerDeathCause(
+            PlayerDeathCauseKind.Spike,
+            responsibleSpike: collidedSpike,
+            detail: State == LevelState.ExitZoom
+                ? "Exit travel crossed Spike"
+                : "Spike contact");
         CancelPulsarAudio();
         DeathTicks = PlayerDeathTicks;
         audioEvents.Play(AudioEvent.PlayerKilledByEnemy);

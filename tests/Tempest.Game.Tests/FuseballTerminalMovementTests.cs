@@ -270,6 +270,90 @@ public sealed class FuseballTerminalMovementTests
     }
 
     [Fact]
+    public void EarliestRimPredictionKeepsDeepFuseballPassageAvailable()
+    {
+        Level level = new();
+        Fuseball fuseball = new(climbSpeed: 3.3f);
+        Set(fuseball, nameof(Fuseball.Height), 100f);
+        Set(fuseball, nameof(Fuseball.State), FuseballState.Lateral);
+        Set(fuseball, nameof(Fuseball.W), 4);
+
+        IReadOnlyList<int> arrivals =
+            fuseball.PredictEarliestRimCollisionTicks(level, 220);
+
+        Assert.All(arrivals, tick => Assert.True(tick > 14));
+    }
+
+    [Fact]
+    public void EarliestRimPredictionRecognizesGuaranteedPreRimReversal()
+    {
+        Level level = new();
+        Fuseball fuseball = new(climbSpeed: 10);
+        Set(fuseball, nameof(Fuseball.Height), 300f);
+        Set(fuseball, nameof(Fuseball.State),
+            FuseballState.Climbing);
+        Set(fuseball, nameof(Fuseball.StateTicks), 75);
+        Set(fuseball, nameof(Fuseball.W), 0);
+
+        IReadOnlyList<int> arrivals =
+            fuseball.PredictEarliestRimCollisionTicks(level, 220);
+
+        Assert.All(arrivals, tick => Assert.Equal(221, tick));
+    }
+
+    [Fact]
+    public void EarliestRimPredictionAccountsForClimbAndLateralEntry()
+    {
+        Level level = new();
+        Fuseball fuseball = new(climbSpeed: 3.3f);
+        Set(fuseball, nameof(Fuseball.Height), 390f);
+        Set(fuseball, nameof(Fuseball.State),
+            FuseballState.Climbing);
+        Set(fuseball, nameof(Fuseball.StateTicks), 0);
+        Set(fuseball, nameof(Fuseball.W), 0);
+
+        IReadOnlyList<int> arrivals =
+            fuseball.PredictEarliestRimCollisionTicks(level, 220);
+
+        Assert.Equal(23, arrivals[fuseball.EdgeIndex]);
+    }
+
+    [Fact]
+    public void EarliestRimPredictionHandlesCurrentAndDriftingLanes()
+    {
+        Level level = new();
+        Fuseball fuseball = new(edgeIndex: 4, climbSpeed: 10);
+        Set(fuseball, nameof(Fuseball.Height), Level.Depth);
+        Set(fuseball, nameof(Fuseball.State),
+            FuseballState.Lateral);
+        Set(fuseball, nameof(Fuseball.StateTicks), 8);
+        Set(fuseball, nameof(Fuseball.W), 0);
+
+        IReadOnlyList<int> arrivals =
+            fuseball.PredictEarliestRimCollisionTicks(level, 220);
+
+        Assert.Equal(10, arrivals[4]);
+        Assert.Equal(11, arrivals[level.PreviousEdge(4)]);
+        Assert.True(arrivals[4] < arrivals[level.NextEdge(4)]);
+    }
+
+    [Fact]
+    public void CommittedTerminalFuseballIsNotARimCollisionThreat()
+    {
+        Level level = new();
+        Fuseball fuseball = new(climbSpeed: 10);
+        Set(fuseball, nameof(Fuseball.Height), 300f);
+        Set(fuseball, nameof(Fuseball.State),
+            FuseballState.Climbing);
+
+        IReadOnlyList<int> arrivals =
+            fuseball.PredictEarliestRimCollisionTicks(
+                level, 220, pendingGenericSupply: 0);
+
+        Assert.All(arrivals, tick => Assert.Equal(221, tick));
+    }
+
+    [Fact]
     public void ActiveRimFlipperDoesNotReplacePositivePendingSupplyAsTheTrigger()
     {
         TempestGame game = CreateLevelElevenGame(withRimFlipper: true,

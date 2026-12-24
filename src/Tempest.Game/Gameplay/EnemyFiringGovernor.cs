@@ -124,6 +124,24 @@ internal sealed class EnemyFiringOpportunityScheduler
     internal double OpportunityHz =>
         (double)incrementPerSimulationUpdate * 60.0 / FixedPointScale;
 
+    internal IReadOnlyList<int> PredictFutureOpportunityUpdates(int horizonUpdates)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(horizonUpdates);
+
+        List<int> opportunities = [];
+        long predictedAccumulator = accumulator;
+        for (int update = 1; update <= horizonUpdates; update++)
+        {
+            predictedAccumulator += incrementPerSimulationUpdate;
+            if (predictedAccumulator < FixedPointScale)
+                continue;
+
+            predictedAccumulator -= FixedPointScale;
+            opportunities.Add(update);
+        }
+        return opportunities.ToArray();
+    }
+
     internal bool AdvanceOneSimulationUpdate()
     {
         accumulator += incrementPerSimulationUpdate;
