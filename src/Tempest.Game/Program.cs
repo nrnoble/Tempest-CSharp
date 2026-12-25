@@ -721,7 +721,8 @@ try
         visibleAdaptivePlayerController = new VisibleAdaptivePlayerController(
             visibleAdaptiveTestPlayerRandomSeed, audio,
             startingLevel: startingProductionLevel ??
-                VisibleAdaptivePlayerController.DefaultStartingLevel);
+                VisibleAdaptivePlayerController.DefaultStartingLevel,
+            startingLives: DebugController.GetStartingLives(args));
     }
 
     IAttractDemonstration? initialAttractDemonstration =
