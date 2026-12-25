@@ -109,9 +109,26 @@ The intended general player should resemble a capable Tempest player rather than
 
 # 7. Statistical enemy-firing use case
 
-The first high-value application is the current firing-cadence calibration. Neal’s manual MAME perception is that individual enemies fire more than once roughly 10–15% of the time. This is observational and subjective, not an instrumented arcade statistic, and must not become a hard-coded target for the player.
+The first high-value application is the current firing-cadence calibration.
+Neal’s earlier 10%–15% figure was a rough subjective perception of how often
+enemies seemed to fire more than once, not a measured MAME statistic. It must
+not become a hard-coded target or calibration threshold for the player.
+Neal has manually compared 20 Hz and 27.34375 Hz and considers 20 Hz far more
+correct in overall firing rate. Twenty-four Hz has not yet received a manual
+MAME comparison. Automated measurements supplement but do not override these
+manual MAME observations.
 
 ## 7.1 Suggested measurement
+
+Multi-seed and multi-level firing aggregation must use complete composite
+physical identities:
+`cadence + seed + displayed level + species + origin + PhysicalActorId`.
+Lifetime episodes must use `CompositePhysicalIdentity + LifetimeId`.
+Raw `PhysicalActorId` or `LifetimeId` values alone must never be grouping keys.
+Physical-actor 0/1/2/3+ distributions and lifetime-episode distributions are
+separate statistics. Report and test these identities explicitly; raw actor-ID
+collisions across independent seeds or levels are expected and must remain
+distinct.
 
 For an enemy actor that fires at least once below the rim, measure whether it fires again before its relevant below-rim lifetime ends. Track Tankers and Spikers separately as well as combined distributions when useful.
 

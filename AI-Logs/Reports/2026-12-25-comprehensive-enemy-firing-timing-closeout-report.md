@@ -2,9 +2,8 @@
 
 ## Status
 
-**PENDING COMMIT/PUSH** — candidate implementation and staged-tree validation
-passed. Final Git and remote verification will be appended after the authorized
-push.
+**COMPLETE** — the accepted implementation passed staged-tree validation, was
+committed, pushed, and verified at the upstream tracking ref.
 
 ## Accepted milestone
 
@@ -81,10 +80,28 @@ Starting state was `master` tracking `origin/master` at
 `a1c2fd7666c541f731383801aa93df8f2c7b02f9`, with an empty index and the
 pre-existing mixed worktree preserved.
 
-Commit, push, and remote-tracking verification are pending the final authorized
-Git operation.
+The closeout commit is
+`b3f8b6a10a5aad739dda4b88bc4a6fbb12a2ec8a`
+(`Finalize accepted enemy-firing timing and diagnostics`).
+
+- Push command: `git push origin master`
+- Push result: **PASS**
+  - `a1c2fd7..b3f8b6a master -> master`
+- Post-push fetch: **PASS**
+- Branch/upstream: `master` / `origin/master`
+- Local HEAD and `origin/master`: equal at the commit above
+- Local/upstream comparison: `0 0`
+- The committed file list matches the staged 21-file closeout candidate.
+- Index after commit: empty.
+
+Preserved tracked worktree changes remain in `.gitignore`, `README.md`, the
+Headless Test Player design plan, mixed parser/Program/test hunks, and
+Headless Player milestone tests. Pre-existing untracked AI diagnostics, MAME
+planning/configuration, firing pilot tests, CSVs, results, and local audio
+assets remain outside the commit.
 
 ## Final disposition
 
-Automated closeout candidate: **PASS**. Final milestone status remains
-**PENDING COMMIT/PUSH** until post-push verification is appended.
+Automated closeout candidate: **PASS**. Commit, push, remote equality, exact
+committed contents, empty index, and preserved unrelated worktree state were
+verified. Final milestone status: **COMPLETE**.
