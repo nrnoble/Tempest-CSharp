@@ -3589,6 +3589,56 @@ accepted manual status is a **PROJECT DECISION** for development tooling.
 Focused automated tests establish mechanical and deterministic contracts;
 they do not independently establish Neal's manual full-campaign observations.
 
+### Adaptive Test Player accepted survival refinements (2026-12-24)
+
+**DEVELOPMENT-ONLY / MANUAL ACCEPTANCE: PASS.** The accepted controller now
+consolidates five interdependent protections without replacing aggressive
+offense:
+
+1. Predictive last-resort Super Zapper use checks production destruction
+   delays and proven alternatives, preserving ordinary action and offensive
+   Zapper behavior when survivable.
+2. Validated ordinary survival actions execute the controller's existing legal
+   movement, firing, and combined movement/Fire decisions and reevaluate on the
+   next update.
+3. Proactive escape enforcement intervenes only when waiting would close the
+   last valid route; it does not create persistent defensive retreat.
+4. Rim-Flipper offensive ownership cancels a displaced open-rim defensive
+   route. This corrects the manually accepted seed 220 exception while
+   preserving continued legal offense.
+5. `PotentialCargoReleaseLanes` is a narrowly gated defensive envelope beside
+   exact `CargoReleaseLanes`. It accounts for same-update Tanker cargo capacity
+   expansion, correcting seed 224 without altering production admission,
+   collision, identity, RNG, or release behavior.
+
+These changes share the existing predictive, route-validation, maneuver
+cancellation, and safe-Fire machinery. Defensive systems protect aggressive
+offense rather than replace it. No production gameplay behavior changed.
+
+Focused validation covered 50 controller tests and all 8 Pulsar cargo
+lifecycle tests. Seeds 224, 1, 85, and 93 completed through terminal Level 99
+with zero deaths and zero controller exceptions in the recorded correction
+validation. A fresh Release build and historical `git diff --check` passed.
+Neal manually accepted visible adaptive gameplay and the consolidated
+survival behavior. For seed 224 he confirmed survival, Tanker destruction,
+immediate destruction of the released Pulsars, and continued aggressive
+offense. This is not a claim that every deterministic seed was manually
+reviewed.
+
+Adaptive controller regression tests should primarily protect behavioral
+invariants rather than incidental historical lane, level, or tick selections.
+Exact deterministic values remain appropriate when they are essential to the
+behavior under test, but strategy changes may legitimately alter routes,
+timing, and selected targets. Historical exact-decision expectations must not
+override accepted behavior or conceal illegal movement, a missed survival
+action, stale maneuver ownership, or a genuine regression. Successful campaigns
+supplement these focused contracts; they do not replace them.
+
+Closeout validation must use the exact staged candidate. Unrelated production
+changes that only alter deterministic controller trajectories are not missing
+implementation dependencies; a required dependency must be necessary for the
+accepted controller to compile or preserve its essential behavior.
+
 ### Level 5 post-death invalid-direction fix (manually accepted)
 
 **NEAL-OBSERVED / PRODUCTION-LIFECYCLE-REPRODUCED / C# ROOT CAUSE PROVEN /

@@ -2205,6 +2205,44 @@ as a **PROJECT DECISION**. It is not **ARCADE-OBSERVED**, **ROM-BACKED**, or
 **REFERENCE-DERIVED**, and automated tests do not independently establish
 Neal's manual campaign observations.
 
+### Adaptive Test Player survival refinements (accepted 2026-12-24)
+
+**DEVELOPMENT-ONLY / PROJECT DECISION / MANUAL ACCEPTANCE: PASS.** Five
+interdependent controller refinements protect the accepted aggressive policy:
+1. predictive last-resort Super Zapper use evaluates production destruction
+   effectiveness, preferring proven ordinary survival when available and
+   retaining existing offensive Zapper behavior;
+2. validated ordinary survival actions execute legal movement, safe firing, or
+   their combined form when the existing evaluator proves survival, and the
+   next update reevaluates;
+3. proactive escape enforcement moves only when waiting would close a valid
+   route, preserving offense otherwise and not creating persistent retreat;
+4. rim-Flipper offensive maneuver ownership cancels a displaced open-rim
+   defensive route, including the previously fatal seed 220 exception, while
+   preserving valid offensive continuation and ordinary selection afterward;
+5. potential Pulsar cargo lanes supplement exact `CargoReleaseLanes` only for
+   imminently relevant defensive safety, preventing the seed 224 Level 88
+   death without changing production cargo admission or collision behavior.
+
+These systems reuse one predictive and ordinary-action evaluation path.
+Defensive systems protect aggressive offense; they do not replace it. The
+controller emits ordinary `PlayerInput` and does not change production
+movement, combat, firing, RNG, progression, scoring, or enemy behavior.
+
+Focused validation covered controller prediction, route execution, Fire
+preservation, Zapper timing and delays, seed 220 maneuver ownership, and the
+same-update Pulsar capacity expansion at the seed 224 boundary. Historical
+accepted evidence includes 50 focused controller tests, 8 Pulsar cargo
+lifecycle tests, zero-death terminal-Level-99 campaigns for seeds 224, 1, 85,
+and 93, and a fresh passing Release build. Those are automated implementation
+facts, not arcade fidelity claims.
+
+Neal manually accepted the visible adaptive behavior and the refined survival
+systems, including aggressive offensive handling of seed 224's Tanker and
+released Pulsars. Acceptance does not imply manual review of every deterministic
+seed. Deterministic seed fixtures protect execution, legality, ownership, and
+survival invariants rather than incidental historical lane selection.
+
 ### Level 5 post-death invalid-direction fix (manually accepted)
 
 **NEAL-OBSERVED / PRODUCTION-LIFECYCLE-REPRODUCED / C# ROOT CAUSE PROVEN /

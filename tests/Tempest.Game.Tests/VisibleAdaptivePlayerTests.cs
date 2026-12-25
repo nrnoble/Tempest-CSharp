@@ -1633,6 +1633,136 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void RimOffenseMovementCancelsDisplacedOpenRimDefenseRoute()
+    {
+        (AdaptiveOffensiveSnapshot initial, Level level) =
+            CreateSnapshot(startingProductionLevel: 40, playerLane: 14);
+        initial = initial with
+        {
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 13, 14, Level.Depth,
+                    FlipperState.Flipping, false, 0,
+                    FlipperTrajectory(
+                        13, 14, completionTick: 4,
+                        initialHeight: Level.Depth, climbSpeed: 0)),
+                new AdaptiveOffensiveFlipper(
+                    2, 13, 13, 394,
+                    FlipperState.Climbing, false, 2,
+                    ClimbingRimArrivalTrajectory(13, arrivalTick: 2))
+            ])
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput defense = policy.GetInput(initial, level);
+        AdaptiveOpenRimDefenseManeuver defenseManeuver =
+            Assert.IsType<AdaptiveOpenRimDefenseManeuver>(
+                policy.ActiveOpenRimDefenseManeuver);
+        Assert.Equal(13, ResultingPlayerLane(initial, level, defense));
+        Assert.Equal([13, 12], defenseManeuver.Route);
+
+        AdaptiveOffensiveSnapshot offensiveTakeover = initial with
+        {
+            Tick = 1,
+            PlayerLane = 13,
+            PlayerLanePosition = 0f,
+            PlayerShotAvailable = true,
+            PlayerShotCapacityAvailable = true,
+            PlayerShotReloadTicksRemaining = 0,
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    3, 10, 11, Level.Depth,
+                    FlipperState.Flipping, false, 0,
+                    FlipperTrajectory(
+                        10, 11, completionTick: 8,
+                        initialHeight: Level.Depth, climbSpeed: 0))
+            ])
+        };
+
+        PlayerInput firstOffense =
+            policy.GetInput(offensiveTakeover, level);
+        Assert.Equal(
+            12,
+            ResultingPlayerLane(
+                offensiveTakeover, level, firstOffense));
+        Assert.NotNull(policy.ActiveManeuver);
+        Assert.Null(policy.ActiveOpenRimDefenseManeuver);
+
+        PlayerInput continuedOffense = policy.GetInput(
+            offensiveTakeover with
+            {
+                Tick = 2,
+                PlayerLane = 12
+            },
+            level);
+        Assert.Equal(
+            11,
+            ResultingPlayerLane(
+                offensiveTakeover with { PlayerLane = 12 },
+                level, continuedOffense));
+        Assert.Null(policy.ActiveOpenRimDefenseManeuver);
+
+        PlayerInput fire = policy.GetInput(
+            offensiveTakeover with
+            {
+                Tick = 3,
+                PlayerLane = 11
+            },
+            level);
+        Assert.True(fire.Fire);
+        Assert.Null(policy.ActiveOpenRimDefenseManeuver);
+
+        PlayerInput afterOffense = policy.GetInput(
+            offensiveTakeover with
+            {
+                Tick = 4,
+                PlayerLane = 11,
+                Flippers = Array.Empty<AdaptiveOffensiveFlipper>()
+            },
+            level);
+        Assert.Equal(
+            11,
+            ResultingPlayerLane(
+                offensiveTakeover with { PlayerLane = 11 },
+                level, afterOffense));
+    }
+
+    [Fact]
+    public void Seed220RimOffenseTakeoverCancelsTheFormerStaleRoute()
+    {
+        VisibleAdaptivePlayerController controller =
+            CreateHeadlessController(220);
+
+        StepThroughTick(controller, 133_525);
+        for (int tick = 0; tick < 5; tick++)
+        {
+            AdaptiveOffensiveSnapshot snapshot =
+                controller.LastSnapshot!;
+            AssertLegalAdjacentMovementOrHold(
+                snapshot,
+                controller.Game.CurrentLevel,
+                controller.LastInput);
+            if (controller.Policy.ActiveManeuver is
+                {
+                    TargetKind: AdaptiveOffensiveTargetKind.Flipper
+                } maneuver &&
+                snapshot.Flippers.Any(flipper =>
+                    flipper.Identity == maneuver.TargetIdentity &&
+                    flipper.Height >= Level.Depth) &&
+                ResultingPlayerLane(
+                    snapshot,
+                    controller.Game.CurrentLevel,
+                    controller.LastInput) != snapshot.PlayerLane)
+                Assert.Null(controller.Policy.ActiveOpenRimDefenseManeuver);
+            controller.Step();
+        }
+    }
+
+    [Fact]
     public void OpenRimZapperRejectsPassageBlockedByAnotherRimThreat()
     {
         (AdaptiveOffensiveSnapshot snapshot, Level level) =
@@ -1692,6 +1822,496 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
 
         Assert.True(input.ZapPressed);
         Assert.Equal(1, policy.EmergencyZapperCount);
+    }
+
+    [Fact]
+    public void PredictiveSuperZapperActivatesBeforeAnUnavoidableCollision()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        snapshot = CreateAllLaneRimFuseballThreat(
+            snapshot, level, arrivalTick: 4,
+            zapperDelay:
+                SuperZapperSystem.FirstDestructionDelayUpdates) with
+        {
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false,
+            PlayerShots = Array.AsReadOnly(
+                Enumerable.Range(0, TempestGame.MaximumShots)
+                    .Select(index => new AdaptiveOffensivePlayerShot(
+                        (7 + index) % level.PlayableLaneCount, 1))
+                    .ToArray())
+        };
+
+        PlayerInput input =
+            new AdaptiveOffensivePlayerPolicy().GetInput(snapshot, level);
+
+        Assert.True(input.ZapPressed);
+    }
+
+    [Fact]
+    public void PredictiveSuperZapperDefersToAProvenOrdinaryShot()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        AdaptiveOffensiveSnapshot threat = CreateAllLaneRimFuseballThreat(
+            snapshot, level, arrivalTick: 1,
+            zapperDelay:
+                SuperZapperSystem.FirstDestructionDelayUpdates);
+        snapshot = threat with
+        {
+            PlayerShotAvailable = true,
+            PlayerShotCapacityAvailable = true,
+            Fuseballs = Array.AsReadOnly(
+            [
+                threat.Fuseballs[0] with
+                {
+                    Height = 399,
+                    Trajectory = ConstantFuseballTrajectory(
+                        7, 399, 4, FuseballState.Lateral)
+                }
+            ])
+        };
+
+        PlayerInput input =
+            new AdaptiveOffensivePlayerPolicy().GetInput(snapshot, level);
+
+        Assert.False(input.ZapPressed);
+        Assert.True(input.Fire);
+    }
+
+    [Fact]
+    public void PredictiveSuperZapperDoesNotActivateWhenMovementSurvives()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        AdaptiveOffensiveFuseball fuseball =
+            CreateAllLaneRimFuseballThreat(
+                snapshot, level, arrivalTick: 4,
+                zapperDelay:
+                    SuperZapperSystem.FirstDestructionDelayUpdates)
+                .Fuseballs[0];
+        int[] arrivals = Enumerable.Repeat(
+                AdaptiveOffensiveSnapshot.PredictionHorizonUpdates + 1,
+                level.PlayableLaneCount)
+            .ToArray();
+        for (int lane = 0; lane < arrivals.Length; lane++)
+            arrivals[lane] = lane == 8 ? arrivals[lane] : 1;
+        snapshot = snapshot with
+        {
+            Fuseballs = Array.AsReadOnly(
+            [
+                fuseball with
+                {
+                    EarliestRimCollisionTicks = arrivals
+                }
+            ]),
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false
+        };
+
+        PlayerInput input =
+            new AdaptiveOffensivePlayerPolicy().GetInput(snapshot, level);
+
+        Assert.False(input.ZapPressed);
+        Assert.Equal(8, ResultingPlayerLane(snapshot, level, input));
+    }
+
+    [Fact]
+    public void ValidatedOrdinaryActionIsReevaluatedOnTheNextUpdate()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        AdaptiveOffensiveFuseball fuseball =
+            CreateAllLaneRimFuseballThreat(
+                snapshot, level, arrivalTick: 4,
+                zapperDelay:
+                    SuperZapperSystem.FirstDestructionDelayUpdates)
+                .Fuseballs[0];
+        int[] arrivals = Enumerable.Repeat(
+                AdaptiveOffensiveSnapshot.PredictionHorizonUpdates + 1,
+                level.PlayableLaneCount)
+            .ToArray();
+        for (int lane = 0; lane < arrivals.Length; lane++)
+            arrivals[lane] = lane == 8 ? arrivals[lane] : 1;
+        snapshot = snapshot with
+        {
+            Fuseballs = Array.AsReadOnly(
+            [
+                fuseball with
+                {
+                    EarliestRimCollisionTicks = arrivals
+                }
+            ]),
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput first =
+            policy.GetInput(snapshot, level);
+        PlayerInput second = policy.GetInput(
+            snapshot with
+            {
+                Tick = 1,
+                PlayerLane = ResultingPlayerLane(
+                    snapshot, level, first),
+                PlayerLanePosition = 0,
+                Fuseballs = Array.Empty<AdaptiveOffensiveFuseball>()
+            },
+            level);
+
+        Assert.Equal(8, ResultingPlayerLane(snapshot, level, first));
+        Assert.Equal(default, second);
+    }
+
+    [Fact]
+    public void ValidatedOrdinaryActionPreservesOpenTubeBoundaryMovement()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 40, playerLane: 0);
+        snapshot = snapshot with
+        {
+            Fuseballs = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFuseball(
+                    1, 0, Level.Depth, 0, FuseballState.Lateral, 0,
+                    ConstantFuseballTrajectory(
+                        0, Level.Depth, 1, FuseballState.Lateral),
+                    EarliestRimCollisionTicks:
+                        Enumerable.Range(0, level.PlayableLaneCount)
+                            .Select(lane => lane == 1 ? 221 : 1)
+                            .ToArray())
+            ]),
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false
+        };
+
+        PlayerInput input =
+            new AdaptiveOffensivePlayerPolicy().GetInput(snapshot, level);
+
+        Assert.Equal(1, ResultingPlayerLane(snapshot, level, input));
+    }
+
+    [Fact]
+    public void PredictiveIntegrationPreservesSafeOffensivePursuit()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        snapshot = snapshot with
+        {
+            Flippers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFlipper(
+                    1, 8, 8, 200, FlipperState.Climbing, false, 2)
+            ])
+        };
+
+        PlayerInput input =
+            new AdaptiveOffensivePlayerPolicy().GetInput(snapshot, level);
+
+        Assert.False(input.ZapPressed);
+        Assert.Equal(8, ResultingPlayerLane(snapshot, level, input));
+    }
+
+    [Fact]
+    public void ProactiveEscapeUsesFirstStepWhenWaitingClosesTheRoute()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 40, playerLane: 0);
+        int[] arrivals = Enumerable.Repeat(
+                AdaptiveOffensiveSnapshot.PredictionHorizonUpdates + 1,
+                level.PlayableLaneCount)
+            .ToArray();
+        arrivals[0] = 30;
+        arrivals[1] = 30;
+        arrivals[2] = 3;
+        snapshot = snapshot with
+        {
+            Fuseballs = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFuseball(
+                    1, 0, Level.Depth, 0, FuseballState.Lateral, 0,
+                    ConstantFuseballTrajectory(
+                        0, Level.Depth, 1, FuseballState.Lateral),
+                    EarliestRimCollisionTicks: arrivals)
+            ]),
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.Equal(1, ResultingPlayerLane(snapshot, level, input));
+        Assert.False(input.ZapPressed);
+        Assert.Equal(1, policy.ProactiveEscapeWindowMoveCount);
+        Assert.Equal(1, policy.DefensiveMoveCount);
+    }
+
+    [Fact]
+    public void ProactiveEscapePreservesFireWhenTheCombinedActionSurvives()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 40, playerLane: 0);
+        int[] arrivals = Enumerable.Repeat(
+                AdaptiveOffensiveSnapshot.PredictionHorizonUpdates + 1,
+                level.PlayableLaneCount)
+            .ToArray();
+        arrivals[0] = 30;
+        arrivals[1] = 30;
+        arrivals[2] = 3;
+        snapshot = snapshot with
+        {
+            Fuseballs = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFuseball(
+                    1, 0, Level.Depth, 0, FuseballState.Lateral, 0,
+                    ConstantFuseballTrajectory(
+                        0, Level.Depth, 1, FuseballState.Lateral),
+                    EarliestRimCollisionTicks: arrivals)
+            ]),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    2, 0, 100, TankerState.Climbing,
+                    0.5f, IsVulnerable: true,
+                    ProtectingSpikeHeight: null)
+            ]),
+            PlayerShotAvailable = true,
+            PlayerShotCapacityAvailable = true,
+            PlayerShotReloadTicksRemaining = 0
+        };
+
+        PlayerInput input =
+            new AdaptiveOffensivePlayerPolicy().GetInput(snapshot, level);
+
+        Assert.Equal(1, ResultingPlayerLane(snapshot, level, input));
+        Assert.True(input.Fire);
+        Assert.False(input.ZapPressed);
+    }
+
+    [Fact]
+    public void ProactiveEscapePreservesOffenseWhenWaitingKeepsARoute()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 40, playerLane: 0);
+        int[] arrivals = Enumerable.Repeat(
+                AdaptiveOffensiveSnapshot.PredictionHorizonUpdates + 1,
+                level.PlayableLaneCount)
+            .ToArray();
+        arrivals[0] = 30;
+        arrivals[1] = 30;
+        snapshot = snapshot with
+        {
+            Fuseballs = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFuseball(
+                    1, 0, Level.Depth, 0, FuseballState.Lateral, 0,
+                    ConstantFuseballTrajectory(
+                        0, Level.Depth, 1, FuseballState.Lateral),
+                    EarliestRimCollisionTicks: arrivals)
+            ]),
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.Equal(0, ResultingPlayerLane(snapshot, level, input));
+        Assert.Equal(0, policy.ProactiveEscapeWindowMoveCount);
+        Assert.Equal(0, policy.DefensiveMoveCount);
+    }
+
+    [Fact]
+    public void Seed1ExecutesAndReevaluatesEscapeBeforeRouteClosure()
+    {
+        VisibleAdaptivePlayerController controller = CreateHeadlessController(1);
+
+        StepThroughTick(controller, 102_062);
+        AdaptiveOffensiveSnapshot firstSnapshot =
+            controller.LastSnapshot!;
+        int firstLane = ResultingPlayerLane(
+            firstSnapshot,
+            controller.Game.CurrentLevel,
+            controller.LastInput);
+        int lives = controller.Game.Player.Lives;
+        AssertLegalAdjacentMovementOrHold(
+            firstSnapshot, controller.Game.CurrentLevel, controller.LastInput);
+        Assert.False(controller.LastInput.ZapPressed);
+        Assert.Equal(firstLane, controller.Game.Player.EdgeIndex);
+        controller.Step();
+
+        AdaptiveOffensiveSnapshot secondSnapshot =
+            controller.LastSnapshot!;
+        int secondLane = ResultingPlayerLane(
+            secondSnapshot,
+            controller.Game.CurrentLevel,
+            controller.LastInput);
+        AssertLegalAdjacentMovementOrHold(
+            secondSnapshot, controller.Game.CurrentLevel, controller.LastInput);
+        Assert.Equal(secondLane, controller.Game.Player.EdgeIndex);
+        Assert.Equal(lives, controller.Game.Player.Lives);
+
+        Assert.Equal(102_064, controller.Ticks);
+        Assert.False(controller.LastInput.ZapPressed);
+    }
+
+    [Fact]
+    public void Seed85ExecutesValidatedMovementBeforeOriginalFatalBoundary()
+    {
+        VisibleAdaptivePlayerController controller = CreateHeadlessController(85);
+
+        StepThroughTick(controller, 91_700);
+        AdaptiveOffensiveSnapshot decision = controller.LastSnapshot!;
+        int resultingLane = ResultingPlayerLane(
+            decision,
+            controller.Game.CurrentLevel,
+            controller.LastInput);
+
+        Assert.False(controller.LastInput.ZapPressed);
+        AssertLegalAdjacentMovementOrHold(
+            decision, controller.Game.CurrentLevel, controller.LastInput);
+        Assert.True(controller.Policy.DefensiveMoveCount > 0);
+        Assert.Equal(resultingLane, controller.Game.Player.EdgeIndex);
+
+        int lives = controller.Game.Player.Lives;
+        controller.Step();
+        Assert.Equal(lives, controller.Game.Player.Lives);
+    }
+
+    [Fact]
+    public void Seed93ExecutesAndReevaluatesFirstValidatedMovement()
+    {
+        VisibleAdaptivePlayerController controller = CreateHeadlessController(93);
+
+        StepThroughTick(controller, 102_881);
+        AdaptiveOffensiveSnapshot firstSnapshot = controller.LastSnapshot!;
+        int firstLane = ResultingPlayerLane(
+            firstSnapshot,
+            controller.Game.CurrentLevel,
+            controller.LastInput);
+        int lives = controller.Game.Player.Lives;
+        Assert.NotEqual(firstSnapshot.PlayerLane, firstLane);
+        AssertLegalAdjacentMovement(
+            firstSnapshot, controller.Game.CurrentLevel, controller.LastInput);
+        Assert.Equal(firstLane, controller.Game.Player.EdgeIndex);
+        Assert.Equal(lives, controller.Game.Player.Lives);
+        controller.Step();
+
+        AdaptiveOffensiveSnapshot secondSnapshot = controller.LastSnapshot!;
+        int reevaluatedLane = ResultingPlayerLane(
+            secondSnapshot,
+            controller.Game.CurrentLevel,
+            controller.LastInput);
+        Assert.NotEqual(secondSnapshot.PlayerLane, reevaluatedLane);
+        AssertLegalAdjacentMovement(
+            secondSnapshot,
+            controller.Game.CurrentLevel,
+            controller.LastInput);
+        Assert.Equal(reevaluatedLane, controller.Game.Player.EdgeIndex);
+        Assert.Equal(lives, controller.Game.Player.Lives);
+
+        Assert.Equal(102_883, controller.Ticks);
+        Assert.False(controller.LastInput.ZapPressed);
+    }
+
+    [Fact]
+    public void PredictiveSuperZapperRejectsAnEffectThatOccursAfterCollision()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        snapshot = CreateAllLaneRimFuseballThreat(
+            snapshot, level, arrivalTick: 3,
+            zapperDelay:
+                SuperZapperSystem.FirstDestructionDelayUpdates) with
+        {
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false
+        };
+
+        PlayerInput input =
+            new AdaptiveOffensivePlayerPolicy().GetInput(snapshot, level);
+
+        Assert.False(input.ZapPressed);
+    }
+
+    [Fact]
+    public void PredictiveSuperZapperDoesNotReplaceAnEffectivePendingTimer()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        AdaptiveOffensiveSnapshot threat = CreateAllLaneRimFuseballThreat(
+            snapshot, level, arrivalTick: 4,
+            zapperDelay:
+                SuperZapperSystem.FirstDestructionDelayUpdates);
+        snapshot = threat with
+        {
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false,
+            SuperZapperChargesRemaining = 1,
+            Fuseballs = Array.AsReadOnly(
+            [
+                threat.Fuseballs[0] with
+                {
+                    PendingSuperZapperDelay =
+                        SuperZapperSystem.FirstDestructionDelayUpdates
+                }
+            ])
+        };
+
+        PlayerInput input =
+            new AdaptiveOffensivePlayerPolicy().GetInput(snapshot, level);
+
+        Assert.False(input.ZapPressed);
+    }
+
+    [Fact]
+    public void PredictiveSuperZapperRequiresAnAvailableCharge()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        snapshot = CreateAllLaneRimFuseballThreat(
+            snapshot, level, arrivalTick: 4,
+            zapperDelay:
+                SuperZapperSystem.FirstDestructionDelayUpdates) with
+        {
+            SuperZapperChargesRemaining = 0,
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false
+        };
+
+        PlayerInput input =
+            new AdaptiveOffensivePlayerPolicy().GetInput(snapshot, level);
+
+        Assert.False(input.ZapPressed);
+    }
+
+    [Fact]
+    public void PredictiveSuperZapperDoesNotAssumeExistingProjectilesDisappear()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 1, playerLane: 7);
+        snapshot = CreateAllLaneRimFuseballThreat(
+            snapshot, level, arrivalTick: 4,
+            zapperDelay:
+                SuperZapperSystem.FirstDestructionDelayUpdates) with
+        {
+            PlayerShotAvailable = false,
+            PlayerShotCapacityAvailable = false,
+            EnemyBullets = Array.AsReadOnly(
+                Enumerable.Range(0, level.PlayableLaneCount)
+                    .Select(lane =>
+                        new AdaptiveOffensiveEnemyBullet(
+                            lane, 390, EnemyBullet.DefaultMovementSpeed))
+                    .ToArray())
+        };
+
+        PlayerInput input =
+            new AdaptiveOffensivePlayerPolicy().GetInput(snapshot, level);
+
+        Assert.False(input.ZapPressed);
     }
 
     [Fact]
@@ -2459,7 +3079,47 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             [game.CurrentLevel.PreviousEdge(tanker.EdgeIndex),
              game.CurrentLevel.NextEdge(tanker.EdgeIndex)],
             captured.CargoReleaseLanes);
+        Assert.Equal(
+            [game.CurrentLevel.PreviousEdge(tanker.EdgeIndex),
+             game.CurrentLevel.NextEdge(tanker.EdgeIndex)],
+            captured.PotentialCargoReleaseLanes);
         Assert.NotNull(captured.PulsarCargoMovement);
+    }
+
+    [Fact]
+    public void SnapshotSeparatesExactCapacityFromPotentialPulsarCargoLanes()
+    {
+        TempestGame game = new(
+            startingProductionLevel: 36,
+            random: new Random(4225));
+        Tanker tanker = new(
+            3, 0, cargoSpecies: TankerCargoSpecies.Pulsar);
+        GetPrivateList<Pulsar>(game, "pulsars").Add(
+            new Pulsar(
+                0, 200, originalSlotId: 1,
+                movementConfiguration:
+                    game.CurrentLevel.Configuration.PulsarMovement));
+        for (int index = 0; index < 3; index++)
+            GetPrivateList<Fuseball>(game, "fuseballs").Add(
+                new Fuseball(index));
+        for (int index = 0; index < 2; index++)
+            GetPrivateList<Spiker>(game, "spikers").Add(
+                new Spiker(index + 8));
+        GetPrivateList<Tanker>(game, "tankers").Add(tanker);
+
+        AdaptiveOffensiveTanker captured = Assert.Single(
+            AdaptiveOffensiveSnapshot.Capture(game, 0).Tankers);
+        int firstLane = game.CurrentLevel.PreviousEdge(tanker.EdgeIndex);
+        int secondLane = game.CurrentLevel.NextEdge(tanker.EdgeIndex);
+
+        Assert.Equal([firstLane], captured.CargoReleaseLanes);
+        Assert.Equal(
+            [firstLane, secondLane],
+            captured.PotentialCargoReleaseLanes);
+        Assert.Equal(2, Tanker.CarriedCargoUnitCount);
+        Assert.Equal(
+            Tanker.CarriedCargoUnitCount,
+            captured.PotentialCargoReleaseLanes!.Count);
     }
 
     [Fact]
@@ -2536,6 +3196,14 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             AdaptiveOffensiveSnapshot.Capture(game, 0).Tankers);
 
         Assert.Empty(captured.CargoReleaseLanes!);
+        Assert.Equal(
+            [
+                game.CurrentLevel.PreviousEdge(
+                    Assert.Single(game.Tankers).EdgeIndex),
+                game.CurrentLevel.NextEdge(
+                    Assert.Single(game.Tankers).EdgeIndex)
+            ],
+            captured.PotentialCargoReleaseLanes);
     }
 
     [Fact]
@@ -2548,7 +3216,8 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             PlayerLane = 7,
             PlayerShots = Array.AsReadOnly(
             [
-                new AdaptiveOffensivePlayerShot(10, 257)
+                new AdaptiveOffensivePlayerShot(10, 257),
+                new AdaptiveOffensivePlayerShot(0, 257)
             ]),
             Tankers = Array.AsReadOnly(
             [
@@ -2556,7 +3225,8 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
                     1, 10, 250, TankerState.Climbing, 1.75f,
                     true, null, FiringEligible: false,
                     CargoSpecies: TankerCargoSpecies.Pulsar,
-                    CargoReleaseLanes: new[] { 9, 11 },
+                    CargoReleaseLanes: new[] { 9 },
+                    PotentialCargoReleaseLanes: new[] { 9, 11 },
                     PulsarCargoMovement: new PulsarMovementConfiguration(
                         null, 2, 2)),
                 new AdaptiveOffensiveTanker(
@@ -2597,6 +3267,7 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
                     true, null, FiringEligible: false,
                     CargoSpecies: TankerCargoSpecies.Pulsar,
                     CargoReleaseLanes: new[] { 9, 11 },
+                    PotentialCargoReleaseLanes: new[] { 9, 11 },
                     PulsarCargoMovement: new PulsarMovementConfiguration(
                         null, 2, 2)),
                 new AdaptiveOffensiveTanker(
@@ -2673,6 +3344,7 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
                     true, null, FiringEligible: false,
                     CargoSpecies: TankerCargoSpecies.Pulsar,
                     CargoReleaseLanes: new[] { 9, 11 },
+                    PotentialCargoReleaseLanes: new[] { 9, 11 },
                     PulsarCargoMovement: new PulsarMovementConfiguration(
                         null, 2, 2))
             ]),
@@ -2689,6 +3361,124 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         Assert.True(input.Fire);
         Assert.False(input.ZapPressed);
         Assert.Null(policy.ActiveManeuver);
+    }
+
+    [Fact]
+    public void PotentialPulsarCargoCancelsUnsafeSpikerManeuverAndPreservesFire()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 88, playerLane: 4);
+        snapshot = snapshot with
+        {
+            DisplayedLevel = 88,
+            PulsingTrajectory =
+                Enumerable.Repeat(
+                    true,
+                    AdaptiveOffensiveSnapshot.PredictionHorizonUpdates + 1)
+                    .ToArray(),
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    18, 3, 137.75f, TankerState.Climbing, 1.75f,
+                    IsVulnerable: false, ProtectingSpikeHeight: null,
+                    FiringEligible: false,
+                    CargoSpecies: TankerCargoSpecies.Pulsar,
+                    CargoReleaseLanes: new[] { 2 },
+                    PotentialCargoReleaseLanes: new[] { 2, 4 },
+                    PulsarCargoMovement:
+                        level.Configuration.PulsarMovement)
+            ]),
+            Pulsars = Array.AsReadOnly(
+            [
+                CreatePulsar(
+                    100016, 5, 139.125f, PulsarState.Climbing)
+            ]),
+            Spikers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveSpiker(
+                    40022, 4, 280, SpikerState.Building, 2)
+            ])
+        };
+        AdaptiveOffensivePlayerPolicy policy = new();
+
+        PlayerInput establishedOffense = policy.GetInput(
+            snapshot with
+            {
+                Pulsars = Array.Empty<AdaptiveOffensivePulsar>(),
+                PulsingTrajectory =
+                    Enumerable.Repeat(
+                        false,
+                        AdaptiveOffensiveSnapshot.PredictionHorizonUpdates +
+                        1).ToArray()
+            },
+            level);
+        Assert.Equal(
+            AdaptiveOffensiveTargetKind.Spiker,
+            policy.ActiveManeuver?.TargetKind);
+        Assert.True(establishedOffense.Fire);
+
+        AdaptiveOffensiveSnapshot fatalDecision = snapshot with
+        {
+            PlayerShots = Array.AsReadOnly(
+            [
+                new AdaptiveOffensivePlayerShot(3, 140),
+                new AdaptiveOffensivePlayerShot(8, 140)
+            ])
+        };
+        PlayerInput input = policy.GetInput(fatalDecision, level);
+
+        Assert.Equal(3, ResultingPlayerLane(fatalDecision, level, input));
+        Assert.True(input.Fire);
+        Assert.False(input.ZapPressed);
+        Assert.Null(policy.ActiveManeuver);
+
+        AdaptiveOffensiveSnapshot followUp = fatalDecision with
+        {
+            Tick = fatalDecision.Tick + 1,
+            PlayerLane = 3,
+            PlayerLanePosition = 0
+        };
+        PlayerInput heldInput = policy.GetInput(followUp, level);
+
+        Assert.Equal(3, ResultingPlayerLane(followUp, level, heldInput));
+        Assert.False(heldInput.ZapPressed);
+    }
+
+    [Fact]
+    public void PotentialPulsarCargoDoesNotRetreatWithoutImminentDestructiveRelease()
+    {
+        (AdaptiveOffensiveSnapshot snapshot, Level level) =
+            CreateSnapshot(startingProductionLevel: 88, playerLane: 4);
+        snapshot = snapshot with
+        {
+            PlayerLanePosition = 0,
+            Tankers = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveTanker(
+                    18, 3, 100, TankerState.Climbing, 1.75f,
+                    IsVulnerable: true, ProtectingSpikeHeight: null,
+                    FiringEligible: false,
+                    CargoSpecies: TankerCargoSpecies.Pulsar,
+                    CargoReleaseLanes: new[] { 2 },
+                    PotentialCargoReleaseLanes: new[] { 2, 4 },
+                    PulsarCargoMovement:
+                        level.Configuration.PulsarMovement)
+            ]),
+            PulsingTrajectory =
+                Enumerable.Repeat(
+                    true,
+                    AdaptiveOffensiveSnapshot.PredictionHorizonUpdates + 1)
+                    .ToArray()
+        };
+
+        AdaptiveOffensivePlayerPolicy policy = new();
+        PlayerInput input = policy.GetInput(snapshot, level);
+
+        Assert.Equal(3, ResultingPlayerLane(snapshot, level, input));
+        Assert.False(input.ZapPressed);
+        Assert.Equal(
+            AdaptiveOffensiveTargetKind.Tanker,
+            policy.ActiveManeuver?.TargetKind);
     }
 
     [Fact]
@@ -3772,6 +4562,38 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             ExitZoomZOffset = 5
         };
 
+    private static AdaptiveOffensiveSnapshot CreateAllLaneRimFuseballThreat(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        int arrivalTick,
+        int zapperDelay)
+    {
+        int[] arrivals =
+            Enumerable.Repeat(arrivalTick, level.PlayableLaneCount)
+                .ToArray();
+        return snapshot with
+        {
+            EnemyBullets = Array.Empty<AdaptiveOffensiveEnemyBullet>(),
+            Flippers = Array.Empty<AdaptiveOffensiveFlipper>(),
+            Tankers = Array.Empty<AdaptiveOffensiveTanker>(),
+            Spikers = Array.Empty<AdaptiveOffensiveSpiker>(),
+            Pulsars = Array.Empty<AdaptiveOffensivePulsar>(),
+            Spikes = Array.Empty<AdaptiveOffensiveSpike>(),
+            PlayerShots = Array.Empty<AdaptiveOffensivePlayerShot>(),
+            Fuseballs = Array.AsReadOnly(
+            [
+                new AdaptiveOffensiveFuseball(
+                    1, snapshot.PlayerLane, 0, 4,
+                    FuseballState.Lateral, 0,
+                    ConstantFuseballTrajectory(
+                        snapshot.PlayerLane, 0, 4,
+                        FuseballState.Lateral),
+                    arrivals,
+                    zapperDelay)
+            ])
+        };
+    }
+
     private static void RunExitSimulation(
         TempestGame game,
         AdaptiveOffensivePlayerPolicy policy,
@@ -3815,6 +4637,39 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
         return player.EdgeIndex;
     }
 
+    private static void AssertLegalAdjacentMovement(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        PlayerInput input)
+    {
+        int resultingLane = ResultingPlayerLane(snapshot, level, input);
+        Assert.True(
+            IsAdjacentLane(level, snapshot.PlayerLane, resultingLane),
+            $"Expected legal adjacent movement from lane " +
+            $"{snapshot.PlayerLane}, but the input selected lane " +
+            $"{resultingLane}.");
+    }
+
+    private static void AssertLegalAdjacentMovementOrHold(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        PlayerInput input)
+    {
+        int resultingLane = ResultingPlayerLane(snapshot, level, input);
+        Assert.True(
+            resultingLane == snapshot.PlayerLane ||
+            IsAdjacentLane(level, snapshot.PlayerLane, resultingLane),
+            $"Expected a hold or legal adjacent movement from lane " +
+            $"{snapshot.PlayerLane}, but the input selected lane " +
+            $"{resultingLane}.");
+    }
+
+    private static bool IsAdjacentLane(Level level, int from, int to) =>
+        level.TryGetAdjacentLane(from, -1, out int previous) &&
+            previous == to ||
+        level.TryGetAdjacentLane(from, 1, out int next) &&
+            next == to;
+
     private static (AdaptiveOffensiveSnapshot Snapshot, Level Level)
         CreateRimFinalStepManeuver()
     {
@@ -3853,6 +4708,25 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
                         initialHeight: Level.Depth, climbSpeed: 0))
             ])
         };
+
+    private static VisibleAdaptivePlayerController CreateHeadlessController(
+        int seed) =>
+        new(
+            seed,
+            SilentAudioEvents.Instance,
+            boundedCampaign: true,
+            startingLives: 3);
+
+    private static void StepThroughTick(
+        VisibleAdaptivePlayerController controller,
+        int targetTick)
+    {
+        while (controller.Ticks <= targetTick && controller.IsActive)
+            controller.Step();
+        Assert.Equal(
+            targetTick,
+            controller.LastSnapshot?.Tick);
+    }
 
     private static (AdaptiveOffensiveSnapshot Snapshot, Level Level)
         CreateSnapshot(int startingProductionLevel, int playerLane)

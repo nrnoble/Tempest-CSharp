@@ -28,7 +28,9 @@ public readonly record struct AdaptiveOffensiveFlipper(
     bool IsTankerCargo,
     float ClimbSpeed,
     IReadOnlyList<FlipperForecast>? Trajectory = null,
-    bool FiringEligible = true);
+    bool FiringEligible = true,
+    int SuperZapperDestructionDelay = -1,
+    int PendingSuperZapperDelay = 0);
 
 public readonly record struct AdaptiveOffensiveTanker(
     int Identity,
@@ -42,7 +44,10 @@ public readonly record struct AdaptiveOffensiveTanker(
     TankerCargoSpecies CargoSpecies = TankerCargoSpecies.Flipper,
     IReadOnlyList<int>? CargoReleaseLanes = null,
     PulsarMovementConfiguration? PulsarCargoMovement = null,
-    int ShotDelayTicks = -1);
+    int ShotDelayTicks = -1,
+    int SuperZapperDestructionDelay = -1,
+    int PendingSuperZapperDelay = 0,
+    IReadOnlyList<int>? PotentialCargoReleaseLanes = null);
 
 public readonly record struct AdaptiveOffensiveFuseball(
     int Identity,
@@ -52,7 +57,9 @@ public readonly record struct AdaptiveOffensiveFuseball(
     FuseballState State,
     float ClimbSpeed,
     IReadOnlyList<FuseballForecast>? Trajectory = null,
-    IReadOnlyList<int>? EarliestRimCollisionTicks = null);
+    IReadOnlyList<int>? EarliestRimCollisionTicks = null,
+    int SuperZapperDestructionDelay = -1,
+    int PendingSuperZapperDelay = 0);
 
 public readonly record struct AdaptiveOffensiveSpiker(
     int Identity,
@@ -61,7 +68,9 @@ public readonly record struct AdaptiveOffensiveSpiker(
     SpikerState State,
     float ClimbSpeed,
     bool FiringEligible = true,
-    int CollisionOrder = -1);
+    int CollisionOrder = -1,
+    int SuperZapperDestructionDelay = -1,
+    int PendingSuperZapperDelay = 0);
 
 public readonly record struct AdaptiveOffensivePulsar(
     int Identity,
@@ -72,7 +81,9 @@ public readonly record struct AdaptiveOffensivePulsar(
     float TotalTurnAngle,
     float ClimbSpeed,
     IReadOnlyList<PulsarForecast>? Trajectory = null,
-    bool IsTankerCargo = false);
+    bool IsTankerCargo = false,
+    int SuperZapperDestructionDelay = -1,
+    int PendingSuperZapperDelay = 0);
 
 public readonly record struct AdaptiveOffensiveSpike(
     int Lane,
@@ -126,6 +137,8 @@ public sealed record AdaptiveOffensiveSnapshot(
     public static AdaptiveOffensiveSnapshot Capture(TempestGame game, int tick)
     {
         ArgumentNullException.ThrowIfNull(game);
+        IReadOnlyDictionary<Enemy, int> superZapperDestructionDelays =
+            game.PredictSuperZapperDestructionDelays();
         IReadOnlyList<AdaptiveOffensiveSpike> spikes = Array.AsReadOnly(
             game.CurrentLevel.Spikes
                 .Select(spike => new AdaptiveOffensiveSpike(
@@ -173,7 +186,10 @@ public sealed record AdaptiveOffensiveSnapshot(
                         game.Player.EdgeIndex,
                         PredictionHorizonUpdates),
                     flipper.ShotDelayTicks == 0 &&
-                    flipper.Height < EnemyFiringGovernor.MaximumFiringHeight))
+                    flipper.Height < EnemyFiringGovernor.MaximumFiringHeight,
+                    superZapperDestructionDelays.GetValueOrDefault(
+                        flipper, -1),
+                    flipper.PendingZapTicks))
                 .ToArray()),
             Array.AsReadOnly(game.Tankers
                 .Select(tanker =>
@@ -206,7 +222,15 @@ public sealed record AdaptiveOffensiveSnapshot(
                         tanker.CargoSpecies == TankerCargoSpecies.Pulsar
                             ? game.CurrentLevel.Configuration.PulsarMovement
                             : null,
-                        tanker.ShotDelayTicks);
+                        tanker.ShotDelayTicks,
+                        superZapperDestructionDelays.GetValueOrDefault(
+                            tanker, -1),
+                        tanker.PendingZapTicks,
+                        tanker.CargoSpecies == TankerCargoSpecies.Pulsar
+                            ? PredictTankerCargoReleaseLanes(
+                                game.CurrentLevel, tanker.EdgeIndex,
+                                tanker.LatentCargoCount)
+                            : Array.Empty<int>());
                 })
                 .ToArray()),
             Array.AsReadOnly(game.Fuseballs
@@ -237,7 +261,10 @@ public sealed record AdaptiveOffensiveSnapshot(
                             game.CurrentLevel,
                             PredictionHorizonUpdates,
                             game.HurryUp,
-                            pendingGenericSupply));
+                            pendingGenericSupply),
+                        superZapperDestructionDelays.GetValueOrDefault(
+                            fuseball, -1),
+                        fuseball.PendingZapTicks);
                 })
                 .ToArray()),
             Array.AsReadOnly(game.Spikers
@@ -249,7 +276,10 @@ public sealed record AdaptiveOffensiveSnapshot(
                     spiker.Speed,
                     spiker.ShotDelayTicks == 0 &&
                     spiker.Height < EnemyFiringGovernor.MaximumFiringHeight,
-                    game.GetDevelopmentCollisionOrder(spiker)))
+                    game.GetDevelopmentCollisionOrder(spiker),
+                    superZapperDestructionDelays.GetValueOrDefault(
+                        spiker, -1),
+                    spiker.PendingZapTicks))
                 .ToArray()),
             Array.AsReadOnly(game.Pulsars
                 .Select(pulsar => new AdaptiveOffensivePulsar(
@@ -272,7 +302,10 @@ public sealed record AdaptiveOffensiveSnapshot(
                         pulseBlockedAtUpdate,
                         game.HurryUp,
                         game.CurrentLevel.Level3Ledger?.PendingGenericOriginalCount),
-                    pulsar.IsTankerCargo))
+                    pulsar.IsTankerCargo,
+                    superZapperDestructionDelays.GetValueOrDefault(
+                        pulsar, -1),
+                    pulsar.PendingZapTicks))
                 .ToArray()),
             spikes,
             Array.AsReadOnly(game.EnemyBullets
@@ -427,6 +460,7 @@ public sealed class AdaptiveOffensivePlayerPolicy
     public int ObstructionClearFireCount { get; private set; }
     public int OffensiveFireCount { get; private set; }
     public int DefensiveMoveCount { get; private set; }
+    public int ProactiveEscapeWindowMoveCount { get; private set; }
     public int EmergencyZapperCount { get; private set; }
     public int OffensiveZapperCount { get; private set; }
     public int ManeuverReplanCount { get; private set; }
@@ -490,12 +524,27 @@ public sealed class AdaptiveOffensivePlayerPolicy
             return default;
         }
 
+        bool hasCredibleImminentLethalThreat =
+            HasCredibleImminentLethalThreat(snapshot, level);
+        ValidatedOrdinarySurvivalAction survivalAction = default;
+        bool hasValidatedOrdinaryAction =
+            hasCredibleImminentLethalThreat &&
+            TryGetValidatedOrdinarySurvivalAction(
+                snapshot, level, out survivalAction);
+        if (!hasValidatedOrdinaryAction &&
+            TryGetPredictiveLastResortZapperInput(
+                snapshot, level, out PlayerInput predictiveZapperInput))
+            return predictiveZapperInput;
+
         if (TryGetDefensiveInput(snapshot, level, out PlayerInput defensiveInput))
         {
             ConsecutiveDefensiveTicks++;
             LongestDefensiveStreak = Math.Max(
                 LongestDefensiveStreak, ConsecutiveDefensiveTicks);
-            return defensiveInput;
+            return SelectExecutableOrdinaryInput(
+                snapshot, level, defensiveInput,
+                hasCredibleImminentLethalThreat,
+                hasValidatedOrdinaryAction, survivalAction);
         }
         ConsecutiveDefensiveTicks = 0;
 
@@ -521,9 +570,73 @@ public sealed class AdaptiveOffensivePlayerPolicy
             }
         }
         if (maneuver is null)
-            return default;
+            return SelectExecutableOrdinaryInput(
+                snapshot, level, default,
+                hasCredibleImminentLethalThreat,
+                hasValidatedOrdinaryAction, survivalAction);
 
-        return ExecuteManeuver(snapshot, level, ranked, maneuver);
+        return SelectExecutableOrdinaryInput(
+            snapshot, level, ExecuteManeuver(snapshot, level, ranked, maneuver),
+            hasCredibleImminentLethalThreat,
+            hasValidatedOrdinaryAction, survivalAction);
+    }
+
+    private PlayerInput SelectExecutableOrdinaryInput(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        PlayerInput proposedInput,
+        bool hasCredibleImminentLethalThreat,
+        bool hasValidatedAction,
+        ValidatedOrdinarySurvivalAction validatedAction)
+    {
+        bool validatedProactively = false;
+        if (!hasValidatedAction &&
+            HasCredibleLongHorizonLethalThreat(snapshot, level) &&
+            TryGetValidatedOrdinarySurvivalAction(
+                snapshot, level, out validatedAction))
+        {
+            hasValidatedAction = true;
+            validatedProactively = true;
+        }
+
+        // Rim-Flipper maneuvers already prove final-step movement and shot
+        // timing through their specialized safety evaluator.
+        if (!hasValidatedAction ||
+            proposedInput.ZapPressed ||
+            ActiveManeuver is
+            {
+                TargetKind: AdaptiveOffensiveTargetKind.Flipper
+            } rimManeuver &&
+                snapshot.Flippers.Any(flipper =>
+                    flipper.Identity == rimManeuver.TargetIdentity &&
+                    flipper.Height >= Level.Depth) ||
+            ActiveOpenRimDefenseManeuver is not null ||
+            IsOrdinaryInputSurvivable(
+                snapshot, level, proposedInput))
+            return proposedInput;
+
+        ClearManeuver();
+        ActiveOpenRimDefenseManeuver = null;
+        PlayerInput validatedInput = BuildValidatedOrdinaryInput(
+            snapshot, level, validatedAction);
+        if (proposedInput.Fire && !validatedInput.Fire)
+        {
+            PlayerInput firingInput = validatedInput with { Fire = true };
+            if (IsOrdinaryInputSurvivable(
+                    snapshot, level, firingInput))
+                validatedInput = firingInput;
+        }
+        if (validatedInput.MouseDeltaX != 0 ||
+            validatedInput.Left ||
+            validatedInput.Right ||
+            validatedInput.ControllerAxis != 0)
+        {
+            DefensiveMoveCount++;
+            if (validatedProactively &&
+                !hasCredibleImminentLethalThreat)
+                ProactiveEscapeWindowMoveCount++;
+        }
+        return validatedInput;
     }
 
     private PlayerInput ExecuteManeuver(
@@ -783,7 +896,9 @@ public sealed class AdaptiveOffensivePlayerPolicy
         bool safeEscape = TryGetSafeAdjacentLane(
             snapshot, level, out int safeLane);
         bool pulsarHazard =
-            IsPulsarLaneUnsafeAtTick(snapshot, snapshot.PlayerLane, 1);
+            IsPulsarLaneUnsafeAtTick(
+                snapshot, snapshot.PlayerLane, 1,
+                includePotentialCargoSafetyEnvelope: false);
         if (pulsarHazard)
         {
             ActiveOpenRimDefenseManeuver = null;
@@ -909,16 +1024,817 @@ public sealed class AdaptiveOffensivePlayerPolicy
         if (level.Continuous)
             ActiveOpenRimDefenseManeuver = null;
 
-        if (immediateThreat is not null &&
-            snapshot.SuperZapperChargesRemaining > 0)
+        input = default;
+        return false;
+    }
+
+    private bool TryGetPredictiveLastResortZapperInput(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        out PlayerInput input)
+    {
+        input = default;
+        if (snapshot.State != LevelState.Playing ||
+            snapshot.SuperZapperChargesRemaining == 0 ||
+            !HasNearTermZappableThreat(snapshot, level) ||
+            !TryFindFirstUnavoidableCollision(
+                snapshot, level, out LastResortCollision collision))
+            return false;
+
+        if (!collision.Candidates.SelectMany(candidate => candidate.Threats)
+                .Any(threat =>
+                    threat.SuperZapperDestructionDelay > 0 &&
+                    threat.SuperZapperDestructionDelay <= collision.Tick))
+            return false;
+        if (TryFindSafeMovementRoute(
+                snapshot, level, RimDefenseLookaheadTicks,
+                applySuperZapper: false, out _))
+            return false;
+        if (!TryFindSafeMovementRoute(
+                snapshot, level, RimDefenseLookaheadTicks,
+                applySuperZapper: true, out _))
+            return false;
+
+        ClearManeuver();
+        ActiveOpenRimDefenseManeuver = null;
+        EmergencyZapperCount++;
+        input = Zap();
+        return true;
+    }
+
+    private bool HasNearTermZappableThreat(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level)
+    {
+        HashSet<int> relevantLanes = [snapshot.PlayerLane];
+        foreach (int direction in new[] { -1, 1 })
+            if (level.TryGetAdjacentLane(
+                    snapshot.PlayerLane, direction, out int adjacent))
+                relevantLanes.Add(adjacent);
+        if (ActiveManeuver is { } maneuver)
         {
-            EmergencyZapperCount++;
-            input = Zap();
+            relevantLanes.Add(maneuver.DestinationLane);
+            foreach (int lane in maneuver.Route)
+                relevantLanes.Add(lane);
+            foreach (int lane in maneuver.ExitRoute)
+                relevantLanes.Add(lane);
+        }
+        if (ActiveOpenRimDefenseManeuver is { } rimManeuver)
+            foreach (int lane in rimManeuver.Route)
+                relevantLanes.Add(lane);
+
+        for (int tick = 1; tick <= DefensiveLookaheadTicks; tick++)
+        {
+            AdaptiveOffensiveSnapshot projected =
+                RemoveTargetsWithExpiredPendingZap(snapshot, tick);
+            foreach (int lane in relevantLanes)
+                if (GetLastResortThreats(projected, lane, tick).Any(
+                        threat =>
+                            threat.SuperZapperDestructionDelay > 0 &&
+                            threat.SuperZapperDestructionDelay <= tick))
+                    return true;
+        }
+        return false;
+    }
+
+    private static bool HasCredibleImminentLethalThreat(
+        AdaptiveOffensiveSnapshot snapshot, Level level) =>
+        HasCredibleLethalThreat(
+            snapshot, level, 1, DefensiveLookaheadTicks);
+
+    private static bool HasCredibleLongHorizonLethalThreat(
+        AdaptiveOffensiveSnapshot snapshot, Level level) =>
+        HasCredibleLethalThreat(
+            snapshot, level,
+            DefensiveLookaheadTicks + 1,
+            RimDefenseLookaheadTicks);
+
+    private static bool HasCredibleLethalThreat(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        int firstTick,
+        int lastTick)
+    {
+        HashSet<int> relevantLanes = [snapshot.PlayerLane];
+        foreach (int direction in new[] { -1, 1 })
+            if (level.TryGetAdjacentLane(
+                    snapshot.PlayerLane, direction, out int adjacent))
+                relevantLanes.Add(adjacent);
+
+        for (int tick = firstTick; tick <= lastTick; tick++)
+        {
+            AdaptiveOffensiveSnapshot projected =
+                RemoveTargetsWithExpiredPendingZap(snapshot, tick);
+            foreach (int lane in relevantLanes)
+                if (GetLastResortThreats(projected, lane, tick).Count > 0)
+                    return true;
+        }
+        return false;
+    }
+
+    private static bool TryFindFirstUnavoidableCollision(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        out LastResortCollision collision)
+    {
+        Dictionary<int, int> firstLaneByReachableLane =
+            new() { [snapshot.PlayerLane] = snapshot.PlayerLane };
+        for (int tick = 1; tick <= RimDefenseLookaheadTicks; tick++)
+        {
+            AdaptiveOffensiveSnapshot projected =
+                RemoveTargetsWithExpiredPendingZap(snapshot, tick);
+            HashSet<int> nextLanes =
+                BuildNextReachableLanes(
+                    firstLaneByReachableLane.Keys, level);
+            List<LastResortCollisionCandidate> candidates = [];
+            Dictionary<int, int> safeFirstLanes = [];
+            foreach (int lane in nextLanes)
+            {
+                int firstLane = tick == 1
+                    ? lane
+                    : FirstLaneForReachableCandidate(
+                        lane, firstLaneByReachableLane, level);
+                IReadOnlyList<LastResortThreat> threats =
+                    GetLastResortThreats(projected, lane, tick);
+                if (threats.Count > 0)
+                {
+                    candidates.Add(new(lane, threats, firstLane));
+                    continue;
+                }
+                if (IsLaneSafeAtTick(projected, lane, tick))
+                {
+                    safeFirstLanes.TryAdd(lane, firstLane);
+                    continue;
+                }
+                candidates.Add(new(
+                    lane,
+                    [new(
+                        $"Unknown:{lane}:{tick}",
+                        LastResortThreatKind.Unknown,
+                        -1, lane, -1,
+                        IsPlayerShotEvaluable: false)],
+                    firstLane));
+            }
+
+            if (safeFirstLanes.Count == 0)
+            {
+                collision = new(tick, candidates, projected);
+                return true;
+            }
+            firstLaneByReachableLane = safeFirstLanes;
+        }
+
+        collision = default;
+        return false;
+    }
+
+    private static HashSet<int> BuildNextReachableLanes(
+        IEnumerable<int> reachableLanes,
+        Level level)
+    {
+        HashSet<int> lanes = [];
+        foreach (int lane in reachableLanes)
+        {
+            lanes.Add(lane);
+            foreach (int direction in new[] { -1, 1 })
+                if (level.TryGetAdjacentLane(
+                        lane, direction, out int adjacent))
+                    lanes.Add(adjacent);
+        }
+        return lanes;
+    }
+
+    private static bool TryFindSafeMovementRoute(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        int horizon,
+        bool applySuperZapper,
+        out int nextLane)
+    {
+        Dictionary<int, int> firstLaneByReachableLane =
+            new() { [snapshot.PlayerLane] = snapshot.PlayerLane };
+        for (int tick = 1; tick <= horizon; tick++)
+        {
+            AdaptiveOffensiveSnapshot projected = applySuperZapper
+                ? RemoveTargetsDestroyedBySuperZapper(
+                    RemoveTargetsWithExpiredPendingZap(snapshot, tick), tick)
+                : RemoveTargetsWithExpiredPendingZap(snapshot, tick);
+            Dictionary<int, int> nextFirstLanes = [];
+            foreach (int candidate in BuildNextReachableLanes(
+                         firstLaneByReachableLane.Keys, level))
+            {
+                if (!IsLaneSafeAtTick(projected, candidate, tick))
+                    continue;
+                int firstLane = tick == 1
+                    ? candidate
+                    : FirstLaneForReachableCandidate(
+                        candidate, firstLaneByReachableLane, level);
+                nextFirstLanes.TryAdd(candidate, firstLane);
+            }
+            if (nextFirstLanes.Count == 0)
+            {
+                nextLane = default;
+                return false;
+            }
+            firstLaneByReachableLane = nextFirstLanes;
+        }
+        nextLane = firstLaneByReachableLane.Values.Contains(
+            snapshot.PlayerLane)
+                ? snapshot.PlayerLane
+                : firstLaneByReachableLane.Values.First();
+        return true;
+    }
+
+    private static int FirstLaneForReachableCandidate(
+        int candidate,
+        IReadOnlyDictionary<int, int> firstLaneByReachableLane,
+        Level level)
+    {
+        foreach ((int predecessor, int firstLane) in
+                 firstLaneByReachableLane)
+            if (BuildNextReachableLanes([predecessor], level)
+                    .Contains(candidate))
+                return firstLane;
+        throw new InvalidOperationException(
+            "Safe-route candidate did not have a reachable predecessor.");
+    }
+
+    private static bool TryGetValidatedOrdinarySurvivalAction(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        out ValidatedOrdinarySurvivalAction action)
+    {
+        if (TryFindSafeMovementRoute(
+                snapshot, level, RimDefenseLookaheadTicks,
+                applySuperZapper: false, out int nextLane))
+        {
+            action = new(
+                snapshot.Tick, snapshot.DisplayedLevel, snapshot.PlayerLane,
+                nextLane, RequiredFire: false,
+                GetImminentThreatKeys(snapshot, level));
             return true;
         }
 
-        input = default;
+        if (!TryFindFirstUnavoidableCollision(
+                snapshot, level, out LastResortCollision collision))
+        {
+            action = default;
+            return false;
+        }
+
+        foreach (LastResortCollisionCandidate candidate in
+                 collision.Candidates)
+        {
+            if (!CanOrdinaryShotsClearThreats(
+                    collision.ProjectedSnapshot!, snapshot.PlayerLane,
+                    candidate.Threats, collision.Tick,
+                    allowImmediateShot: true))
+                continue;
+
+            bool requiredFire =
+                !CanOrdinaryShotsClearThreats(
+                    collision.ProjectedSnapshot!, snapshot.PlayerLane,
+                    candidate.Threats, collision.Tick,
+                    allowImmediateShot: false);
+            int candidateNextLane = candidate.FirstLane;
+            if (!CanMoveToLaneDuringNextUpdate(
+                    snapshot, level, candidateNextLane))
+                continue;
+            if (requiredFire &&
+                (!snapshot.PlayerShotAvailable ||
+                 !snapshot.PlayerShotCapacityAvailable ||
+                 snapshot.PlayerShots.Count >= snapshot.PlayerShotLimit))
+                continue;
+
+            action = new(
+                snapshot.Tick, snapshot.DisplayedLevel, snapshot.PlayerLane,
+                candidateNextLane, requiredFire,
+                candidate.Threats.Select(threat => threat.Key).ToArray());
+            return true;
+        }
+
+        action = default;
         return false;
+    }
+
+    private static string[] GetImminentThreatKeys(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level) =>
+        Enumerable.Range(1, DefensiveLookaheadTicks)
+            .SelectMany(tick =>
+            {
+                AdaptiveOffensiveSnapshot projected =
+                    RemoveTargetsWithExpiredPendingZap(snapshot, tick);
+                return BuildNextReachableLanes(
+                        [snapshot.PlayerLane], level)
+                    .SelectMany(lane =>
+                        GetLastResortThreats(projected, lane, tick))
+                    .Select(threat => threat.Key);
+            })
+            .Distinct()
+            .ToArray();
+
+    private static bool IsOrdinaryInputSurvivable(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        PlayerInput input)
+    {
+        int nextLane = ProjectPlayerLane(snapshot, level, input);
+        if (!CanMoveToLaneDuringNextUpdate(snapshot, level, nextLane))
+            return false;
+
+        Dictionary<int, int> firstLaneByReachableLane =
+            new() { [nextLane] = nextLane };
+        for (int tick = 1; tick <= RimDefenseLookaheadTicks; tick++)
+        {
+            AdaptiveOffensiveSnapshot projected =
+                RemoveTargetsWithExpiredPendingZap(snapshot, tick);
+            Dictionary<int, int> nextFirstLanes = [];
+            IEnumerable<int> candidateLanes = tick == 1
+                ? [nextLane]
+                : BuildNextReachableLanes(
+                    firstLaneByReachableLane.Keys, level);
+            foreach (int candidate in candidateLanes)
+            {
+                IReadOnlyList<LastResortThreat> threats =
+                    GetLastResortThreats(projected, candidate, tick);
+                bool safe = IsLaneSafeAtTick(
+                    projected, candidate, tick);
+                if (!safe && threats.Count > 0 && tick == 1)
+                    safe = CanOrdinaryShotsClearThreats(
+                        projected, snapshot.PlayerLane, threats, tick,
+                        allowImmediateShot: input.Fire);
+                if (!safe)
+                    continue;
+                nextFirstLanes.TryAdd(
+                    candidate,
+                    tick == 1
+                        ? candidate
+                        : FirstLaneForReachableCandidate(
+                            candidate, firstLaneByReachableLane, level));
+            }
+            if (nextFirstLanes.Count == 0)
+                return false;
+            firstLaneByReachableLane = nextFirstLanes;
+        }
+        return true;
+    }
+
+    private static PlayerInput BuildValidatedOrdinaryInput(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        ValidatedOrdinarySurvivalAction action)
+    {
+        if (!action.IsCurrent(snapshot))
+            throw new InvalidOperationException(
+                "A validated ordinary survival action was stale before execution.");
+        if (action.NextLane == snapshot.PlayerLane)
+            return action.RequiredFire ? Fire() : default;
+        return MoveOneLaneTo(
+            action.NextLane, snapshot, level, action.RequiredFire);
+    }
+
+    private static int ProjectPlayerLane(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        PlayerInput input)
+    {
+        Player projected = new();
+        projected.ResetPosition(
+            snapshot.PlayerLane, snapshot.PlayerLanePosition);
+        projected.MoveAlongTube(
+            input.MouseDeltaX *
+            TempestGame.TestPlayerSpinnerSensitivity *
+            level.ClockwiseLaneIndexDelta +
+            (input.Right ? TempestGame.PlayerSpeed : 0) -
+            (input.Left ? TempestGame.PlayerSpeed : 0) +
+            input.ControllerAxis * TempestGame.PlayerSpeed,
+            level);
+        return projected.EdgeIndex;
+    }
+
+    private static bool CanMoveToLaneDuringNextUpdate(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        int nextLane) =>
+        nextLane == snapshot.PlayerLane ||
+        level.TryGetAdjacentLane(
+            snapshot.PlayerLane, 1, out int clockwise) &&
+            clockwise == nextLane ||
+        level.TryGetAdjacentLane(
+            snapshot.PlayerLane, -1, out int counterclockwise) &&
+            counterclockwise == nextLane;
+
+    private static AdaptiveOffensiveSnapshot
+        RemoveTargetsWithExpiredPendingZap(
+            AdaptiveOffensiveSnapshot snapshot,
+            int tick) =>
+        snapshot with
+        {
+            Flippers = snapshot.Flippers.Where(enemy =>
+                enemy.PendingSuperZapperDelay <= 0 ||
+                enemy.PendingSuperZapperDelay > tick).ToArray(),
+            Tankers = snapshot.Tankers.Where(enemy =>
+                enemy.PendingSuperZapperDelay <= 0 ||
+                enemy.PendingSuperZapperDelay > tick).ToArray(),
+            Fuseballs = snapshot.Fuseballs.Where(enemy =>
+                enemy.PendingSuperZapperDelay <= 0 ||
+                enemy.PendingSuperZapperDelay > tick).ToArray(),
+            Spikers = snapshot.Spikers.Where(enemy =>
+                enemy.PendingSuperZapperDelay <= 0 ||
+                enemy.PendingSuperZapperDelay > tick).ToArray(),
+            Pulsars = snapshot.Pulsars.Where(enemy =>
+                enemy.PendingSuperZapperDelay <= 0 ||
+                enemy.PendingSuperZapperDelay > tick).ToArray()
+        };
+
+    private static AdaptiveOffensiveSnapshot
+        RemoveTargetsDestroyedBySuperZapper(
+            AdaptiveOffensiveSnapshot snapshot,
+            int tick) =>
+        snapshot with
+        {
+            Flippers = snapshot.Flippers.Where(enemy =>
+                enemy.SuperZapperDestructionDelay <= 0 ||
+                enemy.SuperZapperDestructionDelay > tick).ToArray(),
+            Fuseballs = snapshot.Fuseballs.Where(enemy =>
+                enemy.SuperZapperDestructionDelay <= 0 ||
+                enemy.SuperZapperDestructionDelay > tick).ToArray(),
+            Spikers = snapshot.Spikers.Where(enemy =>
+                enemy.SuperZapperDestructionDelay <= 0 ||
+                enemy.SuperZapperDestructionDelay > tick).ToArray(),
+            Pulsars = snapshot.Pulsars.Where(enemy =>
+                enemy.SuperZapperDestructionDelay <= 0 ||
+                enemy.SuperZapperDestructionDelay > tick).ToArray()
+        };
+
+    private static bool CanOrdinaryShotsClearThreats(
+        AdaptiveOffensiveSnapshot snapshot,
+        int firingLane,
+        IReadOnlyList<LastResortThreat> threats,
+        int collisionTick,
+        bool allowImmediateShot = true)
+    {
+        List<LastResortThreat> distinctThreats = threats
+            .DistinctBy(threat => threat.Key)
+            .ToList();
+        if (distinctThreats.Count == 0)
+            return true;
+        if (distinctThreats.Any(threat =>
+                threat.Kind == LastResortThreatKind.PredictedCargo))
+            return false;
+        if (distinctThreats.Any(threat => !threat.IsPlayerShotEvaluable))
+            return true;
+
+        List<PredictedLastResortShot> shots =
+            BuildOrdinaryShotOpportunities(
+                snapshot, firingLane, collisionTick, allowImmediateShot);
+        bool[,] possibleShots =
+            new bool[distinctThreats.Count, shots.Count];
+        for (int threatIndex = 0;
+             threatIndex < distinctThreats.Count;
+             threatIndex++)
+        {
+            for (int shotIndex = 0; shotIndex < shots.Count; shotIndex++)
+                possibleShots[threatIndex, shotIndex] =
+                    CanShotInterceptLastResortThreat(
+                        snapshot,
+                        distinctThreats[threatIndex],
+                        shots[shotIndex],
+                        collisionTick);
+        }
+
+        return CanMatchEveryThreatToShot(
+            possibleShots, distinctThreats.Count, shots.Count);
+    }
+
+    private static List<PredictedLastResortShot> BuildOrdinaryShotOpportunities(
+        AdaptiveOffensiveSnapshot snapshot,
+        int firingLane,
+        int collisionTick,
+        bool allowImmediateShot)
+    {
+        List<PredictedLastResortShot> shots = snapshot.PlayerShots
+            .Where(shot => shot.Lane == firingLane)
+            .Select(shot => new PredictedLastResortShot(
+                firingLane, shot.Height, 0))
+            .ToList();
+        int activeShotCount = snapshot.PlayerShots.Count;
+        if (!snapshot.PlayerShotCapacityAvailable ||
+            activeShotCount >= snapshot.PlayerShotLimit)
+            return shots;
+
+        List<int> activeShotExitTicks = snapshot.PlayerShots
+            .Select(shot =>
+                Math.Max(1,
+                    (int)Math.Ceiling(
+                        Math.Max(0, shot.Height) /
+                        Shot.MovementSpeed)))
+            .ToList();
+        int releaseTick = snapshot.PlayerShotAvailable && allowImmediateShot
+            ? 0
+            : Math.Max(
+                1,
+                snapshot.PlayerShotAvailable
+                    ? 0
+                    : snapshot.PlayerShotReloadTicksRemaining);
+        while (releaseTick <= collisionTick)
+        {
+            activeShotExitTicks.RemoveAll(tick => tick <= releaseTick);
+            if (activeShotExitTicks.Count >= snapshot.PlayerShotLimit)
+            {
+                releaseTick = activeShotExitTicks.Min();
+                continue;
+            }
+
+            shots.Add(new(
+                firingLane, snapshot.PlayerDepth, releaseTick));
+            int exitTick = releaseTick + Math.Max(
+                1,
+                (int)Math.Ceiling(
+                    snapshot.PlayerDepth / Shot.MovementSpeed));
+            activeShotExitTicks.Add(exitTick);
+            releaseTick += TempestGame.PlayerShotCooldownTicks;
+        }
+        return shots;
+    }
+
+    private static bool CanShotInterceptLastResortThreat(
+        AdaptiveOffensiveSnapshot snapshot,
+        LastResortThreat threat,
+        PredictedLastResortShot shot,
+        int collisionTick)
+    {
+        if (shot.Lane != threat.Lane)
+            return false;
+
+        for (int tick = shot.ReleaseTick + 1;
+             tick <= collisionTick;
+             tick++)
+        {
+            float shotHeight =
+                shot.InitialHeight -
+                Shot.MovementSpeed * (tick - shot.ReleaseTick);
+            if (shotHeight < 0)
+                return false;
+
+            if (threat.Kind == LastResortThreatKind.Projectile)
+            {
+                AdaptiveOffensiveEnemyBullet bullet =
+                    snapshot.EnemyBullets[threat.Index];
+                float bulletHeight =
+                    bullet.Height + bullet.MovementSpeed * (tick - 1);
+                if (MathF.Abs(shotHeight - bulletHeight) <
+                    Shot.MovementSpeed + bullet.MovementSpeed)
+                    return true;
+                continue;
+            }
+
+            if (threat.Kind == LastResortThreatKind.Flipper)
+            {
+                AdaptiveOffensiveFlipper flipper =
+                    snapshot.Flippers[threat.Index];
+                FlipperForecast forecast =
+                    ForecastFlipper(flipper, tick - 1);
+                if (ForecastLiesInLane(forecast, threat.Lane))
+                {
+                    float separation = forecast.Height - shotHeight;
+                    if (separation > 0 && separation < 16)
+                        return true;
+                }
+                continue;
+            }
+
+            if (threat.Kind == LastResortThreatKind.Pulsar)
+            {
+                PulsarForecast forecast = ForecastPulsar(
+                    snapshot.Pulsars[threat.Index], tick - 1);
+                if (forecast.Lane == threat.Lane)
+                {
+                    float separation = forecast.Height - shotHeight;
+                    if (separation > 0 && separation < 16)
+                        return true;
+                }
+                continue;
+            }
+
+            if (threat.Kind == LastResortThreatKind.Fuseball)
+            {
+                (int lane, float height, int _, FuseballState _) =
+                    ForecastFuseball(
+                    snapshot.Fuseballs[threat.Index], tick - 1);
+                if (lane == threat.Lane)
+                {
+                    float separation = height - shotHeight;
+                    if (separation > 0 && separation < 16)
+                        return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static bool CanMatchEveryThreatToShot(
+        bool[,] possibleShots,
+        int threatCount,
+        int shotCount)
+    {
+        if (threatCount > shotCount)
+            return false;
+
+        int[] assignedThreat = Enumerable.Repeat(-1, shotCount).ToArray();
+        bool TryAssign(int threat, bool[] visitedShots)
+        {
+            for (int shot = 0; shot < shotCount; shot++)
+            {
+                if (!possibleShots[threat, shot] || visitedShots[shot])
+                    continue;
+                visitedShots[shot] = true;
+                if (assignedThreat[shot] < 0 ||
+                    TryAssign(assignedThreat[shot], visitedShots))
+                {
+                    assignedThreat[shot] = threat;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        for (int threat = 0; threat < threatCount; threat++)
+            if (!TryAssign(threat, new bool[shotCount]))
+                return false;
+        return true;
+    }
+
+    private static IReadOnlyList<LastResortThreat> GetLastResortThreats(
+        AdaptiveOffensiveSnapshot snapshot,
+        int lane,
+        int tick)
+    {
+        List<LastResortThreat> threats = [];
+        foreach (AdaptiveOffensiveSpike spike in
+                 snapshot.Spikes.Where(candidate =>
+                     candidate.Lane == lane && candidate.Height > Level.Depth))
+            threats.Add(new(
+                $"Spike:{spike.Lane}", LastResortThreatKind.Unknown,
+                -1, lane, -1, IsPlayerShotEvaluable: false));
+
+        for (int index = 0; index < snapshot.EnemyBullets.Count; index++)
+        {
+            AdaptiveOffensiveEnemyBullet bullet =
+                snapshot.EnemyBullets[index];
+            float height =
+                bullet.Height + bullet.MovementSpeed * tick;
+            if (bullet.Lane == lane &&
+                height <= Level.Depth &&
+                Level.Depth - height < 8)
+                threats.Add(new(
+                    $"Projectile:{index}", LastResortThreatKind.Projectile,
+                    index, lane, -1, IsPlayerShotEvaluable: true));
+        }
+
+        for (int index = 0; index < snapshot.Flippers.Count; index++)
+        {
+            AdaptiveOffensiveFlipper flipper = snapshot.Flippers[index];
+            FlipperForecast forecast = ForecastFlipper(flipper, tick);
+            if (forecast.Height >= Level.Depth &&
+                ForecastLiesInLane(forecast, lane))
+                threats.Add(new(
+                    $"Flipper:{flipper.Identity}",
+                    LastResortThreatKind.Flipper, index, lane,
+                    flipper.SuperZapperDestructionDelay,
+                    IsPlayerShotEvaluable: true));
+        }
+
+        for (int index = 0; index < snapshot.Fuseballs.Count; index++)
+        {
+            AdaptiveOffensiveFuseball fuseball = snapshot.Fuseballs[index];
+            if (CouldFuseballOccupyRimLaneAtTick(fuseball, lane, tick))
+                threats.Add(new(
+                    $"Fuseball:{fuseball.Identity}",
+                    LastResortThreatKind.Fuseball, index, lane,
+                    fuseball.SuperZapperDestructionDelay,
+                    IsPlayerShotEvaluable: true));
+        }
+
+        bool pulsing = IsDestructivePulseAtTick(snapshot, tick);
+        for (int index = 0; index < snapshot.Pulsars.Count; index++)
+        {
+            AdaptiveOffensivePulsar pulsar = snapshot.Pulsars[index];
+            PulsarForecast forecast = ForecastPulsar(pulsar, tick);
+            if (forecast.Lane != lane)
+                continue;
+            bool lethal = false;
+            if (Level.Depth - forecast.Height < 8)
+                lethal =
+                    forecast.State is not
+                        (PulsarState.Flipping or
+                         PulsarState.FlippingWithoutClimb) ||
+                    Pulsar.IsWithinFlipKillAngle(
+                        forecast.TotalTurnAngle, forecast.TurnAngle);
+            else if (pulsing &&
+                     Pulsar.IsLanePulsing(forecast.Height, pulsing) &&
+                     forecast.State is PulsarState.Climbing or
+                         PulsarState.Descending)
+                lethal = true;
+            if (lethal)
+                threats.Add(new(
+                    $"Pulsar:{pulsar.Identity}",
+                    LastResortThreatKind.Pulsar, index, lane,
+                    pulsar.SuperZapperDestructionDelay,
+                    IsPlayerShotEvaluable: true));
+        }
+
+        foreach (AdaptiveOffensiveTanker tanker in snapshot.Tankers.Where(
+                     candidate =>
+                         candidate.CargoSpecies ==
+                         TankerCargoSpecies.Pulsar))
+        {
+            int? releaseTick = PredictTankerReleaseTick(
+                snapshot, tanker, plannedTarget: null,
+                plannedTankerReleaseTick: null);
+            if (!releaseTick.HasValue || tick < releaseTick.Value ||
+                !CanTankerCargoThreatenLane(
+                    tanker, lane,
+                    pulsing &&
+                    MayGainCargoCapacityAtShotRelease(
+                        snapshot, tanker, releaseTick.Value)) ||
+                tanker.PulsarCargoMovement is not
+                    PulsarMovementConfiguration movement)
+                continue;
+            float releaseHeight =
+                tanker.Height +
+                tanker.ClimbSpeed *
+                Math.Max(0, releaseTick.Value - 1);
+            float cargoHeight = PredictReleasedPulsarCargoHeight(
+                releaseHeight, movement,
+                tick - releaseTick.Value + 1);
+            if (Level.Depth - cargoHeight < 8 ||
+                pulsing && Pulsar.IsLanePulsing(cargoHeight, pulsing))
+                threats.Add(new(
+                    $"PredictedCargo:{tanker.Identity}",
+                    tanker.CargoReleaseLanes?.Contains(lane) == true
+                        ? LastResortThreatKind.Unknown
+                        : LastResortThreatKind.PredictedCargo,
+                    -1, lane, -1,
+                    IsPlayerShotEvaluable: false));
+        }
+        return threats;
+    }
+
+    private static bool ForecastLiesInLane(
+        FlipperForecast forecast, int lane) =>
+        forecast.Lane == lane ||
+        forecast.State == FlipperState.Flipping &&
+        forecast.DestinationLane == lane;
+
+    private readonly record struct LastResortCollision(
+        int Tick,
+        IReadOnlyList<LastResortCollisionCandidate> Candidates,
+        AdaptiveOffensiveSnapshot? ProjectedSnapshot);
+
+    private readonly record struct LastResortCollisionCandidate(
+        int Lane,
+        IReadOnlyList<LastResortThreat> Threats,
+        int FirstLane = -1);
+
+    private enum LastResortThreatKind
+    {
+        Projectile,
+        Flipper,
+        Fuseball,
+        Pulsar,
+        Unknown,
+        PredictedCargo
+    }
+
+    private readonly record struct LastResortThreat(
+        string Key,
+        LastResortThreatKind Kind,
+        int Index,
+        int Lane,
+        int SuperZapperDestructionDelay,
+        bool IsPlayerShotEvaluable);
+
+    private readonly record struct PredictedLastResortShot(
+        int Lane,
+        float InitialHeight,
+        int ReleaseTick);
+
+    private readonly record struct ValidatedOrdinarySurvivalAction(
+        int EvaluationTick,
+        int DisplayedLevel,
+        int StartingLane,
+        int NextLane,
+        bool RequiredFire,
+        IReadOnlyList<string> Threats)
+    {
+        // This value is consumed in the same decision call, so only tick,
+        // level, and starting lane are needed to reject a stale application.
+        public bool IsCurrent(AdaptiveOffensiveSnapshot snapshot) =>
+            EvaluationTick == snapshot.Tick &&
+            DisplayedLevel == snapshot.DisplayedLevel &&
+            StartingLane == snapshot.PlayerLane;
     }
 
     private bool TryGetRimFlipperOffensiveInput(
@@ -939,7 +1855,7 @@ public sealed class AdaptiveOffensivePlayerPolicy
             if (continued is not null)
             {
                 ActiveManeuver = continued;
-                input = ExecuteManeuver(
+                input = ExecuteRimFlipperOffensiveManeuver(
                     snapshot, level, ranked, continued);
                 return true;
             }
@@ -963,11 +1879,28 @@ public sealed class AdaptiveOffensivePlayerPolicy
             SelectTarget(candidate);
             RimFlipperAttackCommitCount++;
             ActiveManeuver = maneuver;
-            input = ExecuteManeuver(
+            input = ExecuteRimFlipperOffensiveManeuver(
                 snapshot, level, ranked, maneuver);
             return true;
         }
         return false;
+    }
+
+    private PlayerInput ExecuteRimFlipperOffensiveManeuver(
+        AdaptiveOffensiveSnapshot snapshot,
+        Level level,
+        IReadOnlyList<AdaptiveOffensiveTarget> ranked,
+        AdaptiveOffensiveManeuver maneuver)
+    {
+        PlayerInput input =
+            ExecuteManeuver(snapshot, level, ranked, maneuver);
+        if (input.MouseDeltaX != 0 ||
+            input.Left ||
+            input.Right ||
+            input.ControllerAxis != 0)
+            // A displaced route must not resume from a lane offense has changed.
+            ActiveOpenRimDefenseManeuver = null;
+        return input;
     }
 
     private bool TryGetOffensiveZapperInput(
@@ -2754,7 +3687,8 @@ public sealed class AdaptiveOffensivePlayerPolicy
         int lane,
         int ticks,
         AdaptiveOffensiveTarget? plannedTarget = null,
-        int? plannedTankerReleaseTick = null)
+        int? plannedTankerReleaseTick = null,
+        bool includePotentialCargoSafetyEnvelope = true)
     {
         bool pulsing = IsDestructivePulseAtTick(snapshot, ticks);
         foreach (AdaptiveOffensivePulsar pulsar in snapshot.Pulsars)
@@ -2786,17 +3720,21 @@ public sealed class AdaptiveOffensivePlayerPolicy
                          candidate.CargoSpecies ==
                          TankerCargoSpecies.Pulsar))
         {
-            if (tanker.CargoReleaseLanes is not { Count: > 0 } releaseLanes ||
-                !releaseLanes.Contains(lane) ||
-                tanker.PulsarCargoMovement is not
-                    PulsarMovementConfiguration movement)
-                continue;
             int? releaseTick = PredictTankerReleaseTick(
                 snapshot, tanker, plannedTarget,
                 plannedTankerReleaseTick);
             // Production shot releases can become active on this same update;
             // no post-release grace interval is assumed.
-            if (!releaseTick.HasValue || ticks < releaseTick.Value)
+            if (!releaseTick.HasValue || ticks < releaseTick.Value ||
+                !CanTankerCargoThreatenLane(
+                    tanker, lane,
+                    includePotentialCargoSafetyEnvelope &&
+                    pulsing &&
+                    MayGainCargoCapacityAtShotRelease(
+                        snapshot, tanker, releaseTick.Value,
+                        plannedTarget, plannedTankerReleaseTick)) ||
+                tanker.PulsarCargoMovement is not
+                    PulsarMovementConfiguration movement)
                 continue;
 
             float releaseHeight =
@@ -2812,6 +3750,39 @@ public sealed class AdaptiveOffensivePlayerPolicy
                 return true;
         }
         return false;
+    }
+
+    private static bool CanTankerCargoThreatenLane(
+        AdaptiveOffensiveTanker tanker,
+        int lane,
+        bool includePotentialLanes) =>
+        tanker.CargoReleaseLanes?.Contains(lane) == true ||
+        // Exact lanes model current production capacity. The separate potential
+        // envelope is defensive-only: same-update removals can increase capacity
+        // before a latent Pulsar becomes active during a destructive pulse.
+        includePotentialLanes &&
+        tanker.PotentialCargoReleaseLanes?.Contains(lane) == true;
+
+    private static bool MayGainCargoCapacityAtShotRelease(
+        AdaptiveOffensiveSnapshot snapshot,
+        AdaptiveOffensiveTanker tanker,
+        int releaseTick,
+        AdaptiveOffensiveTarget? plannedTarget = null,
+        int? plannedTankerReleaseTick = null)
+    {
+        bool existingShotReleasesTanker = snapshot.PlayerShots.Any(
+            shot => PredictShotTankerHitTick(shot, tanker) == releaseTick);
+        if (existingShotReleasesTanker)
+            return snapshot.PlayerShots.Count > 1;
+
+        bool plannedShotReleasesTanker =
+            plannedTarget is not null &&
+            plannedTarget.Kind ==
+                AdaptiveOffensiveTargetKind.Tanker &&
+            plannedTarget.Identity == tanker.Identity &&
+            plannedTankerReleaseTick == releaseTick;
+        return plannedShotReleasesTanker &&
+            snapshot.PlayerShots.Count > 0;
     }
 
     private static bool IsDestructivePulseAtTick(

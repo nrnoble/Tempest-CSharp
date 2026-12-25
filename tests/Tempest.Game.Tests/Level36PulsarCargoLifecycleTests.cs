@@ -104,6 +104,48 @@ public sealed class Level36PulsarCargoLifecycleTests
     }
 
     [Fact]
+    public void SameUpdateCapacityExpansionMaterializesBothPulsarCargoUnits()
+    {
+        (TempestGame game, Tanker tanker, int[] cargoIds) =
+            CreateProductionTanker();
+        List<Fuseball> fuseballs =
+            GetPrivateList<Fuseball>(game, "fuseballs");
+        List<object> collisionOrder =
+            GetPrivateList<object>(game, "developmentCollisionOrder");
+        for (int index = 0; index < 5; index++)
+        {
+            Fuseball filler = new(6 + index);
+            fuseballs.Add(filler);
+            collisionOrder.Add(filler);
+        }
+        Fuseball earlierDestruction = fuseballs[0];
+
+        Assert.Equal(
+            1,
+            game.PredictTankerCargoReleaseCount(
+                tanker, tankerWillBeRemoved: true));
+
+        fuseballs.Remove(earlierDestruction);
+        collisionOrder.Remove(earlierDestruction);
+        RemoveActiveTanker(game, tanker);
+        ReleaseTankerCargo(
+            game, tanker, TankerReleaseKind.PlayerShotDestruction);
+
+        List<Pulsar> pending =
+            GetPrivateList<Pulsar>(
+                game, "shotReleasedPulsarCargoPendingActivation");
+        Assert.Equal(cargoIds, pending.Select(cargo =>
+            cargo.CargoUnitId).Order());
+        Assert.Equal(2, pending.Count);
+        Assert.Equal(
+            [
+                game.CurrentLevel.PreviousEdge(tanker.EdgeIndex),
+                game.CurrentLevel.NextEdge(tanker.EdgeIndex)
+            ],
+            pending.Select(cargo => cargo.EdgeIndex));
+    }
+
+    [Fact]
     public void PlayerDeathReentersTheSamePulsarCargoAndOriginalPulsarIdentities()
     {
         (TempestGame game, Tanker tanker, int[] cargoIds) = CreateProductionTanker();

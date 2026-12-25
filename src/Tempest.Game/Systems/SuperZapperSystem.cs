@@ -6,6 +6,8 @@ public sealed class SuperZapperSystem
 {
     public const int InitialCharges = 2;
     public const int FlashDurationTicks = 60;
+    public const int FirstDestructionDelayUpdates = 4;
+    public const int AdditionalTargetDelayUpdates = 2;
 
     private int displayPhase;
 
@@ -42,18 +44,19 @@ public sealed class SuperZapperSystem
         int strength = ChargesRemaining;
         if (strength == 2)
         {
-            int delay = 4;
+            int delay = FirstDestructionDelayUpdates;
             // Rejected bullets are visited but do not consume an accepted-target delay slot.
             foreach (Enemy enemy in sourceOrder)
                 if (enemy.TryZap(delay))
-                    delay += 2;
+                    delay += AdditionalTargetDelayUpdates;
 
             FlashTicksRemaining = FlashDurationTicks;
         }
         else
         {
             Enemy? selected = SelectTarget(sourceOrder, playerEdge, edgeCount, continuous);
-            if (selected is not null && selected.TryZap(4))
+            if (selected is not null &&
+                selected.TryZap(FirstDestructionDelayUpdates))
                 FlashTicksRemaining = FlashDurationTicks;
         }
 
@@ -121,6 +124,9 @@ public sealed class SuperZapperSystem
             distance = edgeCount - distance;
         return distance;
     }
+
+    internal static bool IsEligibleTarget(Enemy enemy) =>
+        GetSourceType(enemy) > 1;
 
     private static int GetSourceType(Enemy enemy) => enemy switch
     {

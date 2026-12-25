@@ -172,6 +172,42 @@ public sealed class TempestGame
             horizonUpdates);
     internal int GetDevelopmentCollisionOrder(object target) =>
         developmentCollisionOrder.IndexOf(target);
+    internal IReadOnlyDictionary<Enemy, int>
+        PredictSuperZapperDestructionDelays()
+    {
+        if (SuperZapper.ChargesRemaining <= 0)
+            return new Dictionary<Enemy, int>();
+
+        IReadOnlyList<Enemy> sourceOrder =
+            GetZapperSourceOrder().ToArray();
+        if (SuperZapper.ChargesRemaining == 1)
+        {
+            Enemy? selected = SuperZapperSystem.SelectTarget(
+                sourceOrder,
+                Player.EdgeIndex,
+                CurrentLevel.Definition.Points.Count,
+                CurrentLevel.Continuous);
+            return selected is null
+                ? new Dictionary<Enemy, int>()
+                : new Dictionary<Enemy, int>
+                {
+                    [selected] =
+                        SuperZapperSystem.FirstDestructionDelayUpdates
+                };
+        }
+
+        Dictionary<Enemy, int> delays =
+            new(ReferenceEqualityComparer.Instance);
+        int delay = SuperZapperSystem.FirstDestructionDelayUpdates;
+        foreach (Enemy enemy in sourceOrder)
+        {
+            if (!SuperZapperSystem.IsEligibleTarget(enemy))
+                continue;
+            delays[enemy] = delay;
+            delay += SuperZapperSystem.AdditionalTargetDelayUpdates;
+        }
+        return delays;
+    }
     public IReadOnlyList<EnemyBullet> EnemyBullets => enemyBullets;
     public IReadOnlyList<Flipper> Flippers => flippers;
     public IReadOnlyList<Egg> Eggs => CurrentLevel.Eggs;
