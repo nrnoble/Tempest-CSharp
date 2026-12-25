@@ -32,4 +32,12 @@ internal sealed record EnemyActorTelemetryEvent(
     Enemy Actor,
     EnemyBullet? Projectile,
     EnemyLifetimeTerminationReason? TerminationReason,
-    double FiringCadenceHz);
+    double FiringCadenceHz)
+{
+    public int DisplayedLevel { get; init; }
+    public string? ActorState { get; init; }
+    public int ActorLane { get; init; }
+    public float ActorHeight { get; init; }
+    public int? ProjectileLane { get; init; }
+    public float? ProjectileHeight { get; init; }
+}

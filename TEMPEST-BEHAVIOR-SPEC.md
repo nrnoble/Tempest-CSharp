@@ -2068,9 +2068,20 @@ evaluation order is Tankers, Flippers, then Spikers as an explicitly classified
 project translation; ROM-backed evidence establishes the shared phase but does
 not establish this C# species ordering or exact ROM-slot mapping.
 
-The default approximately 27.34375-Hz opportunity cadence remains a project
-timing translation rather than an instrumented MAME frequency. Passive
-telemetry and all accepted statistical infrastructure remain preserved.
+**PROJECT TRANSLATION / manually accepted provisional fidelity setting
+(2026-12-16):** The shared production enemy-firing opportunity default is
+20 Hz across Levels 1-99. Neal manually compared candidate cadences against
+MAME and selected 20 Hz as the closest acceptable current approximation. The
+exact Atari arcade cadence has not been objectively established; stronger
+arcade timing evidence may justify a future revision. The
+`--enemy-firing-hz` override remains available, including 24 and 27.34375 Hz.
+New recordings store the cadence explicitly; older recordings without it
+retain the former 27.34375 Hz playback default. Neal manually accepted this
+production timing, while retaining the classification that 20 Hz is a
+project calibration rather than an objectively measured arcade frequency.
+Passive telemetry records displayed level, actor state/lane/height, projectile
+lane/height, cadence, and lifecycle outcomes; accepted statistical
+infrastructure remains preserved.
 Pulsar/Fuseball firing-flag interpretation remains deferred, and their gameplay
 behavior was not changed.
 
@@ -2083,18 +2094,25 @@ of 247 at both frequencies also do not imply that Flippers bypassed or were
 independent of the shared firing phase: the pilot separately recorded 2,284
 eligible decisions at 20 Hz and 2,729 at 27.34375 Hz.
 
+The 2026-12-16 cross-level correction separately establishes that multi-seed
+physical-actor aggregation must use cadence, seed, displayed level, species,
+origin, and `PhysicalActorId`; lifetime identity additionally includes
+`LifetimeId`. This is a reporting and test-infrastructure safeguard, not a
+production gameplay rule. The rough 10%–15% subjective perception remains
+unmeasured and not a target. Neal's manual MAME comparison continues to support
+20 Hz over 27.34375 Hz; 24 Hz remains manually untested.
+
 Fresh validation passed 81 focused headless/telemetry tests and 55 relevant
 Tanker/Spiker firing tests, and the Release build passed with 0 warnings and
-0 errors. The full suite result was 2,792 passed and 10 known baseline
-failures: one Level 3 / ExitZoom recording mismatch, two Level 6 firing tests,
-five Level 15 Fuseball/identity tests, and two Level 26 cargo reconstruction
-tests. The reconciliation report is the current authority for these baseline
-conditions.
+0 errors. Historical `lvl1-16.json` and its checkpoint profile are preserved
+but retired from active automated regression; intentional timing changes
+invalidated their deterministic trajectories, so they are not current
+behavioral oracles.
 
-Pulsar and Fuseball adaptive support, visible adaptive play, machine-learning
-attract mode, the 20 Hz/27.34375 Hz statistical experiment, and any
-arcade-fidelity conclusion are deferred. The next authorized work is the
-read-only Atari ROM Flipper firing architecture investigation.
+At the time of this baseline, Pulsar and Fuseball adaptive support, visible
+adaptive play, machine-learning attract mode, the 20 Hz/27.34375 Hz statistical
+experiment, and an arcade-fidelity conclusion were deferred. The subsequent
+provisional cadence decision is recorded above.
 
 ### Headless Test Player timing-data strategy (manually accepted)
 

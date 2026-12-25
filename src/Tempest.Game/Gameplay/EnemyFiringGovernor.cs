@@ -98,7 +98,7 @@ internal static class EnemyFiringGovernor
 
 internal sealed class EnemyFiringOpportunityScheduler
 {
-    internal const double DefaultOpportunityHz = 27.34375;
+    internal const double DefaultOpportunityHz = 20.0;
     private const long FixedPointScale = 1L << 20;
 
     private readonly long incrementPerSimulationUpdate;

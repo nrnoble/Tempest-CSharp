@@ -885,7 +885,15 @@ public sealed class TempestGame
             actor,
             projectile,
             null,
-            EnemyFiringOpportunityHz));
+            EnemyFiringOpportunityHz)
+        {
+            DisplayedLevel = CurrentLevel.Configuration.DisplayedLevel,
+            ActorState = GetTelemetryActorState(actor),
+            ActorLane = actor.EdgeIndex,
+            ActorHeight = actor.Height,
+            ProjectileLane = projectile.EdgeIndex,
+            ProjectileHeight = projectile.Height
+        });
     }
 
     private void RecordEnemyFiringAttempt(
@@ -894,6 +902,21 @@ public sealed class TempestGame
     {
         if (enemyActorTelemetryEvents is null)
             return;
+
+        EnemyActorTelemetryEvent CreateEvent(EnemyActorTelemetryEventKind kind) =>
+            new(
+                simulationUpdate,
+                kind,
+                actor,
+                null,
+                null,
+                EnemyFiringOpportunityHz)
+            {
+                DisplayedLevel = CurrentLevel.Configuration.DisplayedLevel,
+                ActorState = GetTelemetryActorState(actor),
+                ActorLane = actor.EdgeIndex,
+                ActorHeight = actor.Height
+            };
 
         EnemyActorTelemetryEventKind kind = outcome switch
         {
@@ -910,24 +933,13 @@ public sealed class TempestGame
 
         if (outcome != EnemyFiringGovernor.FiringAttemptOutcome.Ineligible)
         {
-            enemyActorTelemetryEvents.Add(new EnemyActorTelemetryEvent(
-                simulationUpdate,
-                EnemyActorTelemetryEventKind.EligibleFiringDecision,
-                actor,
-                null,
-                null,
-                EnemyFiringOpportunityHz));
+            enemyActorTelemetryEvents.Add(
+                CreateEvent(EnemyActorTelemetryEventKind.EligibleFiringDecision));
         }
 
         if (kind != EnemyActorTelemetryEventKind.EligibleFiringDecision)
         {
-            enemyActorTelemetryEvents.Add(new EnemyActorTelemetryEvent(
-                simulationUpdate,
-                kind,
-                actor,
-                null,
-                null,
-                EnemyFiringOpportunityHz));
+            enemyActorTelemetryEvents.Add(CreateEvent(kind));
         }
     }
 
@@ -943,8 +955,22 @@ public sealed class TempestGame
             actor,
             null,
             reason,
-            EnemyFiringOpportunityHz));
+            EnemyFiringOpportunityHz)
+        {
+            DisplayedLevel = CurrentLevel.Configuration.DisplayedLevel,
+            ActorState = GetTelemetryActorState(actor),
+            ActorLane = actor.EdgeIndex,
+            ActorHeight = actor.Height
+        });
     }
+
+    private static string? GetTelemetryActorState(Enemy actor) => actor switch
+    {
+        Flipper flipper => flipper.State.ToString(),
+        Tanker tanker => tanker.State.ToString(),
+        Spiker spiker => spiker.State.ToString(),
+        _ => null
+    };
 
     private void RecordEnemyLifetimesInterruptedByPlayerDeath()
     {

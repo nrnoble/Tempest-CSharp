@@ -66,7 +66,7 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "  --StartingScore <value> starts a direct diagnostic game at a score from 0 through 999999.\n" +
         "  --BonusLives <value> awards one life per score interval: 0, 5000, 10000, 15000, or 20000 (default 20000).\n" +
         "  --ScoreSize <value> scales only the active gameplay score; default 0.75, range 0.5 through 1.5.\n" +
-        "  --enemy-firing-hz <value> sets the candidate shared Flipper/Tanker/Spiker firing-opportunity cadence; default 27.34375 Hz is PROJECT TRANSLATION, not an arcade/MAME measurement.\n" +
+        "  --enemy-firing-hz <value> sets the shared Flipper/Tanker/Spiker firing-opportunity cadence; default 20 Hz is PROJECT TRANSLATION, not an arcade/MAME measurement.\n" +
         "  --level14-rom-enemy-firing enables the DEVELOPMENT-ONLY Level 14 ROM-shaped Tanker firing governor; requires --level 14 or --start-level 14.\n" +
         "  --level14-enemy-shot-holdoff-ms <value> quantizes the successful-shot recharge for that diagnostic (default 683.333 ms / 41 updates).\n" +
         "  Ready comparisons: --start-level 14 --level14-rom-enemy-firing --level14-enemy-shot-holdoff-ms 683.333\n" +
@@ -608,9 +608,13 @@ try
         string playbackPath = Path.GetFullPath(
             ApplicationPaths.Current.ResolveGameplayRecordingPath(gameplayFileCommand.Path));
         GameplayRecording file = GameplayRecordingFile.LoadRecording(playbackPath);
-        gameplayStartupConfiguration = file.StartupConfiguration with {
-            EnemyFiringOpportunityHz = enemyFiringOpportunityHz
-        };
+        gameplayStartupConfiguration = file.StartupConfiguration;
+        if (args.Contains("--enemy-firing-hz", StringComparer.Ordinal))
+        {
+            gameplayStartupConfiguration = gameplayStartupConfiguration with {
+                EnemyFiringOpportunityHz = enemyFiringOpportunityHz
+            };
+        }
         if (bonusLivesExplicitlySpecified)
         {
             gameplayStartupConfiguration = gameplayStartupConfiguration with {
@@ -708,7 +712,7 @@ try
         PlayerInputReplay replay = playback ??
             throw new InvalidOperationException("The Level 1 playback profile was not initialized.");
         GameplayStartupConfiguration startup = new(1, Player.DefaultStartingLives,
-            1.0, replay.RandomSeed,
+            1.0, replay.RandomSeed, enemyFiringOpportunityHz: enemyFiringOpportunityHz,
             bonusLifeInterval: bonusLifeInterval);
         visiblePlaybackController = new(new GameplayPlaybackSession(
             startup, replay, audio, invincible));

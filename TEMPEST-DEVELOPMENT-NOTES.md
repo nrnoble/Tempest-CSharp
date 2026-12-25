@@ -2321,22 +2321,29 @@ per-actor delay state, shared enemy-bullet collection and capacity, pressure
 thresholds, random-before-capacity decision order, and single gameplay RNG
 stream remain in use.
 
-The default candidate shared opportunity cadence is approximately 27.34375 Hz.
-This remains a project timing translation, not a measured MAME runtime
-frequency or proof of exact arcade firing-frequency fidelity. Pulsar and
+**PROJECT TRANSLATION / manually accepted provisional fidelity setting (2026-12-16):**
+The shared production enemy-firing opportunity default is 20 Hz across Levels
+1-99. Neal manually compared candidate cadences against MAME and selected 20 Hz
+as the closest acceptable current approximation. The exact Atari cadence has
+not been objectively established; stronger arcade timing evidence may justify
+a future revision. `--enemy-firing-hz` remains available for overrides,
+including 24 and 27.34375 Hz. New recordings store their cadence; older
+recordings without it retain the former 27.34375 Hz playback default.
+Neal manually accepted this production timing; it remains a project
+calibration rather than a measured arcade frequency. Passive telemetry records
+displayed level, actor state/lane/height, projectile lane/height, cadence,
+and lifecycle outcomes. Pulsar and
 Fuseball conventional-firing behavior is unchanged, and interpretation of
 their ROM `$40` shooter-flag bits remains deferred.
 
 Fresh validation passed 568 focused shared-firing, telemetry, and lifecycle
 tests. The Release build passed with zero warnings and errors. The full suite
-passed 2799 of 2807 tests; the eight failures are the Level 1 / ExitZoom
-accepted-recording divergence, five Level 15 Fuseball/identity failures, and
-two Level 26 cargo-reconstruction failures.
-
-The accepted Levels 1-16 campaign recording remains unchanged and preserved.
-It now diverges first at Level 1 / ExitZoom, expected recording frame 635,
-after the Level 1 / Playing checkpoint. Later recording checkpoints are not
-claiming a pass after this mismatch.
+passed 2799 of 2807 tests; the five Level 15 Fuseball/identity failures and
+two Level 26 cargo-reconstruction failures remain separate baseline issues.
+The historical Level 1-16 campaign recording and checkpoint profile are
+preserved but retired from active automated regression because intentional
+timing changes invalidated their former trajectories; their mismatch no
+longer blocks current closeout.
 
 **AUTOMATED TESTED:** Initial-ready behavior; five holdoffs and capacities;
 timer progression through Level 2 below-rim lane changes; transition emission
@@ -3429,6 +3436,16 @@ animation. This is a separate deferred presentation milestone; it was not
 implemented in Phase 2 and is not new source-backed arcade evidence.
 
 ### Headless Test Player measurement baseline — December 15, 2026
+
+**2026-12-16 cross-level firing-analysis correction — COMPLETE.** The saved
+eight-seed Levels 8/12/16, 20/24/27.34375 Hz evidence was corrected from
+immutable lifetime and event artifacts without gameplay reruns. The corrected
+cross-run physical identity is cadence + seed + displayed level + species +
+origin + `PhysicalActorId`; lifetime identity adds `LifetimeId`. Raw actor-ID
+collisions across seeds are distinct physical actors. Lifetime episodes and
+physical-actor shot distributions remain separate. The correction found
+three-shot Tanker and Spiker lifetimes that the original report had omitted.
+No production cadence or firing behavior changed.
 
 **DEVELOPMENT-ONLY / READY WITH DOCUMENTED BASELINE FAILURES.** The adaptive
 headless player, fixed seed banks, randomized sampling, paired A/B support,

@@ -17,6 +17,8 @@ public static class GameplayRecordingFile
 	public const string Level1Scenario = "level1";
 	public const string ProductionScenario = "production";
 
+	// Older recordings omitted the then-default cadence, so keep their playback stable.
+	private const double LegacyDefaultEnemyFiringOpportunityHz = 27.34375;
 	// Existing recordings predate score-based bonus lives; absent metadata preserves replay behavior.
 	private const int LegacyBonusLifeInterval = BonusLifeConfiguration.Disabled;
 
@@ -86,10 +88,7 @@ public static class GameplayRecordingFile
 			Level14EnemyShotHoldoffUpdates =
 				recording.StartupConfiguration.Level14EnemyShotHoldoffUpdates,
 			EnemyFiringOpportunityHz =
-				recording.StartupConfiguration.EnemyFiringOpportunityHz ==
-				GameplayStartupConfiguration.DefaultEnemyFiringOpportunityHz
-					? null
-					: recording.StartupConfiguration.EnemyFiringOpportunityHz,
+				recording.StartupConfiguration.EnemyFiringOpportunityHz,
 			BonusLifeInterval =
 				recording.StartupConfiguration.BonusLifeInterval,
 			DurationTicks = recording.DurationTicks,
@@ -155,6 +154,7 @@ public static class GameplayRecordingFile
 
 		GameplayStartupConfiguration startup = new(1, Player.DefaultStartingLives, 1.0,
 			document.RandomSeed,
+			enemyFiringOpportunityHz: LegacyDefaultEnemyFiringOpportunityHz,
 			bonusLifeInterval: LegacyBonusLifeInterval);
 		PlayerInputFrame[] frames = ParseFrames(document.Frames, document.DurationTicks);
 		return new GameplayRecording(startup, new PlayerInputReplay(document.RandomSeed,
@@ -199,7 +199,7 @@ public static class GameplayRecordingFile
 				document.Level14EnemyShotHoldoffRequestedMilliseconds,
 				document.Level14EnemyShotHoldoffUpdates,
 				document.EnemyFiringOpportunityHz ??
-					GameplayStartupConfiguration.DefaultEnemyFiringOpportunityHz,
+					LegacyDefaultEnemyFiringOpportunityHz,
 				document.BonusLifeInterval ?? LegacyBonusLifeInterval);
 		}
 		catch (ArgumentException exception)

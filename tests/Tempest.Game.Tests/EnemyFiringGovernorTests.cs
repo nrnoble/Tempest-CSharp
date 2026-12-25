@@ -168,11 +168,25 @@ public sealed class EnemyFiringGovernorTests
             flipper.ShotDelayTicks);
         Assert.Equal(game.CurrentLevel.Configuration.FlipperShotHoldoffTicks,
             spiker.ShotDelayTicks);
-        Assert.Equal(
-            new Enemy[] { tanker, flipper, spiker },
+        EnemyActorTelemetryEvent[] firedEvents =
             game.EnemyActorTelemetryEvents
                 .Where(evt => evt.Kind == EnemyActorTelemetryEventKind.Fired)
-                .Select(evt => evt.Actor));
+                .ToArray();
+        Assert.Equal(
+            new Enemy[] { tanker, flipper, spiker },
+            firedEvents.Select(evt => evt.Actor));
+        Assert.All(firedEvents, evt =>
+        {
+            Assert.Equal(
+                game.CurrentLevel.Configuration.DisplayedLevel,
+                evt.DisplayedLevel);
+            Assert.NotNull(evt.ActorState);
+            Assert.Equal(evt.Actor.EdgeIndex, evt.ActorLane);
+            Assert.Equal(evt.Actor.Height, evt.ActorHeight);
+            Assert.NotNull(evt.Projectile);
+            Assert.Equal(evt.Projectile.EdgeIndex, evt.ProjectileLane);
+            Assert.Equal(evt.Projectile.Height, evt.ProjectileHeight);
+        });
     }
 
     [Fact]
@@ -242,7 +256,7 @@ public sealed class EnemyFiringGovernorTests
             replayPasses += replayPass ? 1 : 0;
         }
 
-        Assert.Equal(2734, candidatePasses);
+        Assert.Equal(1999, candidatePasses);
         Assert.Equal(candidatePasses, replayPasses);
     }
 
@@ -311,17 +325,49 @@ public sealed class EnemyFiringGovernorTests
     }
 
     [Fact]
-    public void EnemyFiringHzCommandLineUsesCandidateDefaultAndParsesFixedOverride()
+    public void EnemyFiringHzCommandLineUsesProductionDefaultAndParsesFixedOverride()
     {
         Assert.True(DebugController.TryParseEnemyFiringOpportunityHz(
             [], out double defaultHz, out string? defaultError));
-        Assert.Equal(27.34375, defaultHz);
+        Assert.Equal(20.0, defaultHz);
         Assert.Null(defaultError);
 
         Assert.True(DebugController.TryParseEnemyFiringOpportunityHz(
             ["--enemy-firing-hz", "30.5"], out double overrideHz, out string? overrideError));
         Assert.Equal(30.5, overrideHz);
         Assert.Null(overrideError);
+    }
+
+    [Theory]
+    [InlineData("24", 24.0)]
+    [InlineData("27.34375", 27.34375)]
+    public void EnemyFiringHzOverridesReachTheGame(string value, double expected)
+    {
+        Assert.True(DebugController.TryParseEnemyFiringOpportunityHz(
+            ["--enemy-firing-hz", value], out double cadence, out string? error), error);
+        TempestGame game = new(enemyFiringOpportunityHz: cadence);
+
+        Assert.Equal(expected, cadence);
+        Assert.InRange(game.EnemyFiringOpportunityHz, expected - 0.0001, expected + 0.0001);
+    }
+
+    [Fact]
+    public void DefaultCadenceAppliesAtStartupAndSurvivesProductionProgression()
+    {
+        TempestGame normal = new();
+        TempestGame direct = new(startingProductionLevel: 7);
+        Assert.InRange(normal.EnemyFiringOpportunityHz, 19.9999, 20.0001);
+        for (int level = 1; level <= 99; level++)
+        {
+            TempestGame levelGame = new(startingProductionLevel: level);
+            Assert.InRange(levelGame.EnemyFiringOpportunityHz, 19.9999, 20.0001);
+        }
+
+        typeof(TempestGame).GetMethod("CompleteSuccessfulExit",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(direct, null);
+
+        Assert.Equal(8, direct.CurrentLevel.Configuration.DisplayedLevel);
+        Assert.InRange(direct.EnemyFiringOpportunityHz, 19.9999, 20.0001);
     }
 
     [Theory]

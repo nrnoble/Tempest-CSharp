@@ -64,6 +64,7 @@ public sealed class GameplayRecordingTests
 			Assert.Equal(5, root.GetProperty("StartingDisplayedLevel").GetInt32());
 			Assert.Equal(10, root.GetProperty("StartingLives").GetInt32());
 			Assert.Equal(2.5, root.GetProperty("RimSpeedMultiplier").GetDouble());
+			Assert.Equal(20.0, root.GetProperty("EnemyFiringOpportunityHz").GetDouble());
 			Assert.Equal(inputs.Length, root.GetProperty("DurationTicks").GetInt32());
 			Assert.Equal(inputs.Length, root.GetProperty("Frames").GetArrayLength());
 
@@ -423,12 +424,52 @@ public sealed class GameplayRecordingTests
 			GameplayRecording file = GameplayRecordingFile.LoadRecording(path);
 
 			Assert.Equal(new GameplayStartupConfiguration(1, 3, 1.0, 1981,
+				enemyFiringOpportunityHz: 27.34375,
 				bonusLifeInterval: BonusLifeConfiguration.Disabled),
 				file.StartupConfiguration);
 			Assert.Same(LevelConfiguration.Level1, file.Replay.StartingConfiguration);
 			Assert.Equal(new PlayerInputFrame(0,
 				new PlayerInput(true, 1.25f, true, false, true, -0.75f), true),
 				file.Replay.GetFrame(0));
+		});
+	}
+
+	[Theory]
+	[InlineData(20.0)]
+	[InlineData(24.0)]
+	[InlineData(27.34375)]
+	public void RecordingStoresCadenceExplicitlyAndPlaybackRestoresIt(double cadence)
+	{
+		GameplayStartupConfiguration startup = new(7, 3, 1.0, 1981,
+			enemyFiringOpportunityHz: cadence);
+		PlayerInputRecorder recorder = new(startup);
+		recorder.CaptureTick(0, default);
+		WithTemporaryDirectory(directory =>
+		{
+			string path = Path.Combine(directory, "cadence.json");
+			GameplayRecordingFile.SaveNew(path, recorder);
+			using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+			Assert.Equal(cadence, document.RootElement.GetProperty("EnemyFiringOpportunityHz").GetDouble());
+			GameplayRecording recording = GameplayRecordingFile.LoadRecording(path);
+			Assert.Equal(cadence, recording.StartupConfiguration.EnemyFiringOpportunityHz);
+			GameplayPlaybackSession session = new(recording.StartupConfiguration, recording.Replay);
+			Assert.InRange(session.Game.EnemyFiringOpportunityHz, cadence - 0.0001, cadence + 0.0001);
+		});
+	}
+
+	[Theory]
+	[InlineData(1)]
+	[InlineData(2)]
+	public void LegacyRecordingWithoutCadenceRetainsPreviousPlaybackDefault(int version)
+	{
+		WithTemporaryDirectory(directory =>
+		{
+			string path = Path.Combine(directory, "legacy.json");
+			File.WriteAllText(path, CreateJson(version: version));
+			GameplayRecording recording = GameplayRecordingFile.LoadRecording(path);
+			Assert.Equal(27.34375, recording.StartupConfiguration.EnemyFiringOpportunityHz);
+			Assert.Equal(BonusLifeConfiguration.Disabled,
+				recording.StartupConfiguration.BonusLifeInterval);
 		});
 	}
 

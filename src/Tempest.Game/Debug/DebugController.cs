@@ -1759,6 +1759,8 @@ public sealed class DebugController
 			return false;
 		if (!TryParsePresentationSelection(arguments, out _, out error))
 			return false;
+		if (!TryParseEnemyFiringOpportunityHz(arguments, out _, out error))
+			return false;
 		for (int index = 0; index < arguments.Count; index++)
 		{
 			if (arguments[index] == "--level7-spiker-match-tanker-speed")
@@ -2016,6 +2018,13 @@ public sealed class DebugController
 			}
 
 			if (option == "--speed")
+			{
+				if (!TryReadOptionValue(arguments, ref index, option, out _, out error))
+					return false;
+				continue;
+			}
+
+			if (option == "--enemy-firing-hz")
 			{
 				if (!TryReadOptionValue(arguments, ref index, option, out _, out error))
 					return false;
