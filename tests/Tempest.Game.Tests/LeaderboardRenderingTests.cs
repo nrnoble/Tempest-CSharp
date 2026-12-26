@@ -10,7 +10,7 @@ namespace Tempest.Game.Tests;
 public sealed class LeaderboardRenderingTests
 {
     [Fact]
-    public void ScreenRendersWithoutGameplayAndCoversEightFiniteRows()
+    public void ScreenRendersWithoutGameplayAndCoversFifteenFiniteRows()
     {
         LeaderboardScreenModel model = new(
             LeaderboardScreenPhase.Display,
@@ -39,7 +39,7 @@ public sealed class LeaderboardRenderingTests
     }
 
     [Fact]
-    public void DisplayUsesCompactArcadeTextAndEightPeriodRanks()
+    public void DisplayUsesCompactArcadeTextAndFifteenPeriodRanks()
     {
         LeaderboardScreenModel model = new(
             LeaderboardScreenPhase.Display,
@@ -60,23 +60,23 @@ public sealed class LeaderboardRenderingTests
         Assert.DoesNotContain(lines, line => line.Text == "PRESS R TO RESTART");
         Assert.DoesNotContain(lines, line => line.Text == "CREDITS 1");
         Assert.Equal(
-            Enumerable.Range(1, 8).Select(rank => $"{rank}."),
+            Enumerable.Range(1, 15).Select(rank => $"{rank}."),
             lines.Select(line => line.Text)
-                .Where(text => text.Length is 2 &&
-                    text[0] is >= '1' and <= '8' && text[1] == '.')
+                .Where(text => text.EndsWith(".", StringComparison.Ordinal) &&
+                    int.TryParse(text[..^1], out _))
                 .Distinct());
 
         (Vector2 Min, Vector2 Max) heading = GetBounds(lines, "HIGH SCORES");
         (Vector2 Min, Vector2 Max) firstRow = GetBounds(lines, "1.");
-        (Vector2 Min, Vector2 Max) lastRow = GetBounds(lines, "8.");
+        (Vector2 Min, Vector2 Max) lastRow = GetBounds(lines, "15.");
         LeaderboardVectorLine[] rowLines = lines
             .Where(line => line.Color == Color.Blue)
             .ToArray();
         Assert.InRange(heading.Max.X - heading.Min.X, 200, 320);
         Assert.True(heading.Max.Y < firstRow.Min.Y);
-        Assert.True(lastRow.Max.Y < 500);
+        Assert.True(lastRow.Max.Y < 600);
         Assert.True(rowLines.Max(line => line.End.X) -
-            rowLines.Min(line => line.Start.X) < 230);
+            rowLines.Min(line => line.Start.X) < 430);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public sealed class LeaderboardRenderingTests
                 line.Text == "141925" && line.Color == AtariHudVector.ScoreColor),
             initialsLines.Where(line =>
                 line.Text == "141925" && line.Color == AtariHudVector.ScoreColor));
-        for (int index = 0; index < ArcadeLeaderboard.Capacity; index++)
+        for (int index = 0; index < leaderboard.Entries.Length; index++)
         {
             LeaderboardEntry entry = leaderboard.Entries[index];
             bool selected = index == rank;
@@ -151,7 +151,7 @@ public sealed class LeaderboardRenderingTests
                 LeaderboardVectorRenderer.RenderPresentationRow(
                     index, entry.Score, entry.Initials, selected).ToArray();
             Color expectedRankColor = selected ? Color.White : Color.Blue;
-            float rowTop = 274 + index * 28;
+            float rowTop = 274 + index * 22;
             LeaderboardVectorLine[] actualRow = initialsLines
                 .Where(line =>
                     line.Color == expectedRankColor &&
@@ -188,6 +188,34 @@ public sealed class LeaderboardRenderingTests
         Assert.Contains(lines, line =>
             MathF.Abs(line.Start.Y - line.End.Y) < 0.001f &&
             line.Start.X < line.End.X);
+    }
+
+    [Fact]
+    public void DatedRowsAlignConsistentlyAndMissingDatesRemainBlank()
+    {
+        ArcadeLeaderboard leaderboard = ArcadeLeaderboard.Create(
+        [
+            new LeaderboardEntry(12_000, "NRN", new DateOnly(2026, 12, 1)),
+            new LeaderboardEntry(2_000, "OLD")
+        ]);
+        LeaderboardScreenModel model = new(
+            LeaderboardScreenPhase.Display,
+            leaderboard,
+            null,
+            0,
+            "   ",
+            0);
+
+        LeaderboardVectorLine[] lines =
+            LeaderboardVectorRenderer.Render(model).ToArray();
+
+        Assert.Contains(lines, line => line.Text == "DEC-01-2026");
+        Assert.DoesNotContain(lines, line =>
+            line.Text is "UNKNOWN" or "--- -- ----");
+        Assert.Equal(
+            GetBounds(lines, "DEC-01-2026").Min.Y,
+            GetBounds(lines, "NRN").Min.Y,
+            precision: 3);
     }
 
     [Fact]
@@ -244,7 +272,7 @@ public sealed class LeaderboardRenderingTests
             Assert.True(GetBounds(
                 rows[index],
                 values[index].Score.ToString(
-                    System.Globalization.CultureInfo.InvariantCulture)).Min.X > 310);
+                    System.Globalization.CultureInfo.InvariantCulture)).Min.X > 250);
         }
     }
 
@@ -258,10 +286,10 @@ public sealed class LeaderboardRenderingTests
         (Vector2 Min, Vector2 Max) score = GetBounds(lines, "9999999");
         (Vector2 Min, Vector2 Max) rank = GetBounds(lines, "1.");
 
-        Assert.Equal(210.2f, rank.Min.X, precision: 3);
-        Assert.Equal(240, initials.Min.X, precision: 3);
+        Assert.Equal(131.55f, rank.Min.X, precision: 3);
+        Assert.Equal(180, initials.Min.X, precision: 3);
         Assert.True(score.Min.X - initials.Max.X >=
-            2 * VectorFont.CharacterAdvance * 2.2f);
+            2 * VectorFont.CharacterAdvance * 1.55f);
         Assert.True(score.Max.X < DisplayConfiguration.PortraitLogicalWidth);
     }
 

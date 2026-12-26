@@ -701,6 +701,32 @@ or UNRESOLVED.
   viewport border is disabled by default; explicit diagnostic construction
   may enable it. Gameplay, simulation timing, and scoring were unchanged.
 
+### Leaderboard initials, capacity, ranking, and dates (manually accepted 2026-12-26)
+
+- **ROM-BACKED HISTORICAL DEFAULTS:** The eight Atari-derived default records
+  and their descending-score/equal-score ordering policy remain the historical
+  factory starting table.
+- **PROJECT-SPECIFIC EXTENSIONS / MANUAL ACCEPTANCE — PASS:** C# now supports
+  15 leaderboard entries. A qualifying score is inserted at its ranked
+  position, lower records shift without losing associated data, and a full
+  table displaces only the lowest-ranked record. Existing equal-score ordering
+  remains unchanged.
+- **INITIALS / MANUAL ACCEPTANCE — PASS:** Every new initials-entry session
+  begins with three blanks. A-Z keyboard input selects case-insensitively
+  without advancing; Enter confirms the selected letter and Fire retains its
+  confirmation behavior. Spinner and keyboard selection share the same state,
+  may be mixed, and Enter suppresses application exit only while initials entry
+  is active. Enter retains normal exit behavior elsewhere.
+- **SUBMISSION DATES / MANUAL ACCEPTANCE — PASS:** A completed new submission
+  stores the local calendar date as uppercase `MMM-DD-YYYY`. Dates persist
+  across launches and travel with their records when rankings change.
+  Historical records without a recorded date leave the date column blank.
+  Legacy persisted records without dates remain backward compatible.
+- **PRESENTATION / MANUAL ACCEPTANCE — PASS:** All 15 ranking positions are
+  presented with aligned initials, score, and optional date columns. The
+  original eight ROM-backed defaults remain preserved; additional displayed
+  ranks may be blank.
+
 ### Automated test-suite maintenance (2026-12-20)
 
 - **TEST-ONLY FIXTURE BEHAVIOR:** Historical deterministic fixtures explicitly

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -40,9 +41,9 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
             if (document.Version != CurrentFormatVersion)
                 throw new InvalidDataException(
                     $"Unsupported leaderboard version {document.Version}.");
-            if (document.Entries is not { Length: ArcadeLeaderboard.Capacity })
+            if (document.Entries is not { Length: <= ArcadeLeaderboard.Capacity })
                 throw new InvalidDataException(
-                    $"The leaderboard must contain exactly {ArcadeLeaderboard.Capacity} entries.");
+                    $"The leaderboard cannot contain more than {ArcadeLeaderboard.Capacity} entries.");
 
             LeaderboardEntry[] entries = document.Entries.Select((entry, index) =>
             {
@@ -54,7 +55,31 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
                         $"Leaderboard entry {index + 1} is missing initials.");
                 try
                 {
-                    return new LeaderboardEntry(entry.Score, entry.Initials);
+                    DateOnly? submittedDate = null;
+                    if (entry.Date is not null)
+                    {
+                        if (!DateOnly.TryParseExact(
+                                entry.Date,
+                                "MMM-dd-yyyy",
+                                CultureInfo.InvariantCulture,
+                                DateTimeStyles.None,
+                                out DateOnly parsedDate) ||
+                            !string.Equals(
+                                entry.Date,
+                                LeaderboardEntry.FormatSubmittedDate(parsedDate),
+                                StringComparison.Ordinal))
+                        {
+                            throw new InvalidDataException(
+                                $"Leaderboard entry {index + 1} has an invalid date.");
+                        }
+
+                        submittedDate = parsedDate;
+                    }
+
+                    return new LeaderboardEntry(
+                        entry.Score,
+                        entry.Initials,
+                        submittedDate);
                 }
                 catch (Exception exception) when (
                     exception is ArgumentException or ArgumentOutOfRangeException)
@@ -93,7 +118,10 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
             Entries = leaderboard.Entries.Select(entry => new StoredLeaderboardEntry
             {
                 Score = entry.Score,
-                Initials = entry.Initials
+                Initials = entry.Initials,
+                Date = entry.SubmittedDate is { } submittedDate
+                    ? LeaderboardEntry.FormatSubmittedDate(submittedDate)
+                    : null
             }).ToArray()
         };
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(document, SerializerOptions);
@@ -134,5 +162,7 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
     {
         public required int Score { get; init; }
         public required string? Initials { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Date { get; init; }
     }
 }

@@ -134,6 +134,10 @@ public static class VectorFont
             [
                 [new(0, 0), new(5, 0), new(0, 7), new(5, 7)]
             ],
+            ['-'] =
+            [
+                [new(0, 3.5f), new(5, 3.5f)]
+            ],
             ['0'] =
             [
                 [new(1, 0), new(4, 0), new(5, 1), new(5, 6), new(4, 7),

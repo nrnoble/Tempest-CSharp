@@ -31,7 +31,7 @@ public sealed class LeaderboardPersistenceTests
     }
 
     [Fact]
-    public void AllEightEntriesSurviveAStoreRestart()
+    public void LegacyEightEntriesWithoutDatesSurviveAStoreRestart()
     {
         string root = NewTemporaryRoot();
         try
@@ -46,6 +46,8 @@ public sealed class LeaderboardPersistenceTests
 
             Assert.Null(result.Warning);
             Assert.Equal(expected.Entries.ToArray(), result.Leaderboard.Entries.ToArray());
+            Assert.All(result.Leaderboard.Entries, entry =>
+                Assert.Null(entry.SubmittedDate));
             Assert.Empty(Directory.GetFiles(root, "*.tmp"));
         }
         finally
@@ -55,7 +57,35 @@ public sealed class LeaderboardPersistenceTests
     }
 
     [Fact]
-    public void ExistingSavedInitialsAreNotMigratedOrRewritten()
+    public void AllFifteenEntriesAndDatesSurviveAStoreRestart()
+    {
+        string root = NewTemporaryRoot();
+        try
+        {
+            string path = Path.Combine(root, "leaderboard.json");
+            ArcadeLeaderboard expected = ArcadeLeaderboard.Create(
+                Enumerable.Range(0, ArcadeLeaderboard.Capacity).Select(index =>
+                    new LeaderboardEntry(
+                        150_000 - index * 1_000,
+                        $"A{(char)('A' + index % 26)} ",
+                        index == 7 ? null : new DateOnly(2026, 1, 1).AddDays(index))));
+            JsonLeaderboardStore store = new(path);
+
+            store.Save(expected);
+            LeaderboardLoadResult result = store.Load();
+
+            Assert.Null(result.Warning);
+            Assert.Equal(15, result.Leaderboard.Entries.Length);
+            Assert.Equal(expected.Entries.ToArray(), result.Leaderboard.Entries.ToArray());
+        }
+        finally
+        {
+            Delete(root);
+        }
+    }
+
+    [Fact]
+    public void ExistingSavedInitialsAndDatesAreNotMigratedOrRewritten()
     {
         string root = NewTemporaryRoot();
         try
@@ -65,7 +95,8 @@ public sealed class LeaderboardPersistenceTests
                 Enumerable.Range(0, 8).Select(index =>
                     new LeaderboardEntry(
                         80_000 - index * 1_000,
-                        index == 0 ? "DJE" : index == 1 ? "SED" : "ABC")));
+                        index == 0 ? "DJE" : index == 1 ? "SED" : "ABC",
+                        index == 2 ? null : new DateOnly(2026, 12, index + 1))));
             JsonLeaderboardStore store = new(path);
             store.Save(existing);
             string originalJson = File.ReadAllText(path);
@@ -75,6 +106,63 @@ public sealed class LeaderboardPersistenceTests
             Assert.Null(result.Warning);
             Assert.Equal(existing.Entries.ToArray(), result.Leaderboard.Entries.ToArray());
             Assert.Equal(originalJson, File.ReadAllText(path));
+        }
+        finally
+        {
+            Delete(root);
+        }
+    }
+
+    [Fact]
+    public void LegacyDocumentWithoutDateFieldsLoadsWithBlankDates()
+    {
+        string root = NewTemporaryRoot();
+        try
+        {
+            string path = Path.Combine(root, "leaderboard.json");
+            var entries = Enumerable.Range(0, 8).Select(index => new
+            {
+                Score = 800 - index * 100,
+                Initials = "OLD"
+            });
+            File.WriteAllText(path, JsonSerializer.Serialize(new
+            {
+                Format = JsonLeaderboardStore.FormatIdentifier,
+                Version = JsonLeaderboardStore.CurrentFormatVersion,
+                Entries = entries
+            }));
+
+            LeaderboardLoadResult result = new JsonLeaderboardStore(path).Load();
+
+            Assert.Null(result.Warning);
+            Assert.Equal(8, result.Leaderboard.Entries.Length);
+            Assert.All(result.Leaderboard.Entries, entry =>
+                Assert.Null(entry.SubmittedDate));
+            Assert.DoesNotContain("\"Date\"", File.ReadAllText(path),
+                StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Delete(root);
+        }
+    }
+
+    [Fact]
+    public void SavedDateUsesRequiredEnglishUppercaseFormat()
+    {
+        string root = NewTemporaryRoot();
+        try
+        {
+            string path = Path.Combine(root, "leaderboard.json");
+            ArcadeLeaderboard leaderboard = ArcadeLeaderboard.Create(
+            [
+                new LeaderboardEntry(1_000, "NRN", new DateOnly(2026, 12, 1))
+            ]);
+
+            new JsonLeaderboardStore(path).Save(leaderboard);
+            string json = File.ReadAllText(path);
+
+            Assert.Contains("\"Date\": \"DEC-01-2026\"", json);
         }
         finally
         {

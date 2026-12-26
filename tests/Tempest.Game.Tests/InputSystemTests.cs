@@ -1,4 +1,5 @@
 using Tempest.Game;
+using Tempest.Game.Leaderboard;
 using Tempest.Game.Levels;
 using Tempest.Game.Systems;
 using Xunit;
@@ -64,6 +65,39 @@ public sealed class InputSystemTests
         bool close, bool enter, QuitReason? expected)
     {
         Assert.Equal(expected, InputSystem.GetQuitReason(close, enter));
+    }
+
+    [Theory]
+    [InlineData(false, false, null)]
+    [InlineData(true, false, QuitReason.WindowShouldClose)]
+    [InlineData(false, true, null)]
+    [InlineData(true, true, QuitReason.WindowShouldClose)]
+    public void ActiveInitialsEntryReservesEnterWithoutSuppressingWindowClose(
+        bool close, bool enter, QuitReason? expected)
+    {
+        Assert.Equal(expected,
+            InputSystem.GetQuitReason(
+                close, enter, enterReservedForLeaderboard: true));
+    }
+
+    [Fact]
+    public void LeaderboardEnterEdgeConfirmsOnePositionPerDeliberatePress()
+    {
+        ArcadeLeaderboard leaderboard = ArcadeLeaderboard.CreateFactoryDefaults();
+        Assert.True(leaderboard.TryInsert(
+            20_000, "   ", out ArcadeLeaderboard provisional, out int rank));
+        InitialsEntrySession session = new(provisional, 20_000, rank);
+        PressEdge enterEdge = new(requireReleaseFirst: true);
+
+        Assert.False(enterEdge.Observe(true));
+        session.Advance(0, enterEdge.Observe(true));
+        Assert.Equal(0, session.CursorIndex);
+        Assert.False(enterEdge.Observe(false));
+        session.Advance(0, enterEdge.Observe(true));
+        for (int tick = 0; tick < 10; tick++)
+            session.Advance(0, enterEdge.Observe(true));
+
+        Assert.Equal(1, session.CursorIndex);
     }
 
     [Theory]

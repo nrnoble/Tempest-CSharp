@@ -7,6 +7,7 @@ public sealed class LeaderboardPostGameController
 {
     private readonly ILeaderboardStore? store;
     private readonly Action<string>? warningSink;
+    private readonly Func<DateOnly> submissionDateProvider;
     private InitialsEntrySession? initialsEntry;
     private int completedScore;
     private bool completedGameHandled;
@@ -15,13 +16,16 @@ public sealed class LeaderboardPostGameController
         ArcadeLeaderboard leaderboard,
         ILeaderboardStore? store = null,
         Action<string>? warningSink = null,
-        int bonusLifeInterval = BonusLifeConfiguration.DefaultInterval)
+        int bonusLifeInterval = BonusLifeConfiguration.DefaultInterval,
+        Func<DateOnly>? submissionDateProvider = null)
     {
         Current = leaderboard ?? throw new ArgumentNullException(nameof(leaderboard));
         BonusLifeConfiguration.Validate(bonusLifeInterval);
         BonusLifeInterval = bonusLifeInterval;
         this.store = store;
         this.warningSink = warningSink;
+        this.submissionDateProvider = submissionDateProvider ??
+            (() => DateOnly.FromDateTime(DateTime.Now));
     }
 
     public ArcadeLeaderboard Current { get; private set; }
@@ -71,11 +75,19 @@ public sealed class LeaderboardPostGameController
         if (initialsEntry is null || Phase != LeaderboardScreenPhase.EnteringInitials)
             return;
 
-        initialsEntry.Advance(input.SpinnerDirection, input.ConfirmPressed);
+        initialsEntry.Advance(
+            input.SpinnerDirection,
+            input.ConfirmPressed,
+            input.SelectedLetter);
         if (!initialsEntry.IsComplete)
             return;
 
-        Current = initialsEntry.Leaderboard;
+        Current = initialsEntry.Leaderboard.Replace(
+            initialsEntry.Rank,
+            new LeaderboardEntry(
+                initialsEntry.Score,
+                initialsEntry.Initials,
+                submissionDateProvider()));
         SaveCurrent();
         Phase = LeaderboardScreenPhase.Display;
     }

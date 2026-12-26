@@ -7,7 +7,7 @@ public readonly record struct PlayerInput(
 	float ControllerAxis = 0);
 
 public readonly record struct LeaderboardInput(
-	int SpinnerDirection, bool ConfirmPressed);
+	int SpinnerDirection, bool ConfirmPressed, char? SelectedLetter = null);
 
 public readonly record struct StartingLevelSelectionInput(
 	int SpinnerDirection, bool ConfirmPressed);
@@ -42,6 +42,7 @@ public sealed class InputSystem
 	// Avoid drift from a centered left stick; keyboard and spinner movement are unchanged.
 	private const float ControllerDeadZone = 0.15f;
 	private readonly PressEdge leaderboardConfirmEdge = new(requireReleaseFirst: true);
+	private readonly PressEdge leaderboardEnterConfirmEdge = new(requireReleaseFirst: true);
 	private readonly PressEdge startingLevelSelectionConfirmEdge =
 		new(requireReleaseFirst: true);
 
@@ -85,13 +86,16 @@ public sealed class InputSystem
 		new(spacePressed, rightArrowPressed || rightArrowRepeated, shiftDown,
 			leftArrowPressed || leftArrowRepeated);
 
-	public QuitReason? ReadQuitReason()
+	public QuitReason? ReadQuitReason(bool enterReservedForLeaderboard = false)
 	{
 		// Preserve the original short-circuit order: don't poll Enter after Raylib requests close.
 		if (Raylib.WindowShouldClose())
 			return QuitReason.WindowShouldClose;
 
-		return Raylib.IsKeyPressed(KeyboardKey.Enter) ? QuitReason.Enter : null;
+		return !enterReservedForLeaderboard &&
+			Raylib.IsKeyPressed(KeyboardKey.Enter)
+				? QuitReason.Enter
+				: null;
 	}
 
 	public static bool IsRestartPressed(bool rPressed, bool pPressed) =>
@@ -104,12 +108,17 @@ public sealed class InputSystem
 	public static bool ToggleLivePause(bool isPaused, bool pauseTogglePressed) =>
 		pauseTogglePressed ? !isPaused : isPaused;
 
-	public static QuitReason? GetQuitReason(bool windowShouldClose, bool enterPressed) =>
+	public static QuitReason? GetQuitReason(
+		bool windowShouldClose, bool enterPressed, bool enterReservedForLeaderboard = false) =>
 		windowShouldClose ? QuitReason.WindowShouldClose :
-		enterPressed ? QuitReason.Enter : null;
+		!enterReservedForLeaderboard && enterPressed ? QuitReason.Enter : null;
 
-	public static bool IsQuitRequested(bool windowShouldClose, bool enterPressed) =>
-		GetQuitReason(windowShouldClose, enterPressed) is not null;
+	public static bool IsQuitRequested(
+		bool windowShouldClose,
+		bool enterPressed,
+		bool enterReservedForLeaderboard = false) =>
+		GetQuitReason(
+			windowShouldClose, enterPressed, enterReservedForLeaderboard) is not null;
 
 	public static bool IsSuperZapperPressed(bool spacePressed, bool rightMousePressed) =>
 		spacePressed || rightMousePressed;
@@ -154,14 +163,27 @@ public sealed class InputSystem
 			Raylib.IsKeyDown(KeyboardKey.LeftControl) ||
 			Raylib.IsKeyDown(KeyboardKey.RightControl) ||
 			Raylib.IsMouseButtonDown(MouseButton.Left);
+		char? selectedLetter = null;
+		for (int offset = 0; offset < 26; offset++)
+		{
+			KeyboardKey key = (KeyboardKey)((int)KeyboardKey.A + offset);
+			if (Raylib.IsKeyPressed(key))
+				selectedLetter = (char)('A' + offset);
+		}
 
 		return new LeaderboardInput(
 			Math.Sign(direction),
-			leaderboardConfirmEdge.Observe(fireDown));
+			leaderboardConfirmEdge.Observe(fireDown) |
+				leaderboardEnterConfirmEdge.Observe(
+					Raylib.IsKeyDown(KeyboardKey.Enter)),
+			selectedLetter);
 	}
 
-	public void ResetLeaderboardConfirmEdge() =>
+	public void ResetLeaderboardConfirmEdge()
+	{
 		leaderboardConfirmEdge.Reset();
+		leaderboardEnterConfirmEdge.Reset();
+	}
 
 	public StartingLevelSelectionInput ReadStartingLevelSelection(
 		float spinnerSensitivityMultiplier = 1.0f) =>

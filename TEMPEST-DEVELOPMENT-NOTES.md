@@ -684,6 +684,34 @@ bursts were introduced.
   the repeated-shape levels 22, 38, 54, 70, and 86. This does not claim that
   every production level was individually tested.
 
+## Accepted leaderboard enhancements closeout (2026-12-26)
+
+- **KEYBOARD INITIALS / MANUAL ACCEPTANCE — PASS:** A-Z selects the current
+  initial case-insensitively without advancing. Enter confirms the current
+  selection, including a spinner-selected letter, while spinner and Fire keep
+  working through the same state. Keyboard/spinner input may be mixed. Enter
+  does not exit during active initials entry and retains its established exit
+  behavior afterward.
+- **BLANK INITIALS / MANUAL ACCEPTANCE — PASS:** Every new entry session starts
+  with three blank initials; prior sessions and existing records are never
+  inherited as editable initials.
+- **CAPACITY AND RANKING / PROJECT DECISION — ACCEPTED:** Leaderboard capacity
+  is 15. Qualifying insertion preserves associated record data, shifts existing
+  records downward, displaces only the lowest-ranked record at capacity, and
+  preserves existing equal-score ordering. The eight ROM-backed default records
+  remain factory history, while the renderer supplies additional blank ranks.
+- **DATES / PROJECT DECISION — ACCEPTED:** Completed submissions receive the
+  local calendar date in uppercase invariant `MMM-DD-YYYY` format. Dates persist
+  across launches and remain attached to their records when rankings change.
+  Legacy records with no date continue to load without migration and render a
+  blank date column.
+- **VALIDATION / ACCEPTANCE:** Candidate reports established 149/149 focused
+  tests for keyboard entry and 95/95 focused tests for the expanded dated
+  leaderboard, each with a successful Release build and `git diff --check`.
+  Neal manually accepted the completed behavior on 2026-12-26, including blank
+  initials, mixed input, ranked insertion, 15-entry presentation, dates, and
+  persistence.
+
 ## Accepted attract-mode closeout (2026-12-19)
 
 - **ROM-BACKED CONTEXT:** The original attract flow runs normal attract

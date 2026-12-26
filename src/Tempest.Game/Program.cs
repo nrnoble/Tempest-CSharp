@@ -935,7 +935,11 @@ try
 
     while (true)
     {
-        QuitReason? quitReason = input.ReadQuitReason();
+        bool enterReservedForLeaderboard =
+            attractFlow?.IsEnteringInitials == true ||
+            leaderboardPostGame?.IsEnteringInitials == true;
+        QuitReason? quitReason =
+            input.ReadQuitReason(enterReservedForLeaderboard);
         if (quitReason is not null)
         {
             Console.WriteLine($"Exit reason: {quitReason}");

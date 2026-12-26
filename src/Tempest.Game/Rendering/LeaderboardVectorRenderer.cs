@@ -15,12 +15,13 @@ public readonly record struct LeaderboardVectorLine(
 public static class LeaderboardVectorRenderer
 {
     private const float RowStartY = 274;
-    private const float RowAdvance = 28;
-    private const float RowScale = 2.2f;
+    private const float RowAdvance = 22;
+    private const float RowScale = 1.55f;
     private const float EnteredScoreTopY = 134;
-    private const float RankStartX = 208;
-    private const float InitialsStartX = 240;
-    private const float ScoreStartX = 310;
+    private const float RankStartX = 130;
+    private const float InitialsStartX = 180;
+    private const float ScoreStartX = 250;
+    private const float DateStartX = 390;
     private static readonly float ScoreColumnRightX =
         ScoreStartX +
         2 * VectorFont.CharacterAdvance * RowScale +
@@ -37,9 +38,9 @@ public static class LeaderboardVectorRenderer
     {
         if (model.Phase == LeaderboardScreenPhase.Hidden)
             return [];
-        if (model.Leaderboard.Entries.Length != ArcadeLeaderboard.Capacity)
+        if (model.Leaderboard.Entries.Length > ArcadeLeaderboard.Capacity)
             throw new ArgumentException(
-                "The leaderboard screen requires exactly eight entries.",
+                "The leaderboard screen cannot display more than fifteen entries.",
                 nameof(model));
 
         List<LeaderboardVectorLine> lines = [];
@@ -72,9 +73,22 @@ public static class LeaderboardVectorRenderer
 
         for (int index = 0; index < ArcadeLeaderboard.Capacity; index++)
         {
-            LeaderboardEntry entry = model.Leaderboard.Entries[index];
             Color color = model.HighlightedRank == index ? HighlightColor : RowColor;
-            AddRow(lines, index, entry.Score, entry.Initials, color);
+            if (index < model.Leaderboard.Entries.Length)
+            {
+                LeaderboardEntry entry = model.Leaderboard.Entries[index];
+                AddRow(
+                    lines,
+                    index,
+                    entry.Score,
+                    entry.Initials,
+                    entry.SubmittedDate,
+                    color);
+            }
+            else
+            {
+                AddEmptyRow(lines, index, color);
+            }
         }
 
         if (model.Phase == LeaderboardScreenPhase.EnteringInitials)
@@ -113,7 +127,8 @@ public static class LeaderboardVectorRenderer
         int rank,
         int score,
         string initials,
-        bool highlighted = false)
+        bool highlighted = false,
+        DateOnly? submittedDate = null)
     {
         if (rank is < 0 or >= ArcadeLeaderboard.Capacity)
             throw new ArgumentOutOfRangeException(nameof(rank));
@@ -129,6 +144,7 @@ public static class LeaderboardVectorRenderer
             rank,
             score,
             initials,
+            submittedDate,
             highlighted ? HighlightColor : RowColor);
         return lines;
     }
@@ -182,6 +198,7 @@ public static class LeaderboardVectorRenderer
         int rank,
         int score,
         string initials,
+        DateOnly? submittedDate,
         Color color)
     {
         float y = RowStartY + rank * RowAdvance;
@@ -193,7 +210,25 @@ public static class LeaderboardVectorRenderer
             new Vector2(ScoreColumnRightX, y),
             RowScale,
             color);
+        if (submittedDate is { } date)
+            AddText(
+                lines,
+                LeaderboardEntry.FormatSubmittedDate(date),
+                new Vector2(DateStartX, y),
+                RowScale,
+                color);
     }
+
+    private static void AddEmptyRow(
+        List<LeaderboardVectorLine> lines,
+        int rank,
+        Color color) =>
+        AddText(
+            lines,
+            $"{rank + 1}.",
+            new Vector2(RankStartX, RowStartY + rank * RowAdvance),
+            RowScale,
+            color);
 
     private static void AddRightAlignedText(
         List<LeaderboardVectorLine> lines,

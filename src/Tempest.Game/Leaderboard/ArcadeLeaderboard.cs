@@ -4,7 +4,7 @@ namespace Tempest.Game.Leaderboard;
 
 public sealed class ArcadeLeaderboard
 {
-    public const int Capacity = 8;
+    public const int Capacity = 15;
 
     private ArcadeLeaderboard(ImmutableArray<LeaderboardEntry> entries)
     {
@@ -12,15 +12,17 @@ public sealed class ArcadeLeaderboard
     }
 
     public ImmutableArray<LeaderboardEntry> Entries { get; }
-    public LeaderboardEntry TopEntry => Entries[0];
+    public LeaderboardEntry TopEntry => Entries.IsEmpty
+        ? new LeaderboardEntry(0, "   ")
+        : Entries[0];
 
     public static ArcadeLeaderboard Create(IEnumerable<LeaderboardEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
         LeaderboardEntry[] materialized = entries.ToArray();
-        if (materialized.Length != Capacity)
+        if (materialized.Length > Capacity)
             throw new ArgumentException(
-                $"A leaderboard must contain exactly {Capacity} entries.",
+                $"A leaderboard cannot contain more than {Capacity} entries.",
                 nameof(entries));
         for (int index = 0; index < materialized.Length; index++)
         {
@@ -58,7 +60,8 @@ public sealed class ArcadeLeaderboard
     }
 
     public bool Qualifies(int score) =>
-        IsScoreValid(score) && score > Entries[^1].Score;
+        IsScoreValid(score) &&
+        (Entries.Length < Capacity || score > Entries[^1].Score);
 
     public bool TryGetQualificationRank(int score, out int rank)
     {
@@ -67,7 +70,7 @@ public sealed class ArcadeLeaderboard
             return false;
 
         rank = 0;
-        while (rank < Capacity && Entries[rank].Score >= score)
+        while (rank < Entries.Length && Entries[rank].Score >= score)
             rank++;
         return true;
     }
@@ -88,7 +91,8 @@ public sealed class ArcadeLeaderboard
         LeaderboardEntry entry = new(score, initials);
         List<LeaderboardEntry> next = [.. Entries];
         next.Insert(insertionRank, entry);
-        next.RemoveAt(Capacity);
+        if (next.Count > Capacity)
+            next.RemoveAt(Capacity);
         updated = Create(next);
         return true;
     }

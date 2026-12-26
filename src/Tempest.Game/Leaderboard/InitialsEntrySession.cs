@@ -5,7 +5,7 @@ public sealed class InitialsEntrySession
     public const int TimeoutTicks = 3_072;
     private const int FirstCharacterIndex = 0;
     private const int SpaceCharacterIndex = 26;
-    private readonly char[] initials = ['A', 'A', 'A'];
+    private readonly char[] initials = [' ', ' ', ' '];
     private readonly int remainingTicksBeforeTimeout;
     private int elapsedTicks;
 
@@ -37,7 +37,11 @@ public sealed class InitialsEntrySession
     public bool TimedOut { get; private set; }
     public string Initials => new(initials);
 
-    public void Advance(int spinnerDirection, bool confirmPressed)
+    public void Advance(int spinnerDirection, bool confirmPressed) =>
+        Advance(spinnerDirection, confirmPressed, null);
+
+    public void Advance(
+        int spinnerDirection, bool confirmPressed, char? selectedLetter)
     {
         if (IsComplete)
             return;
@@ -53,6 +57,13 @@ public sealed class InitialsEntrySession
             characterIndex = (characterIndex + spinnerDirection + SpaceCharacterIndex + 1) %
                 (SpaceCharacterIndex + 1);
             initials[CursorIndex] = CharacterAt(characterIndex);
+            UpdateProvisionalEntry();
+        }
+
+        if (selectedLetter.HasValue &&
+            TryNormalizeCharacter(selectedLetter.Value, out char normalizedCharacter))
+        {
+            initials[CursorIndex] = normalizedCharacter;
             UpdateProvisionalEntry();
         }
 
@@ -92,4 +103,12 @@ public sealed class InitialsEntrySession
 
     private static char CharacterAt(int index) =>
         index == SpaceCharacterIndex ? ' ' : (char)('A' + index);
+
+    private static bool TryNormalizeCharacter(char character, out char normalizedCharacter)
+    {
+        normalizedCharacter = character is >= 'a' and <= 'z'
+            ? (char)(character - ('a' - 'A'))
+            : character;
+        return normalizedCharacter is >= 'A' and <= 'Z';
+    }
 }
