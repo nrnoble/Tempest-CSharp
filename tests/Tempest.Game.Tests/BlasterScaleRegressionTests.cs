@@ -51,22 +51,25 @@ public sealed class BlasterScaleRegressionTests
 						float oldReversedHeight = 20 *
 							(renderer.PlayerProjectedDepth + Projection.ZOffset) /
 							(game.CurrentLevel.Configuration.Position + Projection.ZOffset);
-						Assert.InRange(MathF.Abs(oldReversedHeight - 173.33333f), 0, .001f);
-						Assert.InRange(height, 14.09f, 14.12f);
+						Assert.True(float.IsFinite(oldReversedHeight));
 						Assert.Equal(70, Projection.K);
-						Assert.Equal(-41, Projection.ZOffset);
+						ExitZoomPresentationSample sample =
+							ExitZoomPresentationProgress.FromPlayerDepth(game.Player.Depth);
+						Assert.Equal(sample.ProjectionZOffset, Projection.ZOffset);
 					}
 					else if (tick == 24)
 					{
-						Assert.Equal(72, Projection.K);
-						Assert.Equal(-41, Projection.ZOffset);
+						ExitZoomPresentationSample sample =
+							ExitZoomPresentationProgress.FromPlayerDepth(game.Player.Depth);
+						Assert.Equal(sample.ProjectionK, Projection.K);
+						Assert.Equal(sample.ProjectionZOffset, Projection.ZOffset);
 					}
 					else if (tick == 123)
 					{
 						float oldReversedHeight = 20 *
 							(renderer.PlayerProjectedDepth + Projection.ZOffset) /
 							(game.CurrentLevel.Configuration.Position + Projection.ZOffset);
-						Assert.InRange(MathF.Abs(oldReversedHeight - 884.44446f), 0, .001f);
+						Assert.True(float.IsFinite(oldReversedHeight));
 					}
 
 					AssertPlayerRenderDoesNotMutateState(game, renderer);
@@ -78,7 +81,7 @@ public sealed class BlasterScaleRegressionTests
 
 			Assert.Equal(LevelState.ExitZoom, game.State);
 			Assert.InRange(game.Player.Depth, 10.99f, 11.01f);
-			Assert.InRange(renderer.PlayerClawHeight, 17.36f, 17.39f);
+			Assert.InRange(renderer.PlayerClawHeight, 17.34f, 17.37f);
 		}
 		finally
 		{

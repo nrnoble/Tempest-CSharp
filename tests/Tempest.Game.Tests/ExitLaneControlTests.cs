@@ -57,8 +57,6 @@ public sealed class ExitLaneControlTests
 
         Player expected = new();
         float expectedDepth = Level.Depth;
-        float expectedK = 70;
-        float expectedZOffset = 5;
         for (int tick = 0; tick < 123; tick++)
         {
             PlayerInput input = MovementInputs[inputSource] with
@@ -78,21 +76,15 @@ public sealed class ExitLaneControlTests
             Assert.Equal(expected.EdgePosition, game.Player.EdgePosition);
             Assert.Equal(previousMoveEvents + expectedLaneTransitions,
                 audio.Events.Count(e => e == AudioEvent.PlayerMove));
-            if (expectedZOffset >= -40)
-            {
-                expectedZOffset -= 2;
+            if (expectedDepth > 331)
                 expectedDepth -= 3;
-            }
             else
-            {
-                expectedK += 2;
-                if (expectedK > 100)
-                    expectedK += 2;
                 expectedDepth -= 3.2f;
-            }
+            ExitZoomPresentationSample expectedPresentation =
+                ExitZoomPresentationProgress.FromPlayerDepth(expectedDepth);
             Assert.Equal(expectedDepth, game.Player.Depth);
-            Assert.Equal(expectedZOffset, Projection.ZOffset);
-            Assert.Equal(expectedK, Projection.K);
+            Assert.Equal(expectedPresentation.ProjectionZOffset, Projection.ZOffset);
+            Assert.Equal(expectedPresentation.ProjectionK, Projection.K);
             Assert.Same(outgoing, game.CurrentLevel);
             Assert.Equal(LevelState.ExitZoom, game.State);
             Assert.InRange(game.Shots.Count, 0, 10);

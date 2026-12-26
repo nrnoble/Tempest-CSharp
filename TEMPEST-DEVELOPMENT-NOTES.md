@@ -45,6 +45,10 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
   blocker. Current gameplay uses appropriate current tests and recordings;
   replacement accepted recordings require separate authorization.
 - Canonical completion-token prefix: `TEMPEST-END-`.
+- Shared ExitZoom presentation progression manually accepted on 2026-12-26.
+  Rendered Blaster depth and camera K/ZOffset now consume one normalized
+  accelerating presentation value while gameplay depth and timing remain
+  unchanged. No further perspective tuning is requested.
 
 Future closeouts and corrective reports must maintain this section; it records
 current state, not historical narrative.
@@ -4885,6 +4889,27 @@ accepted Blaster Exit/Approach scale correction remains unchanged. At this
 acceptance. Level 7 was outside this focal-point milestone. Its later
 reconstruction acceptance covers compatibility with shared ExitZoom and
 Approach presentation, not a Level-7-specific focal rule.
+
+## Shared ExitZoom perspective progression — manually accepted (2026-12-26)
+
+**ROM-BACKED:** Atari's exit updater applies one accelerating `zoomspd`
+increment to player along-coordinate state and global projection depth.
+
+**PROJECT TRANSLATION:** C# normalizes its unchanged physical exit progress,
+applies one accelerating presentation curve, and derives both rendered Blaster
+depth and camera K/ZOffset from that shared value. The acceleration mapping is
+not exact ROM timing or a complete ROM projection emulator. Collision and
+gameplay `Player.Depth`, exit duration and completion, ordinary Playing,
+geometry/calibration, focal compensation, and LevelApproach remain unchanged.
+The candidate introduces no per-level camera patches, viewport clamps, or
+Blaster screen-space pinning.
+
+**MANUAL ACCEPTANCE — PASS:** Neal observed no visible improvement and no
+visible regression. Level 12, the principal concern, remains visually
+acceptable; the other observed exits also appeared acceptable. Acceptance is
+based primarily on unified handling and maintainability, not demonstrated MAME
+visual equivalence or a visible Level 12 correction. No further ExitZoom
+perspective investigation or refinement is requested.
 
 ## Level 7 Atari presentation reconstruction — manually accepted (2026-11-18)
 

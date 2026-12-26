@@ -28,6 +28,7 @@ public sealed class ExitZoomFocalCompensationTests
 	[InlineData(13)]
 	[InlineData(14)]
 	[InlineData(15)]
+	[InlineData(16)]
 	public void MappedOpeningStaysFixedThroughoutExitZoom(int displayedLevel)
 	{
 		float originalK = Projection.K;

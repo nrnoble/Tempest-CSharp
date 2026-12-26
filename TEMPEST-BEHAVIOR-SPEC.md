@@ -3648,6 +3648,34 @@ Accepted ordinary Playing placement, including Level 8 `+212.28139`, Level 9
 `+180.96825`, and diagnostic Level 10 `+50`, remains unchanged. The separately
 accepted Blaster Exit/Approach scale correction remains unchanged.
 
+## Shared ExitZoom perspective progression — manually accepted (2026-12-26)
+
+**ROM-BACKED — SHARED EXIT DEPTH:** Atari's exit updater advances the
+Blaster's along coordinate and global projection depth with the same
+accelerating `zoomspd` value. The shared value establishes coordinated
+movement; it does not require reproducing the 6502 storage, timing, or
+projection implementation.
+
+**PROJECT TRANSLATION — ACCEPTED PRESENTATION:** C# now derives rendered
+Blaster depth and ExitZoom camera K/ZOffset progression from one normalized,
+accelerating presentation value sampled from unchanged gameplay
+`Player.Depth`. The mapping is a host-coordinate project translation, not an
+exact ROM timing or projection reproduction. Gameplay movement, collision
+depth, exit duration, completion, scoring, firing, and the LevelApproach
+handoff remain unchanged. Ordinary Playing presentation and established tube
+geometry, calibration, focal compensation, scale, open/closed handling, and
+portrait presentation remain intact. No per-level correction, viewport
+clamping, or screen-space Blaster pinning is used.
+
+**MANUAL ACCEPTANCE — PASS (2026-12-26):** Neal observed no visible
+improvement and no visible regression. Level 12 was the principal concern and
+its existing exit remains acceptable; the other observed exits also appeared
+acceptable. The accepted benefit is shared handling and maintainability rather
+than a demonstrated MAME visual correction. This is not a claim that the
+projection is visually identical to MAME or that Level 12 was visibly
+corrected. No further ExitZoom perspective investigation, tuning, or
+refinement is requested.
+
 ## Level 7 Atari presentation reconstruction — manually accepted (2026-11-18)
 
 **NEAL MANUAL ACCEPTANCE — PASS:** The severe Level 7 Atari-presentation

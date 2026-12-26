@@ -5401,20 +5401,17 @@ public sealed class TempestGame
 
     private void UpdateExitZoom(bool completeWhenFinished = true)
     {
-        // Two phases: first pull the camera back (ZOffset) while the player rides down the tube,
-        // then increase projection K to rush the tube past. Constants are frame-based values from the reference.
-        if (Projection.ZOffset >= -40)
-        {
-            Projection.ZOffset -= 2;
+        // Preserve the accepted collision/simulation travel. The camera and rendered Blaster depth
+        // are derived separately from one ROM-informed normalized presentation curve.
+        if (Player.Depth > 331)
             Player.AdvanceExit(3);
-        }
         else
-        {
-            Projection.K += 2;
-            if (Projection.K > 100)
-                Projection.K += 2;
             Player.AdvanceExit(3.2f);
-        }
+
+        ExitZoomPresentationSample presentation =
+            ExitZoomPresentationProgress.FromPlayerDepth(Player.Depth);
+        Projection.K = presentation.ProjectionK;
+        Projection.ZOffset = presentation.ProjectionZOffset;
 
         if (completeWhenFinished && Player.Depth < 10)
             CompleteSuccessfulExit();

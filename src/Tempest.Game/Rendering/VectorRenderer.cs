@@ -184,9 +184,19 @@ public sealed class VectorRenderer
 	// The active simulation collection is authoritative; unsupported scenarios have no bullets to draw.
 	public bool ShouldDrawEnemyBullets => game.EnemyBullets.Count > 0;
 	// During normal play Player.Depth == Level.Depth, so this is Level.Position (the near rim).
-	// During exit travel Player.Depth shrinks toward 0, moving the projected player down the tube.
-	public float PlayerProjectedDepth => game.CurrentLevel.Configuration.Position +
-		game.CurrentLevel.Configuration.Depth - game.Player.Depth;
+	// Exit travel keeps collision on Player.Depth and derives only presentation depth from the
+	// shared accelerated curve used by the camera.
+	public float PlayerProjectedDepth
+	{
+		get
+		{
+			float playerDepth = game.Player.Depth;
+			if (game.State == LevelState.ExitZoom)
+				playerDepth = ExitZoomPresentationProgress.FromPlayerDepth(playerDepth).PlayerDepth;
+			return game.CurrentLevel.Configuration.Position +
+				game.CurrentLevel.Configuration.Depth - playerDepth;
+		}
+	}
 	// Claw height is 20 px at the gameplay rim. It scales by the projection ratio during approach
 	// and exit travel so it remains consistent with the tube.
 	public float ApproachDepthOffset => game.State == LevelState.Approach
