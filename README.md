@@ -223,6 +223,74 @@ verified the `--lives N` override. Automated tests establish mechanics and
 determinism only; they do not independently establish these manual gameplay
 observations. Minor strategy refinements are indefinitely deferred.
 
+## Unattended headless campaign testing
+
+Build the Release executable once:
+
+```powershell
+dotnet build TempestCSharp.slnx --configuration Release --no-restore
+```
+
+Then run sequential, independent adaptive campaigns from a normal terminal.
+Omit `--seed-count` to continue with the next seed until the session duration
+expires. Each campaign has its own five-minute wall-clock limit unless
+`--campaign-timeout-seconds` overrides it; the existing per-level and campaign
+simulation tick limits remain active.
+
+```powershell
+# Five-minute trial.
+dotnet run --project src\Tempest.Game\Tempest.Game.csproj --configuration Release --no-build -- --headless-campaign-runner --session-duration 5m --starting-seed 1235
+
+# One-hour session.
+dotnet run --project src\Tempest.Game\Tempest.Game.csproj --configuration Release --no-build -- --headless-campaign-runner --session-duration 1h --starting-seed 1235
+
+# Four-hour session.
+dotnet run --project src\Tempest.Game\Tempest.Game.csproj --configuration Release --no-build -- --headless-campaign-runner --session-duration 4h --starting-seed 1235
+```
+
+Use `--seed-count N` to stop after N sequential seeds, `--lives N` to change
+starting lives, and `--level N` to select a fresh supported start from Levels 1
+through 99. The default is Level 1 and three lives. Change the destination with
+`--output-directory <path>`; the default root is
+`UserData\HeadlessCampaigns`. Each invocation creates a unique
+`session-...` subdirectory, so existing result files are preserved.
+
+Press Ctrl+C once for graceful interruption. The current simulation tick ends,
+the current campaign is marked `Interrupted`, and pending result records are
+flushed. A timed-out or interrupted campaign is not reported as a successful
+completion.
+
+The result directory contains:
+
+- `campaigns.jsonl`: one incremental record per attempted campaign.
+- `deaths.jsonl`: one record per Blaster death, including seed, level, global
+  tick, level-relative tick, score, lives, and available production cause data.
+- `failures.jsonl`: runtime exceptions and their available simulation context.
+- `summary.json` and `summary.txt`: session totals and investigation seeds.
+- `session-start.json`: startup identity and configuration.
+
+For example, list all death records in PowerShell:
+
+```powershell
+$session = (Get-ChildItem UserData\HeadlessCampaigns\session-* -Directory |
+    Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+Get-Content "$session\deaths.jsonl" | ForEach-Object {
+    $_ | ConvertFrom-Json
+}
+Get-Content "$session\summary.txt"
+```
+
+Rerun one exact seed with the existing bounded single-seed command:
+
+```powershell
+dotnet run --project src\Tempest.Game\Tempest.Game.csproj --configuration Release --no-build -- --headless-test-player --test-player-seed 1235 --level 1 --lives 3 --headless-timeout-seconds 300
+```
+
+Starting directly at a higher level starts a fresh game and RNG stream; it does
+not recreate score, lives, controller state, RNG consumption, or the inherited
+state from a natural Level 1 campaign. Use the original starting level and seed
+when investigating a campaign result.
+
 ## Development-only global invincible Blaster diagnostic
 
 `--invincible` makes the active Blaster immune to enemy destruction while

@@ -50,6 +50,7 @@ if (args.Contains("--help", StringComparer.Ordinal))
     Console.WriteLine(
         "Interactive gameplay defaults to the accepted Atari portrait presentation.\n" +
         "  --visible-test-player runs continuous adaptive production play in this visible window with 3 lives by default and normal damage; --lives N overrides it; optional --level N starts from N.\n" +
+        "  --headless-campaign-runner runs sequential seeded campaigns without rendering or audio; use --session-duration 5m, --starting-seed N, optional --seed-count N, and --output-directory <path>.\n" +
         "  --record-gameplay <file> may record the visible Test Player's executed adaptive inputs.\n" +
         "  --speed <0.25..4.0> adjusts visible playback pacing without changing fixed simulation ticks.\n" +
         "  --test-player-seed <N> sets the visible adaptive player RNG seed (decimal integer 0..2147483647); default 4225.\n" +
@@ -123,6 +124,8 @@ if (!DebugController.TryParseVisibleAdaptiveTestPlayerSeed(
     Console.Error.WriteLine(visibleAdaptiveTestPlayerSeedError);
     return 2;
 }
+if (HeadlessCampaignSessionCli.IsRequested(args))
+    return HeadlessCampaignSessionCli.Run(args, Console.Out, Console.Error);
 if (HeadlessAdaptivePlayerCli.IsRequested(args))
     return HeadlessAdaptivePlayerCli.Run(args, Console.Out, Console.Error);
 

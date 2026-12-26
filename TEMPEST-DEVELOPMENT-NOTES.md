@@ -3664,6 +3664,45 @@ accepted manual status is a **PROJECT DECISION** for development tooling.
 Focused automated tests establish mechanical and deterministic contracts;
 they do not independently establish Neal's manual full-campaign observations.
 
+### Independent unattended headless campaign runner (accepted 2026-12-26)
+
+**DEVELOPMENT-ONLY / PROJECT DECISION / MANUAL ACCEPTANCE: PASS.** The
+`--headless-campaign-runner` mode provides independent Windows-terminal
+execution for sequential fresh-seed campaigns without VS Code Copilot or
+interactive game launch. It reuses the accepted `VisibleAdaptivePlayerController`
+and `HeadlessAdaptiveCampaignRunner`; no adaptive offensive/defensive policy,
+prediction horizon, gameplay timing, or enemy behavior was changed.
+
+Each invocation supports a session-duration limit, sequential optional seed
+count, starting seed, starting level, lives, independent campaign timeout, and
+output directory. Every seed receives a fresh controller, game, RNG, score,
+lives, and policy state. The normal Level 1-to-99 terminal boundary remains in
+effect, and direct starts are restricted to the supported Levels 1-99.
+
+Incremental JSON Lines record campaign results, every available Blaster death
+event, and runtime exceptions. The unique session directory also contains
+start identity and machine-readable and human-readable summaries. Ctrl+C
+requests graceful interruption at the next simulation-tick boundary and
+flushes completed records. Completion, life exhaustion, timeout, exception,
+and interruption remain distinct outcomes; timed-out and interrupted campaigns
+are not reported as successful.
+
+Neal manually ran:
+
+```powershell
+dotnet run --project src\Tempest.Game\Tempest.Game.csproj --configuration Release --no-build -- --headless-campaign-runner --session-duration 5m --starting-seed 1235
+```
+
+On December 26, 2026, seeds 1235-1239 all completed through Level 99. The
+session recorded one death, zero timeouts, zero exceptions, normal
+`SessionDurationReached` termination, and a valid results-directory report.
+
+Direct startup at a higher level creates a fresh game and RNG stream. It does
+not recreate inherited full-campaign RNG consumption, score, lives, controller
+state, or simulation history. Use the original Level 1 seed for campaign-level
+investigation. Deterministic selected-failure recording, checkpoints, and
+visible playback are deferred to a separate milestone.
+
 ### Adaptive Test Player accepted survival refinements (2026-12-24)
 
 **DEVELOPMENT-ONLY / MANUAL ACCEPTANCE: PASS.** The accepted controller now

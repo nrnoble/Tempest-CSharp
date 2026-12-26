@@ -2276,6 +2276,36 @@ as a **PROJECT DECISION**. It is not **ARCADE-OBSERVED**, **ROM-BACKED**, or
 **REFERENCE-DERIVED**, and automated tests do not independently establish
 Neal's manual campaign observations.
 
+### Independent unattended headless campaign runner (accepted 2026-12-26)
+
+**DEVELOPMENT-ONLY / PROJECT DECISION / MANUAL ACCEPTANCE: PASS.** The
+`--headless-campaign-runner` utility runs sequential, fresh-seed adaptive
+campaigns independently from a Windows terminal, without initializing Raylib,
+audio, rendering, or input. Each seed constructs a new campaign, controller,
+game, RNG, and policy state. Sessions have configurable overall duration,
+optional seed-count and per-campaign limits, starting seed, starting level,
+lives, and output location.
+
+The utility uses the existing adaptive controller without changing its
+offensive or defensive strategies. Normal production damage, simulation,
+enemy behavior, progression, scoring, and terminal Level 99 behavior remain
+unchanged. Results are persisted incrementally under a unique session
+directory: campaign outcomes, one record per Blaster death, runtime failures,
+session identity, and human-readable and JSON summaries. Interruption,
+timeouts, life exhaustion, normal completion, and exceptions remain distinct.
+Direct higher-level startup remains a fresh game and RNG stream; it does not
+reconstruct score, lives, RNG consumption, controller state, or other state
+inherited from a natural Level 1 campaign.
+
+Neal manually accepted the independent PowerShell workflow on December 26,
+2026. A five-minute session from seed 1235 attempted seeds 1235-1239; all five
+completed through terminal Level 99, with one total death, zero timeouts,
+zero exceptions, normal `SessionDurationReached` termination, and a successfully
+reported results directory. This acceptance applies to independent unattended
+operation, sequential fresh campaigns, terminal completion, death summary
+reporting, and normal session termination. Deterministic selected-failure
+recording and visible reproduction remain a separate future milestone.
+
 ### Adaptive Test Player survival refinements (accepted 2026-12-24)
 
 **DEVELOPMENT-ONLY / PROJECT DECISION / MANUAL ACCEPTANCE: PASS.** Five
