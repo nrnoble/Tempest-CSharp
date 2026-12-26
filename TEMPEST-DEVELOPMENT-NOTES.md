@@ -1556,17 +1556,16 @@ is implemented. These are presentation/economy omissions, not
 arcade-equivalent behavior.
 
 The shared approach permits rim movement by spinner, keyboard and left
-gamepad stick, but suppresses player fire and Super Zapper. It uses a
-transition-only depth offset with a deterministic 181-tick smoothstep to zero;
-the accepted 960-unit initial offset and 96-unit vertical bias are project
-tuning, not arcade measurements. Automated checks cover all natural edges
-and exact projection restoration. Neal manually accepted the current
-presentation during normal campaign play: no ExitZoom handoff discontinuity,
-projection flash, wrong board, Blaster jump or new problem was observed. He
-found it impressive and close to remembered Atari behavior. This is qualitative
-acceptance of the current C# implementation, not verification of the
-chosen timing, depth offset, smoothstep curve, controller dead zone or
-exact projection trajectory.
+gamepad stick, but suppresses player fire and Super Zapper. The accepted
+ROM-backed replacement uses eight depth-driven star slots and a 54-logical-
+update incoming approach distributed over 157 deterministic presentation
+ticks. The 960-unit host depth mapping and star projection scale are project
+translations, not arcade measurements. Automated checks cover all natural
+edges and exact ordinary projection restoration. Neal manually accepted the
+current presentation during normal campaign play: no ExitZoom handoff
+discontinuity, projection flash, wrong board, Blaster jump or new problem was
+observed. This is qualitative acceptance of the current C# implementation, not
+exact verification of host timing, scale or projection trajectory.
 
 Natural Level 3 now progresses to Level 4 after the accepted ledger reports
 all original and cargo obligations resolved and successful exit travel
@@ -1707,33 +1706,35 @@ red, green and blue; stars vanish shortly before arrival; spinner moves the
 tiny Blaster. His approximately four-second journey target and 30-45-degree
 elevated impression are qualitative, not measured numeric timing or pitch.
 
-**PROJECT DECISIONS (manually accepted implementation):** 288 deterministic
-point stars use a fixed integer-hashed jittered 16x18 distribution, with no
-gameplay randomness. A centralized 1.6x RGB gain clamps channels to 255 without
-changing alpha or point size. Source-level identity retained in `LevelApproach`
-preserves colors across the exit/approach boundary. The 960-unit depth offset
-and 96-unit vertical bias follow smoothstep to exact zero over 181 approach
-updates, preserving normal projection, geometry and 1280x960 scaling.
+**ROM-BACKED (implementation):** transition stars use the four cumulative ROM
+cloud programs with 23, 20, 21 and 20 point commands in the eight-slot
+`1,2,3,4,1,2,3,4` sequence. Slots use the ROM's initial depths, seven-unit
+decrement, propagation, recycling, recycle-disable, and whole-cloud expiration
+rules. The approaching tube consumes the ROM's 54 logical `$18` depth updates
+and keeps the incoming geometry, rim Blaster, and spinner movement active.
+Canonical tube geometry is shared by the 16-shape cycle; destination palette
+selection remains independent on the 16-level palette cycle.
 
-Exit star visibility uses 50%-to-20% remaining-depth thresholds and a
-192-star-reference zero-alpha cutoff. The first visible star is submitted on
-ExitZoom update 65, with the incoming level committed on update 124.
-59 remaining exit intervals plus 181 approach updates equal 240 intervals:
-approximately four seconds at the normal 60-FPS cadence. `Program` runs one
-update then one draw per frame; there is no accumulator/catch-up loop, so
-slow frames can lengthen real time. Star removal follows
-`1 - smoothstep(progress / 0.85)`; tick 154 is star-free, leaving 27 updates
-before arrival. The recharge message is white, centered at logical Y=540,
-size 20 during Approach; the normal top HUD is unchanged.
+**PROJECT TRANSLATIONS (manually accepted):** 54 ROM approach updates are
+distributed over 157 deterministic C# presentation ticks. Together with the
+ROM-threshold exit activation, this retains the approximately four-second
+accepted transition. The ROM `$500` depth span maps to the existing accepted
+960-unit host offset, and the ROM star camera/scale are represented by a
+positive 24-unit distance and transition-only scale 70. The incoming tube uses
+ordinary geometry with transition-specific projection; ordinary gameplay
+projection remains unchanged. Host RGB values continue to use the project's
+existing palette-role translations. These timebase, projection and RGB choices
+are not claimed to be exact arcade equivalence.
 
-Those counts, distribution, gain, depth/bias, exact ticks/thresholds, color
-proportions, interpolation and text styling are implementation choices, not
-measured Atari internals. Later color policy is tested but adds no Level 5
-gameplay. Automated tests protect deterministic state/geometry/timing and
-gameplay freeze, not subjective arcade fidelity. Manual acceptance covers
-the distant tube, bright points, tiny Blaster/spinner interaction, recharge
-message and seamless arrival without snap, flash, wrong board or Blaster jump.
-Incitti's sharper presentation is an engineering reference only.
+**VALIDATION AND ACCEPTANCE:** focused automated validation passed 373 tests
+with zero failures, including exact cloud data/counts, slot lifecycle,
+projection, 54 logical updates, all 16 destination shapes, cycle palettes,
+Blaster/input, progression, playback/recording and accepted terminal behavior.
+A fresh non-incremental Release build passed with zero warnings/errors, and
+`git diff --check` passed. **MANUAL VISUAL ACCEPTANCE: PASSED.** Neal visually
+reviewed the new transition rendering and reported, "It looks good. No
+further changes are needed." The exact host mathbox-to-screen conversion and
+host RGB equivalence remain known project approximations.
 
 ## Deferred rendering and presentation fidelity
 

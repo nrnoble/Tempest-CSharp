@@ -116,7 +116,7 @@ public sealed class BlasterScaleRegressionTests
 			float middleHeight = renderer.PlayerClawHeight;
 			Assert.True(middleHeight > initialHeight);
 			Assert.Equal(96 * renderer.ApproachDepthOffset /
-				LevelApproach.InitialDepthOffset, renderer.ApproachVerticalOffset);
+				LevelApproach.InitialDepthOffset, renderer.ApproachVerticalOffset, 3);
 
 			for (int tick = LevelApproach.DurationTicks / 2;
 				tick < LevelApproach.DurationTicks; tick++)

@@ -121,4 +121,18 @@ public static class CyclePaletteResolver
 			5 => Color.Red,
 			_ => throw new InvalidOperationException("Unsupported Tempest palette.")
 		};
+
+	// ROM-BACKED role selection with the project's established host RGB translations.
+	public static Color ResolvePaletteRoleColor(int displayedLevel, int romColorRole) =>
+		romColorRole switch
+		{
+			0 => Color.White,
+			1 => ResolveBlasterLaneColor(displayedLevel),
+			2 => ResolveFlipperColor(displayedLevel),
+			3 => Color.Red,
+			4 => ResolvePulsarColor(displayedLevel),
+			5 => ResolveTankerColor(displayedLevel),
+			6 => ResolveTubeColor(displayedLevel),
+			_ => throw new ArgumentOutOfRangeException(nameof(romColorRole))
+		};
 }

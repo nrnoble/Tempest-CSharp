@@ -898,18 +898,8 @@ public sealed class VectorRenderer
 	public void DrawTransitionStars(Action<Vector2, Color> drawPoint)
 	{
 		ArgumentNullException.ThrowIfNull(drawPoint);
-		if (game.State == LevelState.ExitZoom)
-		{
-			TransitionStarfield.Draw(game.CurrentLevel.Configuration.EffectivePresentationLevel,
-				TransitionStarfield.ExitVisibility(game.Player.Depth, Level.Depth), drawPoint);
-		}
-		else if (game.State == LevelState.Approach)
-		{
-			LevelApproach approach = game.CurrentApproach ??
-				throw new InvalidOperationException("The approach state has no transition model.");
-			TransitionStarfield.Draw(approach.ExitedLevel,
-				TransitionStarfield.ApproachVisibility(approach.Progress), drawPoint);
-		}
+		if (game.State is LevelState.ExitZoom or LevelState.Approach)
+			game.CurrentTransitionStarfield?.Draw(drawPoint);
 	}
 
 	public void DrawRechargeMessage(Action<string, int, int, Color> drawCenteredText)

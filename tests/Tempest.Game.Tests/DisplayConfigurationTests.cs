@@ -783,9 +783,13 @@ public sealed class DisplayConfigurationTests
 
             for (int tick = 0; tick <= LevelApproach.DurationTicks; tick++)
             {
-                float t = tick / (float)LevelApproach.DurationTicks;
-                float progress = t * t * (3 - 2 * t);
-                frames.Add((70, 5, LevelApproach.InitialDepthOffset * (1 - progress)));
+                int logicalUpdates =
+                    tick * LevelApproach.LogicalUpdateCount / LevelApproach.DurationTicks;
+                float approachOffset = Math.Max(0,
+                    LevelApproach.LogicalDepthSpan -
+                    logicalUpdates * LevelApproach.LogicalDepthIncrement) *
+                    LevelApproach.HostUnitsPerRomDepthUnit;
+                frames.Add((70, 5, approachOffset));
             }
 
             Projection.PortraitPerspective = 50;

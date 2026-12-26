@@ -249,6 +249,7 @@ public sealed class TempestGame
     public bool NaturalProgressionEnabled => naturalProgressionEnabled;
     public int? TerminalDisplayedLevel => terminalDisplayedLevel;
     public LevelApproach? CurrentApproach { get; private set; }
+    public TransitionStarfield? CurrentTransitionStarfield { get; private set; }
     public bool HurryUp { get; private set; }
     public int PulsePhase => pulsePhase;
     public int PulsarCycleUpdates =>
@@ -409,6 +410,24 @@ public sealed class TempestGame
                     $"Unsupported Pulsar materialization policy {behavior.MaterializationPolicy}.")
             };
         }
+    }
+
+    private void UpdateTransitionStarfieldForExit()
+    {
+        if (CurrentTransitionStarfield is not null)
+        {
+            CurrentTransitionStarfield.AdvancePresentationTick(recycling: true);
+            return;
+        }
+
+        if (!TransitionStarfield.IsExitActivationDepth(Player.Depth, Level.Depth))
+            return;
+
+        int exitedLevel = CurrentLevel.Configuration.DisplayedLevel;
+        int destinationLevel =
+            LevelProgression.GetNextProductionLevel(CurrentLevel.Configuration)?.DisplayedLevel ??
+            exitedLevel;
+        CurrentTransitionStarfield = new TransitionStarfield(exitedLevel, destinationLevel);
     }
     private int PulsarUnitsForWaveSelection =>
         pulsars.Count + pendingPulsarAdmissions.Count;
@@ -1193,6 +1212,12 @@ public sealed class TempestGame
     // Detaching and rebinding the one SpikeCreated handler keeps old hazards out of the new wave.
     private void InitializeFreshWave(LevelConfiguration configuration, bool beginApproach = false)
     {
+        int exitedLevel = currentLevel?.Configuration.DisplayedLevel ??
+            configuration.DisplayedLevel;
+        TransitionStarfield? transitionStarfield = beginApproach
+            ? CurrentTransitionStarfield ??
+                new TransitionStarfield(exitedLevel, configuration.DisplayedLevel)
+            : null;
         CancelPulsarAudio();
         enemyFiringOpportunityScheduler.Reset();
         enemyFiringOpportunityReady = true;
@@ -1217,7 +1242,7 @@ public sealed class TempestGame
         pendingPulsarAdmissions.Clear();
         enemyDestructionEffects.Clear();
         LevelApproach? approach = beginApproach
-            ? new LevelApproach(CurrentLevel.Configuration.DisplayedLevel)
+            ? new LevelApproach(exitedLevel, transitionStarfield)
             : null;
         if (currentLevel is not null)
             currentLevel.SpikeCreated -= OnSpikeCreated;
@@ -1230,6 +1255,7 @@ public sealed class TempestGame
         developmentCollisionOrder.AddRange(currentLevel.Spikes);
         CurrentLevel.State = beginApproach ? LevelState.Approach : LevelState.Playing;
         CurrentApproach = approach;
+        CurrentTransitionStarfield = transitionStarfield;
         if (beginApproach)
             audioEvents.Play(AudioEvent.ZoomIn);
         exitDelayTicks = 0;
@@ -1629,6 +1655,7 @@ public sealed class TempestGame
         {
             CurrentLevel.State = LevelState.Playing;
             CurrentApproach = null;
+            CurrentTransitionStarfield = null;
         }
     }
 
@@ -5409,6 +5436,7 @@ public sealed class TempestGame
         if (CurrentLevel.Configuration.IsTerminalDiagnostic)
         {
             CurrentLevel.State = LevelState.Complete;
+            CurrentTransitionStarfield = null;
             RestoreProjection();
             return;
         }
@@ -5416,6 +5444,7 @@ public sealed class TempestGame
             CurrentLevel.Configuration.DisplayedLevel)
         {
             CurrentLevel.State = LevelState.Complete;
+            CurrentTransitionStarfield = null;
             RestoreProjection();
             return;
         }
@@ -5433,6 +5462,7 @@ public sealed class TempestGame
         }
 
         CurrentLevel.State = LevelState.Complete;
+        CurrentTransitionStarfield = null;
         RestoreProjection();
     }
 
@@ -5445,9 +5475,13 @@ public sealed class TempestGame
         {
             float previousPlayerDepth = Player.Depth;
             UpdateExitZoom(completeWhenFinished: false);
+            UpdateTransitionStarfieldForExit();
             CheckSpikesAgainstPlayer(previousPlayerDepth);
             if (State == LevelState.ReverseZoom)
+            {
+                CurrentTransitionStarfield = null;
                 return;
+            }
         }
 
         // ROM-backed active exits retain firing; resolve Blaster contact before moving shots.

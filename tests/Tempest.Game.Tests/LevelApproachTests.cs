@@ -42,20 +42,22 @@ public sealed class LevelApproachTests
         float previousBias = float.PositiveInfinity;
         float previousNearShift = float.PositiveInfinity;
         float previousFarShift = float.PositiveInfinity;
-        float firstBiasStep = 0;
-        float middleBiasStep = 0;
         float previousNearEdgeLength = 0;
         float previousFarEdgeLength = 0;
 
-        Assert.Equal(181, LevelApproach.DurationTicks);
+        Assert.Equal(157, LevelApproach.DurationTicks);
         Assert.Equal(960, LevelApproach.InitialDepthOffset);
         Assert.Equal(VectorRenderer.InitialApproachVerticalOffset, renderer.ApproachVerticalOffset);
 
         for (int tick = 0; tick <= LevelApproach.DurationTicks; tick++)
         {
-            float progress = tick / (float)LevelApproach.DurationTicks;
-            float remaining = 1 - progress * progress * (3 - 2 * progress);
-            Assert.Equal(LevelApproach.InitialDepthOffset * remaining, renderer.ApproachDepthOffset);
+            int expectedLogicalUpdates =
+                tick * LevelApproach.LogicalUpdateCount / LevelApproach.DurationTicks;
+            float expectedDepthOffset = Math.Max(0,
+                LevelApproach.LogicalDepthSpan -
+                expectedLogicalUpdates * LevelApproach.LogicalDepthIncrement) *
+                LevelApproach.HostUnitsPerRomDepthUnit;
+            Assert.Equal(expectedDepthOffset, renderer.ApproachDepthOffset);
             float bias = renderer.ApproachVerticalOffset;
             Assert.Equal(VectorRenderer.InitialApproachVerticalOffset *
                 (renderer.ApproachDepthOffset / LevelApproach.InitialDepthOffset), bias);
@@ -67,17 +69,12 @@ public sealed class LevelApproachTests
                 Assert.True(bias > 0);
                 Assert.Equal(tick, game.CurrentApproach!.ElapsedTicks);
             }
-            if (tick == 1)
-                firstBiasStep = previousBias - bias;
-            if (tick == LevelApproach.DurationTicks / 2)
-                middleBiasStep = previousBias - bias;
-
             Vector2[] tube = CaptureTube(renderer);
             Assert.Equal(tube, CaptureTube(renderer));
             float nearEdgeLength = Vector2.Distance(tube[0], tube[2]);
             float farEdgeLength = Vector2.Distance(tube[1], tube[3]);
-            Assert.True(nearEdgeLength > previousNearEdgeLength);
-            Assert.True(farEdgeLength > previousFarEdgeLength);
+            Assert.True(nearEdgeLength >= previousNearEdgeLength);
+            Assert.True(farEdgeLength >= previousFarEdgeLength);
             previousNearEdgeLength = nearEdgeLength;
             previousFarEdgeLength = farEdgeLength;
             if (tick == 0)
@@ -132,8 +129,6 @@ public sealed class LevelApproachTests
             }
         }
 
-        Assert.True(firstBiasStep < middleBiasStep);
-        Assert.True(previousBias < middleBiasStep);
         Assert.Equal(LevelState.Playing, game.State);
         Assert.Null(game.CurrentApproach);
         Assert.Equal(0, renderer.ApproachVerticalOffset);

@@ -94,7 +94,7 @@ public sealed class StartLevelTests
         Assert.Equal(27, game.CurrentLevel.Level3Ledger!.UnresolvedOriginalIds.Count);
         Assert.Equal(LevelConfiguration.Level15Production.InitialActiveEggCount, game.Eggs.Count);
         List<Color> colors = [];
-        TransitionStarfield.Draw(game.CurrentApproach.ExitedLevel, 1, (_, color) => colors.Add(color));
+        game.CurrentTransitionStarfield!.Draw((_, color) => colors.Add(color));
         Assert.NotEmpty(colors);
     }
 

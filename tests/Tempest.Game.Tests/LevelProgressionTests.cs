@@ -435,14 +435,11 @@ public sealed class LevelProgressionTests
         Assert.Equal(2, game.Player.Lives);
 
         List<Color> transitionColors = [];
-        TransitionStarfield.Draw(game.CurrentApproach.ExitedLevel, 1, (_, color) =>
-            transitionColors.Add(color));
+        game.CurrentTransitionStarfield!.Draw((_, color) => transitionColors.Add(color));
         Assert.NotEmpty(transitionColors);
         Assert.All(transitionColors, color =>
         {
-            Assert.Equal(0, color.R);
-            Assert.Equal(194, color.G);
-            Assert.Equal(255, color.B);
+            Assert.Equal(Color.Blue, color);
         });
 
         FinishApproach(game);
@@ -515,9 +512,8 @@ public sealed class LevelProgressionTests
         Assert.Empty(outgoing.Level3Ledger.UnresolvedOriginalIds);
 
         List<Color> transitionColors = [];
-        TransitionStarfield.Draw(game.CurrentApproach.ExitedLevel, 1, (_, color) =>
-            transitionColors.Add(color));
-        Assert.True(transitionColors.Distinct().Count() > 1);
+        game.CurrentTransitionStarfield!.Draw((_, color) => transitionColors.Add(color));
+        Assert.NotEmpty(transitionColors);
 
         int initialLane = game.Player.EdgeIndex;
         float initialPosition = game.Player.EdgePosition;
@@ -621,9 +617,8 @@ public sealed class LevelProgressionTests
         Assert.True(game.NaturalProgressionEnabled);
 
         List<Color> transitionColors = [];
-        TransitionStarfield.Draw(game.CurrentApproach.ExitedLevel, 1, (_, color) =>
-            transitionColors.Add(color));
-        Assert.True(transitionColors.Distinct().Count() > 1);
+        game.CurrentTransitionStarfield!.Draw((_, color) => transitionColors.Add(color));
+        Assert.NotEmpty(transitionColors);
         (int initialLane, float initialPosition) =
             (game.Player.EdgeIndex, game.Player.EdgePosition);
         game.RunOneStep(new PlayerInput(
