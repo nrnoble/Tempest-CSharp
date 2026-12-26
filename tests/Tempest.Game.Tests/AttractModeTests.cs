@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Tempest.Game.AttractMode;
 using Tempest.Game.Debug;
 using Tempest.Game.Gameplay;
@@ -6,19 +5,12 @@ using Tempest.Game.Leaderboard;
 using Tempest.Game.Levels;
 using Tempest.Game.Systems;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace Tempest.Game.Tests;
 
 [Collection("Level 2 tests")]
 public sealed class AttractModeTests
 {
-	private static readonly string AttractAssetDirectory =
-		Path.Combine(AppContext.BaseDirectory, "AttractMode");
-	private readonly ITestOutputHelper output;
-
-	public AttractModeTests(ITestOutputHelper output) => this.output = output;
-
 	[Fact]
 	public void DefaultAndOrdinaryGameplayOptionsSelectAttractMode()
 	{
@@ -123,143 +115,158 @@ public sealed class AttractModeTests
 	}
 
 	[Fact]
-	public void RequiredAssetsRestoreExactDemoOrderMetadataAndNaturalEndpoints()
+	public void AttractFactoryCanSelectEverySupportedStartingLevel()
 	{
-		RequiredAttractAssets assets =
-			AttractDemonstrationCatalog.LoadRequired(AttractAssetDirectory);
+		int index = 0;
+		AdaptiveAttractDemonstrationFactory factory = new(
+			nextRandomIndex: upperBound =>
+			{
+				Assert.Equal(16, upperBound);
+				return index++;
+			},
+			nextRandomSeed: () => 4_225);
 
-		ReportContentWarnings(assets);
-		Assert.Empty(assets.ContentWarnings);
-		Assert.Equal([7, 1, 2, 5],
-			assets.Demonstrations.Select(definition =>
-				definition.ExpectedStartingLevel));
-		Assert.Equal(
-			[
-				("level-7-1.json", 7, 5, 992_046_536, 2_147),
-				("level-1-1.json", 1, Player.DefaultStartingLives,
-					1_182_223_117, 1_006),
-				("level-2-1.json", 2, Player.DefaultStartingLives,
-					1_961_915_735, 1_117),
-				("level-5-1.json", 5, Player.DefaultStartingLives,
-					335_675_790, 2_334)
-			],
-			assets.Demonstrations.Select(definition =>
-				(Path.GetFileName(definition.RecordingPath),
-				definition.Recording.StartupConfiguration.StartingDisplayedLevel,
-				definition.Recording.StartupConfiguration.StartingLives,
-				definition.Recording.StartupConfiguration.RandomSeed,
-				definition.Recording.Replay.DurationTicks)));
-		Assert.All(assets.Demonstrations, definition =>
+		int[] selected = Enumerable.Range(0, 16)
+			.Select(_ => factory.Create().StartingLevel)
+			.ToArray();
+
+		Assert.Equal(Enumerable.Range(1, 16), selected);
+	}
+
+	[Fact]
+	public void AttractFactoryAllowsIndependentRepeatedSelections()
+	{
+		AdaptiveAttractDemonstrationFactory factory = new(
+			nextRandomIndex: _ => 6,
+			nextRandomSeed: () => 4_225);
+
+		AdaptiveAttractDemonstration first = factory.Create();
+		AdaptiveAttractDemonstration second = factory.Create();
+
+		Assert.Equal(7, first.StartingLevel);
+		Assert.Equal(first.StartingLevel, second.StartingLevel);
+		Assert.Equal(4_225, first.Controller.RandomSeed);
+		Assert.Equal(4_225, second.Controller.RandomSeed);
+		Assert.NotSame(first, second);
+		Assert.NotSame(first.Game, second.Game);
+		Assert.NotSame(first.Controller.Policy, second.Controller.Policy);
+	}
+
+	[Fact]
+	public void AttractFactoryRejectsAnInvalidRandomIndex()
+	{
+		AdaptiveAttractDemonstrationFactory factory = new(
+			nextRandomIndex: upperBound => upperBound,
+			nextRandomSeed: () => 4_225);
+
+		InvalidOperationException exception =
+			Assert.Throws<InvalidOperationException>(factory.Create);
+
+		Assert.Contains("expected a value from 0 through 15", exception.Message);
+	}
+
+	[Fact]
+	public void AdaptiveAttractDemonstrationUsesOrdinaryGameplayAndFreshController()
+	{
+		AdaptiveAttractDemonstration demonstration =
+			new(7, 4_225);
+
+		Assert.Equal(7, demonstration.StartingLevel);
+		Assert.Equal(7,
+			demonstration.Game.CurrentLevel.Configuration.DisplayedLevel);
+		Assert.Equal(Player.DefaultStartingLives, demonstration.Game.Player.Lives);
+		Assert.False(demonstration.Game.Invincible);
+		Assert.True(demonstration.Game.NaturalProgressionEnabled);
+		Assert.Equal(LevelState.Playing, demonstration.Game.State);
+		Assert.Equal(0, demonstration.Controller.Ticks);
+
+		demonstration.Step();
+
+		Assert.Equal(1, demonstration.Controller.Ticks);
+		Assert.NotNull(demonstration.Controller.LastSnapshot);
+	}
+
+	[Fact]
+	public void AdaptiveAttractDemonstrationDoesNotRecoverFromGameOver()
+	{
+		AdaptiveAttractDemonstration demonstration =
+			new(1, 4_225);
+		demonstration.Game.CurrentLevel.State = LevelState.GameOver;
+
+		demonstration.Step();
+		int gameOverTicks = demonstration.Controller.Ticks;
+		demonstration.Step();
+
+		Assert.Equal(VisibleAdaptiveRunOutcome.GameOver,
+			demonstration.Controller.Outcome);
+		Assert.Equal(gameOverTicks, demonstration.Controller.Ticks);
+		Assert.False(demonstration.IsComplete);
+		Assert.Equal(1,
+			demonstration.Game.CurrentLevel.Configuration.DisplayedLevel);
+		Assert.True(demonstration.Game.GameOver);
+	}
+
+	[Theory]
+	[InlineData(1)]
+	[InlineData(2)]
+	[InlineData(3)]
+	[InlineData(4)]
+	[InlineData(5)]
+	[InlineData(6)]
+	[InlineData(7)]
+	[InlineData(8)]
+	[InlineData(9)]
+	[InlineData(10)]
+	[InlineData(11)]
+	[InlineData(12)]
+	[InlineData(13)]
+	[InlineData(14)]
+	[InlineData(15)]
+	[InlineData(16)]
+	public void AdaptiveAttractDemonstrationCompletesApproachBeforeHandoff(
+		int startingLevel)
+	{
+		const int seed = 4_225;
+		AdaptiveAttractDemonstration demonstration =
+			new(startingLevel, seed);
+		int maximumTicks = VisibleAdaptivePlayerController.MaximumTicksPerLevel;
+
+		for (int tick = 0;
+			tick < maximumTicks &&
+			demonstration.Controller.IsActive &&
+			(demonstration.Game.CurrentLevel.Configuration.DisplayedLevel ==
+				startingLevel ||
+			 demonstration.Game.State != LevelState.Playing);
+			tick++)
 		{
-			GameplayStartupConfiguration startup = definition.Recording.StartupConfiguration;
-			Assert.Equal(1.0, startup.RimSpeedMultiplier);
-			Assert.Equal(20.0, startup.EnemyFiringOpportunityHz);
-		});
-		foreach (AttractDemonstrationDefinition definition in assets.Demonstrations)
-		{
-			byte[] original = File.ReadAllBytes(definition.RecordingPath);
-			RecordedAttractDemonstration demo = new(definition);
-			ValidateNaturalPlayback(
-				demo,
-				definition.ExpectedStartingLevel,
-				definition.Recording.Replay.DurationTicks);
-			Assert.Equal(original, File.ReadAllBytes(definition.RecordingPath));
+			demonstration.Step();
 		}
-	}
 
-	[Fact]
-	public void ChangedButCompatibleRecordingEmitsWarningAndStillPassesPlayback()
-	{
-		using RecordingDirectory directory = CopyAttractRecordings();
-		ModifyRecording(directory, "level-7-1.json", document =>
-			document["RandomSeed"] = 992_046_537);
+		string diagnostic =
+			$"Level {startingLevel}, seed {seed}, ticks " +
+			$"{demonstration.Controller.Ticks}, state {demonstration.Game.State}, " +
+			$"displayed level " +
+			$"{demonstration.Game.CurrentLevel.Configuration.DisplayedLevel}.";
+		Assert.NotEqual(
+			VisibleAdaptiveRunOutcome.GameOver,
+			demonstration.Controller.Outcome);
+		Assert.True(
+			demonstration.Game.CurrentLevel.Configuration.DisplayedLevel ==
+				startingLevel + 1,
+			diagnostic);
+		Assert.Equal(LevelState.Playing, demonstration.Game.State);
+		Assert.Null(demonstration.Game.CurrentApproach);
+		Assert.False(demonstration.IsComplete,
+			"The destination arrival must remain visible for one draw.");
 
-		RequiredAttractAssets assets =
-			AttractDemonstrationCatalog.LoadRequired(directory.Path);
+		int arrivalTicks = demonstration.Controller.Ticks;
+		demonstration.Step();
 
-		AttractRecordingContentWarning warning =
-			Assert.Single(assets.ContentWarnings);
-		ReportContentWarnings(assets);
-		Assert.Equal("level-7-1.json", warning.FileName);
-		Assert.NotEqual(warning.AcceptedSha256, warning.ActualSha256);
-		Assert.Equal(992_046_536, warning.AcceptedRandomSeed);
-		Assert.Equal(992_046_537, warning.ActualRandomSeed);
-		ValidateAllNaturalPlayback(assets);
-	}
-
-	[Fact]
-	public void MalformedChangedRecordingStillFailsInsteadOfOnlyWarning()
-	{
-		using RecordingDirectory directory = CopyAttractRecordings();
-		File.WriteAllText(
-			Path.Combine(directory.Path, "level-7-1.json"), "{ invalid json");
-
-		Assert.Throws<InvalidDataException>(() =>
-			AttractDemonstrationCatalog.LoadRequired(directory.Path));
-	}
-
-	[Fact]
-	public void IncompatibleChangedRecordingStillFailsInsteadOfOnlyWarning()
-	{
-		using RecordingDirectory directory = CopyAttractRecordings();
-		ModifyRecording(directory, "level-7-1.json", document =>
-			document["StartingLives"] = 4);
-
-		InvalidDataException exception = Assert.Throws<InvalidDataException>(() =>
-			AttractDemonstrationCatalog.LoadRequired(directory.Path));
-		Assert.Contains("starts with 4 lives", exception.Message);
-		Assert.Contains("expected 5", exception.Message);
-	}
-
-	[Fact]
-	public void WrongStartingLevelStillFails()
-	{
-		using RecordingDirectory directory = CopyAttractRecordings();
-		ModifyRecording(directory, "level-1-1.json", document =>
-			document["StartingDisplayedLevel"] = 2);
-
-		InvalidDataException exception = Assert.Throws<InvalidDataException>(() =>
-			AttractDemonstrationCatalog.LoadRequired(directory.Path));
-		Assert.Contains("expected Level 1", exception.Message);
-	}
-
-	[Fact]
-	public void IncorrectDemonstrationManifestOrderFails()
-	{
-		AttractRecordingManifestEntry[] incorrectOrder =
-			AttractDemonstrationCatalog.RecordingManifest.Reverse().ToArray();
-
-		InvalidDataException exception = Assert.Throws<InvalidDataException>(() =>
-			AttractDemonstrationCatalog.LoadRequired(
-				AttractAssetDirectory, incorrectOrder));
-		Assert.Contains("Levels 7, 1, 2, 5", exception.Message);
-	}
-
-	[Fact]
-	public void RecordingInitializationFailureStillFails()
-	{
-		GameplayStartupConfiguration startup = new(7, 5, 1.0, 123);
-		LevelConfiguration mismatchedConfiguration = LevelConfiguration.Level1;
-		PlayerInputReplay replay = new(123, 1,
-		[
-			new PlayerInputFrame(0, default)
-		], mismatchedConfiguration);
-		GameplayRecording recording = new(startup, replay);
-		AttractDemonstrationDefinition definition =
-			new("cannot-initialize.json", 7, recording);
-
-		Assert.Throws<ArgumentException>(() =>
-			new RecordedAttractDemonstration(definition));
-	}
-
-	[Fact]
-	public void PlaybackStepFailureStillFailsValidation()
-	{
-		FailingDemonstration demonstration = new(7);
-
-		InvalidDataException exception = Assert.Throws<InvalidDataException>(() =>
-			ValidateNaturalPlayback(demonstration, 7, 1));
-		Assert.Contains("could not advance", exception.Message);
+		Assert.True(demonstration.IsComplete);
+		Assert.Equal(arrivalTicks, demonstration.Controller.Ticks);
+		Assert.Equal(startingLevel + 1,
+			demonstration.Game.CurrentLevel.Configuration.DisplayedLevel);
+		Assert.Equal(LevelState.Playing, demonstration.Game.State);
 	}
 
 	[Fact]
@@ -725,7 +732,7 @@ public sealed class AttractModeTests
 	}
 
 	[Fact]
-	public void CompletedNonqualifyingPlayerGameReturnsToCycleOneAfterSevenHundredDisplayTicks()
+	public void CompletedNonqualifyingPlayerGameReturnsToFreshDemoAfterSevenHundredDisplayTicks()
 	{
 		AttractFlowHarness harness = new();
 		harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
@@ -740,7 +747,9 @@ public sealed class AttractModeTests
 		Assert.Equal(ApplicationFlowPhase.BlackTransition, harness.Flow.Phase);
 		Assert.Equal(0, harness.Flow.PhaseElapsedTicks);
 		Assert.Equal(0, harness.Flow.CurrentDemonstrationIndex);
-		Assert.Equal(7, harness.Flow.ActiveDemonstration!.StartingLevel);
+		Assert.Equal(1, harness.Flow.ActiveDemonstration!.StartingLevel);
+		Assert.NotSame(harness.CreatedDemos[0],
+			harness.Flow.ActiveDemonstration);
 	}
 
 	[Fact]
@@ -878,98 +887,6 @@ public sealed class AttractModeTests
 		Assert.Equal(before, Snapshot(harness.Flow));
 		Assert.Equal(effectElapsedTicks, game.GameOverEffect.ElapsedTicks);
 		Assert.Equal(effectComplete, game.GameOverEffect.IsComplete);
-	}
-
-	[Fact]
-	public void MissingRecordingFailsClearlyInsteadOfSubstitutingAnAsset()
-	{
-		string directory = Path.Combine(
-			Path.GetTempPath(), $"tempest-attract-{Guid.NewGuid():N}");
-		Directory.CreateDirectory(directory);
-		try
-		{
-			FileNotFoundException exception = Assert.Throws<FileNotFoundException>(() =>
-				AttractDemonstrationCatalog.LoadRequired(directory));
-
-			Assert.Contains("level-7-1.json", exception.Message);
-		}
-		finally
-		{
-			Directory.Delete(directory, recursive: true);
-		}
-	}
-
-	private void ReportContentWarnings(RequiredAttractAssets assets)
-	{
-		foreach (AttractRecordingContentWarning warning in assets.ContentWarnings)
-			output.WriteLine($"WARNING: {warning.Message}");
-	}
-
-	private static void ValidateAllNaturalPlayback(RequiredAttractAssets assets)
-	{
-		foreach (AttractDemonstrationDefinition definition in assets.Demonstrations)
-		{
-			ValidateNaturalPlayback(
-				new RecordedAttractDemonstration(definition),
-				definition.ExpectedStartingLevel,
-				definition.Recording.Replay.DurationTicks);
-		}
-	}
-
-	private static void ValidateNaturalPlayback(
-		IAttractDemonstration demonstration,
-		int expectedStartingLevel,
-		int expectedDurationTicks)
-	{
-		Assert.True(expectedDurationTicks > 0);
-		Assert.Equal(expectedStartingLevel, demonstration.StartingLevel);
-		Assert.Equal(
-			expectedStartingLevel,
-			demonstration.Game.CurrentLevel.Configuration.DisplayedLevel);
-		int steps = 0;
-		while (!demonstration.IsComplete)
-		{
-			try
-			{
-				demonstration.Step();
-			}
-			catch (Exception exception)
-			{
-				throw new InvalidDataException(
-					$"The Level {expectedStartingLevel} attract recording could not " +
-					$"advance at tick {steps}.", exception);
-			}
-			steps++;
-			Assert.True(steps <= expectedDurationTicks,
-				"The attract recording exceeded its declared duration.");
-		}
-
-		Assert.Equal(expectedDurationTicks, steps);
-		demonstration.Step();
-		Assert.True(demonstration.IsComplete);
-	}
-
-	private static RecordingDirectory CopyAttractRecordings()
-	{
-		RecordingDirectory directory = new();
-		foreach (string file in Directory.EnumerateFiles(
-			AttractAssetDirectory, "level-*.json"))
-			File.Copy(file, Path.Combine(directory.Path, Path.GetFileName(file)));
-		return directory;
-	}
-
-	private static void ModifyRecording(
-		RecordingDirectory directory,
-		string fileName,
-		Action<JsonObject> modify)
-	{
-		string path = Path.Combine(directory.Path, fileName);
-		JsonObject document = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-		modify(document);
-		File.WriteAllText(path, document.ToJsonString(new()
-		{
-			WriteIndented = true
-		}));
 	}
 
 	private static void PlaceInPhase(
@@ -1127,17 +1044,19 @@ public sealed class AttractModeTests
 				StartingLevelSelectionSession.CountdownEnabledByDefault)
 		{
 			this.demoTicks = demoTicks;
-			RequiredAttractAssets assets =
-				AttractDemonstrationCatalog.LoadRequired(AttractAssetDirectory);
+			int[] demonstrationLevels = [7, 1, 2, 5];
+			int createdDemoIndex = 0;
 			PostGame = new LeaderboardPostGameController(
 				ArcadeLeaderboard.CreateFactoryDefaults(),
 				store);
 			Flow = new AttractFlowCoordinator(
-				assets.Demonstrations,
-				definition =>
+				() =>
 				{
+					int startingLevel =
+						demonstrationLevels[
+							createdDemoIndex++ % demonstrationLevels.Length];
 					FakeDemonstration demo = new(
-						definition.ExpectedStartingLevel, this.demoTicks, demoAudio);
+						startingLevel, this.demoTicks, demoAudio);
 					CreatedDemos.Add(demo);
 					return demo;
 				},
@@ -1209,35 +1128,6 @@ public sealed class AttractModeTests
 			PlayedEvents.Add(audioEvent);
 
 		public void Clear() => PlayedEvents.Clear();
-	}
-
-	private sealed class FailingDemonstration(int startingLevel) : IAttractDemonstration
-	{
-		public TempestGame Game { get; } =
-			new(startingProductionLevel: startingLevel);
-		public bool IsComplete { get; private set; }
-		public int StartingLevel { get; } = startingLevel;
-
-		public void Step() =>
-			throw new InvalidOperationException("Synthetic playback failure.");
-	}
-
-	private sealed class RecordingDirectory : IDisposable
-	{
-		public RecordingDirectory()
-		{
-			Path = System.IO.Path.Combine(
-				System.IO.Path.GetTempPath(),
-				$"tempest-attract-{Guid.NewGuid():N}");
-			Directory.CreateDirectory(Path);
-		}
-
-		public string Path { get; }
-
-		public void Dispose()
-		{
-			Directory.Delete(Path, recursive: true);
-		}
 	}
 
 	private sealed class InMemoryLeaderboardStore : ILeaderboardStore

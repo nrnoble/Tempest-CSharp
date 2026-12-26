@@ -11,6 +11,5 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="..\..\sfx\*.wav" Exclude="..\..\sfx\bonus.wav" Link="sfx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="AttractMode\*.json" Link="AttractMode\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -748,6 +748,31 @@ leaderboard dates, and further enemy-firing timing investigation remain
 separate deferred work. The accepted 20 Hz production firing cadence is
 unchanged.
 
+## Accepted adaptive Test Player attract-mode closeout (2026-12-26)
+
+- **PROJECT IMPLEMENTATION DECISION:** Attract gameplay demonstrations now
+  create a fresh accepted adaptive Test Player session instead of loading an
+  attract-specific recording. Each cycle independently and randomly selects a
+  Level 1-16 start; repeated selections are permitted. This is a C# project
+  decision, not an original arcade ROM claim.
+- **NORMAL GAMEPLAY:** Demonstrations use ordinary gameplay rules, damage,
+  deaths, scoring, enemy behavior, and natural progression. Invincibility is
+  disabled. Game Over remains terminal; there is no runtime timeout, hidden
+  recovery, or change to the adaptive controller strategy.
+- **HANDOFF:** A completed selected level includes the full tube exit and
+  next-level approach. The Blaster's destination-level arrival is rendered,
+  but active destination gameplay is not advanced before the established
+  black transition and leaderboard continue.
+- **PRESERVATION:** Existing coin/start interruption and attract audio-session
+  behavior remain unchanged. Ordinary recording/playback infrastructure and
+  command-line workflows remain supported; only obsolete attract-specific
+  recording catalog wiring and output assets were removed.
+- **VALIDATION / MANUAL ACCEPTANCE:** The implementation report records 134/134
+  focused tests passed, all 16 starting levels received bounded validation,
+  repeated selection and normal damage were covered, and the Release build
+  completed with zero warnings or errors. `MANUAL ACCEPTANCE: PASSED` — Neal
+  reported: "The implementation is perfect. It works as expected."
+
 ## Egg Terminology and Behavior
 
 ### What "Egg" Means

@@ -18,8 +18,7 @@ public sealed class AttractFlowCoordinator
 	public const int LeaderboardTicks = 700;
 	public const int FinalWhiteTitleHoldTicks = 180;
 
-	private readonly IReadOnlyList<AttractDemonstrationDefinition> demonstrations;
-	private readonly Func<AttractDemonstrationDefinition, IAttractDemonstration> demoFactory;
+	private readonly Func<IAttractDemonstration> demoFactory;
 	private readonly Func<TempestGame> playerGameFactory;
 	private readonly Func<StartingLevelChoice, TempestGame>? selectedPlayerGameFactory;
 	private readonly Func<int, bool> titleIsComplete;
@@ -33,8 +32,7 @@ public sealed class AttractFlowCoordinator
 	private int finalWhiteTitleFramesDisplayed;
 
 	public AttractFlowCoordinator(
-		IReadOnlyList<AttractDemonstrationDefinition> demonstrations,
-		Func<AttractDemonstrationDefinition, IAttractDemonstration> demoFactory,
+		Func<IAttractDemonstration> demoFactory,
 		Func<TempestGame> playerGameFactory,
 		LeaderboardPostGameController leaderboardPostGame,
 		IAttractDemonstration? initialDemonstration = null,
@@ -44,15 +42,9 @@ public sealed class AttractFlowCoordinator
 		bool startingLevelSelectionCountdownEnabled =
 			StartingLevelSelectionSession.CountdownEnabledByDefault)
 	{
-		ArgumentNullException.ThrowIfNull(demonstrations);
 		ArgumentNullException.ThrowIfNull(demoFactory);
 		ArgumentNullException.ThrowIfNull(playerGameFactory);
 		ArgumentNullException.ThrowIfNull(leaderboardPostGame);
-		if (demonstrations.Count == 0)
-			throw new ArgumentException(
-				"Attract mode requires at least one demonstration.", nameof(demonstrations));
-
-		this.demonstrations = demonstrations;
 		this.demoFactory = demoFactory;
 		this.playerGameFactory = playerGameFactory;
 		this.selectedPlayerGameFactory = selectedPlayerGameFactory;
@@ -62,13 +54,6 @@ public sealed class AttractFlowCoordinator
 			startingLevelSelectionCountdownEnabled;
 		titleIsComplete = titleCompletion ?? AttractTitleVectorRenderer.IsComplete;
 		audioSession?.Mute();
-		if (initialDemonstration is not null &&
-			initialDemonstration.StartingLevel !=
-				demonstrations[CurrentDemonstrationIndex].ExpectedStartingLevel)
-			throw new ArgumentException(
-				"The initial attract demonstration does not match the first definition.",
-				nameof(initialDemonstration));
-
 		CurrentDemonstrationIndex = 0;
 		activeDemonstration = initialDemonstration;
 		BeginBlackTransition(BlackTransitionTarget.Demo);
@@ -290,10 +275,8 @@ public sealed class AttractFlowCoordinator
 
 	private void AdvanceDemonstrationIndex()
 	{
-		CurrentDemonstrationIndex =
-			(CurrentDemonstrationIndex + 1) % demonstrations.Count;
-		activeDemonstration =
-			demoFactory(demonstrations[CurrentDemonstrationIndex]);
+		CurrentDemonstrationIndex++;
+		activeDemonstration = demoFactory();
 		BeginBlackTransition(BlackTransitionTarget.Demo);
 	}
 
@@ -337,8 +320,7 @@ public sealed class AttractFlowCoordinator
 	}
 
 	private void BeginFirstDemonstration() =>
-		activeDemonstration =
-			demoFactory(demonstrations[CurrentDemonstrationIndex]);
+		activeDemonstration = demoFactory();
 
 	private void BeginBlackTransition(BlackTransitionTarget target)
 	{

@@ -641,25 +641,6 @@ catch (Exception exception) when (exception is IOException or UnauthorizedAccess
     return 2;
 }
 
-RequiredAttractAssets? requiredAttractAssets = null;
-if (attractModeEnabled)
-{
-    try
-    {
-        requiredAttractAssets = AttractDemonstrationCatalog.LoadRequired(
-            Path.Combine(AppContext.BaseDirectory, "AttractMode"));
-        foreach (AttractRecordingContentWarning warning in
-            requiredAttractAssets.ContentWarnings)
-            Console.Error.WriteLine($"WARNING: {warning.Message}");
-    }
-    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-        InvalidDataException or NotSupportedException)
-    {
-        Console.Error.WriteLine($"Could not prepare attract mode: {exception.Message}");
-        return 2;
-    }
-}
-
 int? deterministicSeed = gameplayStartupConfiguration?.RandomSeed ??
     playback?.RandomSeed ?? recording?.RandomSeed;
 backgroundOpacityOptions.ConfigureBeforeWindowInitialization(Raylib.SetConfigFlags);
@@ -729,13 +710,12 @@ try
             startingLives: DebugController.GetStartingLives(args));
     }
 
-    IAttractDemonstration? initialAttractDemonstration =
+    AdaptiveAttractDemonstrationFactory? attractDemonstrationFactory =
         attractModeEnabled
-            ? new RecordedAttractDemonstration(
-                requiredAttractAssets?.Demonstrations[0] ??
-                    throw new InvalidOperationException("Attract demonstrations were not loaded."),
-                audioSession)
+            ? new AdaptiveAttractDemonstrationFactory(audioSession)
             : null;
+    IAttractDemonstration? initialAttractDemonstration =
+        attractDemonstrationFactory?.Create();
     TempestGame CreateConfiguredPlayerGame(
         StartingLevelChoice? selectedStartingLevel = null) =>
         gameplayStartupConfiguration is not null
@@ -903,15 +883,14 @@ try
     }
     if (attractModeEnabled)
     {
-        RequiredAttractAssets assets = requiredAttractAssets ??
-            throw new InvalidOperationException("Attract assets were not loaded.");
         if (leaderboardPostGame is null)
             throw new InvalidOperationException(
                 "Attract mode requires the accepted leaderboard front end.");
 
         attractFlow = new AttractFlowCoordinator(
-            assets.Demonstrations,
-            definition => new RecordedAttractDemonstration(definition, audioSession),
+            () => (attractDemonstrationFactory ??
+                throw new InvalidOperationException(
+                    "The attract demonstration factory is not available.")).Create(),
             () => CreateConfiguredPlayerGame(),
             leaderboardPostGame,
             initialAttractDemonstration,

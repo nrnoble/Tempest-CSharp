@@ -198,11 +198,8 @@ public sealed class BonusLifeTests
     {
         TempestGame game = new(bonusLifeInterval: 5_000);
         FakeAttractDemonstration demonstration = new(game);
-        AttractDemonstrationDefinition definition =
-            new("ignored.json", 1, null!);
         AttractFlowCoordinator flow = new(
-            [definition],
-            _ => demonstration,
+            () => demonstration,
             () => game,
             new LeaderboardPostGameController(
                 ArcadeLeaderboard.CreateFactoryDefaults()),

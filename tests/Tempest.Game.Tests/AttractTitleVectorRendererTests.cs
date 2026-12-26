@@ -224,7 +224,6 @@ public sealed class AttractTitleVectorRendererTests
 		Assert.True(AttractTitleVectorRenderer.IsComplete(10_000));
 		Assert.Null(typeof(AttractFlowCoordinator).GetField("TitleTicks"));
 		Assert.Null(typeof(AttractTitleVectorRenderer).GetField("TitleTicks"));
-		Assert.Null(typeof(RequiredAttractAssets).GetProperty("TitlePath"));
 		Assert.DoesNotContain(typeof(AttractTitleVectorRenderer).Assembly.GetTypes(),
 			type => type.Name == "PngAttractTitleRenderer");
 	}
@@ -244,27 +243,12 @@ public sealed class AttractTitleVectorRendererTests
 	}
 
 	[Fact]
-	public void AssetCatalogLoadsFourRecordingsWithoutTitlePng()
+	public void AttractModeHasNoRecordingAssetCatalogOrTitlePng()
 	{
-		string sourceDirectory = Path.Combine(AppContext.BaseDirectory, "AttractMode");
-		string directory = Path.Combine(
-			Path.GetTempPath(), $"tempest-attract-vector-{Guid.NewGuid():N}");
-		Directory.CreateDirectory(directory);
-		try
-		{
-			foreach (string source in Directory.EnumerateFiles(sourceDirectory, "*.json"))
-				File.Copy(source, Path.Combine(directory, Path.GetFileName(source)));
-
-			RequiredAttractAssets assets =
-				AttractDemonstrationCatalog.LoadRequired(directory);
-
-			Assert.Equal(4, assets.Demonstrations.Count);
-			Assert.Empty(Directory.EnumerateFiles(directory, "*.png"));
-		}
-		finally
-		{
-			Directory.Delete(directory, recursive: true);
-		}
+		Assert.DoesNotContain(
+			typeof(AdaptiveAttractDemonstrationFactory).Assembly.GetTypes(),
+			type => type.Name is "AttractDemonstrationCatalog" or
+				"RecordedAttractDemonstration" or "RequiredAttractAssets");
 	}
 
 	private static AttractTitleVectorLine[] GetGeometry(

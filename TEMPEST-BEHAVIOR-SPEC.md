@@ -788,6 +788,31 @@ or UNRESOLVED.
   investigation is closed for now; the accepted 20 Hz production cadence is
   unchanged.
 
+### Adaptive Test Player attract demonstration (manually accepted 2026-12-26)
+
+- **PROJECT IMPLEMENTATION DECISION:** The attract demonstration uses a fresh
+  adaptive Test Player session for each cycle. Its starting level is selected
+  independently and randomly from 1-16, with repeated selections permitted.
+  This replaces the prior attract-specific recording catalog; it is not
+  presented as original arcade ROM behavior.
+- **NORMAL GAMEPLAY / PROJECT DECISION:** Normal production rules apply,
+  including damage, death, Game Over, scoring, enemy behavior, and natural
+  progression. Invincibility remains disabled. There is no runtime gameplay
+  timeout, automatic recovery for a stalled demonstration, or change to the
+  adaptive controller strategy.
+- **TRANSITION HANDOFF:** A successful demonstration completes the selected
+  level, the full tube exit, and the next-level approach. It renders the
+  Blaster's destination arrival without advancing destination-level active
+  gameplay, then uses the existing black interval and leaderboard sequence.
+- **PRESERVED BEHAVIOR:** Existing coin/start interruption, attract audio
+  sessions, title presentation, leaderboard presentation, and transition
+  rendering remain unchanged. Ordinary recording/playback support remains
+  available outside this attract-specific path.
+- **VALIDATION / ACCEPTANCE:** The 2026-12-25 implementation validation passed
+  134 focused tests, covered every supported starting level, and passed a
+  zero-warning Release build. **MANUAL ACCEPTANCE: PASSED** (2026-12-26);
+  Neal reported: "The implementation is perfect. It works as expected."
+
 ### Game Over tube placement (manually accepted 2026-12-18)
 
 - **CORRECTION:** A legacy Level 6 Game Over state exception had substituted a
