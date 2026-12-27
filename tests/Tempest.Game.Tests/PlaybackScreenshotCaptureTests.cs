@@ -290,7 +290,7 @@ public sealed class PlaybackScreenshotCaptureTests
 	}
 
 	[Fact]
-	public void F9PauseAndF10LiveCapturesUseIncrementingUserDataPaths()
+	public void F5PauseAndF6LiveCapturesUseIncrementingUserDataPaths()
 	{
 		string applicationRoot = CreateTemporaryDirectory();
 		try
@@ -307,14 +307,14 @@ public sealed class PlaybackScreenshotCaptureTests
 				TextWriter.Null);
 
 			LiveControlInput pauseControls = InputSystem.CreateLiveControlInput(
-				f9Pressed: true, f10Pressed: false);
+				pausePressed: true, screenshotPressed: false);
 			bool paused = InputSystem.ToggleLivePause(false, pauseControls.PauseTogglePressed);
 			Assert.True(paused);
 
 			for (int index = 0; index < 2; index++)
 			{
 				LiveControlInput screenshotControls = InputSystem.CreateLiveControlInput(
-					f9Pressed: false, f10Pressed: true);
+					pausePressed: false, screenshotPressed: true);
 				paused = InputSystem.ToggleLivePause(paused, screenshotControls.PauseTogglePressed);
 				Assert.True(paused);
 				Assert.True(screenshotControls.ScreenshotPressed);

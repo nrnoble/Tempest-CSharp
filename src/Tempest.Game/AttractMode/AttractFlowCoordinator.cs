@@ -31,6 +31,7 @@ public sealed class AttractFlowCoordinator
 	private TempestGame? playerGame;
 	private StartingLevelSelectionSession? startingLevelSelection;
 	private int finalWhiteTitleFramesDisplayed;
+	private bool startupTitlePresentation;
 
 	public AttractFlowCoordinator(
 		Func<IAttractDemonstration> demoFactory,
@@ -41,7 +42,8 @@ public sealed class AttractFlowCoordinator
 		Func<int, bool>? titleCompletion = null,
 		Func<StartingLevelChoice, TempestGame>? selectedPlayerGameFactory = null,
 		bool startingLevelSelectionCountdownEnabled =
-			StartingLevelSelectionSession.CountdownEnabledByDefault)
+			StartingLevelSelectionSession.CountdownEnabledByDefault,
+		bool startWithTitle = false)
 	{
 		ArgumentNullException.ThrowIfNull(demoFactory);
 		ArgumentNullException.ThrowIfNull(playerGameFactory);
@@ -57,9 +59,19 @@ public sealed class AttractFlowCoordinator
 		audioSession?.Mute();
 		CurrentDemonstrationIndex = 0;
 		activeDemonstration = initialDemonstration;
-		BeginBlackTransition(BlackTransitionTarget.Demo);
 		if (activeDemonstration is null)
 			BeginFirstDemonstration();
+		if (startWithTitle)
+		{
+			startupTitlePresentation = true;
+			Phase = ApplicationFlowPhase.AttractTitle;
+			PhaseElapsedTicks = 0;
+			finalWhiteTitleFramesDisplayed = titleIsComplete(0) ? 1 : 0;
+		}
+		else
+		{
+			BeginBlackTransition(BlackTransitionTarget.Demo);
+		}
 	}
 
 	public ApplicationFlowPhase Phase { get; private set; }
@@ -271,8 +283,16 @@ public sealed class AttractFlowCoordinator
 		// iteration that reaches it. Count that draw before advancing the hold.
 		if (finalWhiteTitleFramesDisplayed >= FinalWhiteTitleHoldTicks)
 		{
-			PhaseElapsedTicks = 0;
-			AdvanceDemonstrationIndex();
+			if (startupTitlePresentation)
+			{
+				startupTitlePresentation = false;
+				BeginBlackTransition(BlackTransitionTarget.Demo);
+			}
+			else
+			{
+				PhaseElapsedTicks = 0;
+				AdvanceDemonstrationIndex();
+			}
 			return;
 		}
 

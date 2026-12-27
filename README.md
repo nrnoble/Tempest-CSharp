@@ -136,34 +136,43 @@ control after returning focus. Focused automated tests protect responsive
 layout, exact window restoration, cursor-state transitions, and transition
 input suppression.
 
+Neal also manually accepted the keyboard remapping, Enter-to-exit removal,
+and title-first normal startup on 2026-12-27.
+
 ## Controls
 
+- Normal interactive launches first play the existing Tempest title animation,
+  then continue into the ordinary attract-mode sequence. Pressing **1** during
+  the animation or any later attract presentation immediately opens the
+  existing starting-level selection sequence.
 - **Fire:** left/right Ctrl or left mouse button (existing arcade Fire input).
 - **Movement:** horizontal spinner/mouse movement or Left/Right arrow keys.
 - **Super Zapper:** Space or right mouse button, during eligible active play.
-- **Restart/Start/Replay:** R or P, only at Game Over or Level Complete.
+- **Start game:** 1.
+- **Restart/Replay:** R or P, only at Game Over or Level Complete.
   Both invoke the same existing restart/replay behavior; neither starts a
   new game during active play, death or exit travel. Hold does not repeat.
 - **Gameplay speed:** Up Arrow increases and Down Arrow decreases interactive
   pacing by one percentage point, from 25% through 400%. The far-left
   diagnostics show the current whole-number `Speed: N%` value.
-- **Pause / single step:** F9 pauses normal live gameplay and the visible Test
+- **Pause / single step:** F5 pauses normal live gameplay and the visible Test
   Player. While paused, Right Arrow runs exactly one ordinary simulation tick
   and remains paused. Recorded playback continues to use Space for
   pause/resume and its existing forward/reverse navigation.
+- **Screenshot:** F6 requests a Tempest-owned live screenshot.
 - **Borderless fullscreen:** F3 toggles a borderless, aspect-correct fullscreen
   presentation. Press F3 again to restore the original window geometry.
 - **Release mouse:** F4 releases mouse capture and shows the cursor. Select
   another application as needed; returning focus to Tempest restores capture
   and cursor confinement.
-- **Quit:** Enter, Escape or window close; all use normal application shutdown.
+- **Quit:** Escape or window close; both use normal application shutdown.
 
-P remains an additive controller-friendly restart alias. Enter is the
-controller-friendly immediate quit alias; V intentionally has no production
-action because a physical controller button emits V. These are control
-conveniences, not arcade-verified gameplay rules. All other controls remain
-unchanged. Escape and window-close behavior are preserved. Enter lets Neal
-play and exit from the arcade controller without reaching for the keyboard.
+P remains an additive controller-friendly restart alias. V intentionally has
+no production action because a physical controller button emits V. Enter has no
+application-exit action; during leaderboard initials entry it still confirms
+the selected character. These are control conveniences, not arcade-verified
+gameplay rules. All other controls remain unchanged. Escape and window-close
+behavior are preserved.
 
 ## Development-only direct campaign startup
 
@@ -494,8 +503,10 @@ explicit calibration overrides:
 dotnet run --project src\Tempest.Game -- --level 14
 ```
 
-Neal manually accepted this development startup and the controller exit
-controls on 2026-11-06. During those sessions, the game also unexpectedly
+Neal manually accepted this development startup and the then-current
+controller exit controls on 2026-11-06. The Enter-to-exit portion was
+removed by the accepted 2026-12-27 correction; Escape/window close remain.
+During those earlier sessions, the game also unexpectedly
 exited on multiple occasions and the console ended with
 `INFO: Window closed successfully`. This observation is unresolved,
 non-blocking, and deferred; no cause has been established. It did not isolate
@@ -526,7 +537,7 @@ change geometry, or affect recording data. Headless playback rejects the
 option because it has no window. Window compositing support may vary by
 platform and window mode; ordinary windowed use is the target.
 
-F10 screenshots use Raylib's current-screen framebuffer capture, not a desktop
+F6 screenshots use Raylib's current-screen framebuffer capture, not a desktop
 capture, so they do not include applications behind the window. A probe using
 the current Raylib 6.0 runtime and Raylib-cs 8.1.0 found fully transparent
 clear pixels saved with PNG alpha 255; screenshots remain opaque Tempest-only
@@ -927,11 +938,11 @@ advancing playback. No recording format or gameplay/playback semantics changed.
 
 ### Live screenshots
 
-During live play, **F9** toggles pause and **F10** requests a Tempest-owned
+During live play, **F5** toggles pause and **F6** requests a Tempest-owned
 screenshot. While paused, Right Arrow advances one ordinary simulation tick
 using the normal manual input path or the adaptive Test Player policy and the
 game remains paused. Right Arrow retains its ordinary movement behavior while
-unpaused. F10 remains available while paused; repeated captures at the
+unpaused. F6 remains available while paused; repeated captures at the
 unchanged simulation tick receive distinct
 `live-level-<level>-tick-<tick>-NNN.png` names beneath the development root's
 `UserData\Screenshots\` directory. Run the game from the repository root to

@@ -337,6 +337,28 @@ This is project-selected window and input usability behavior. It is not Atari
 arcade-verified behavior, and it does not change simulation, recording,
 playback, level progression, or MP4 presentation dimensions.
 
+## Keyboard remapping and title-first startup — manually accepted (2026-12-27)
+
+**NEAL MANUAL ACCEPTANCE — PASS:** The consolidated keyboard and startup
+refinements are accepted. `1` uses the existing starting-level selection
+sequence; F3 preserves borderless fullscreen toggling; F4 releases mouse
+capture; F5 pauses/resumes; and F6 captures screenshots. The former F9 pause
+and F10 screenshot assignments are retired. Main Enter/Return and keypad Enter
+no longer request application exit, while leaderboard initials confirmation
+continues to use Enter. Neal confirmed all requested behavior.
+
+**PROJECT DECISION — NORMAL STARTUP:** Normal interactive launches reuse the
+existing Tempest title renderer and animation before ordinary attract gameplay.
+The completed title retains its existing hold, then follows the existing
+attract transition. Pressing `1` during the title enters the existing
+game-start and starting-level-selection sequence. Explicit direct-level,
+playback, headless, diagnostic, and offline MP4 startup remain unchanged.
+
+These are accepted, project-selected controls and presentation choices, not
+Atari arcade-verified behavior. They do not change gameplay simulation, RNG
+behavior, adaptive Test Player strategy, leaderboard submission, or operating
+system/Raylib window-close behavior.
+
 ## Player Controls
 
 ### Arcade Spinner
@@ -420,17 +442,21 @@ validation without attributing a cause to the earlier isolated failure.
 P remains an additive R alias for the existing Game Over/Level Complete
 restart/replay request, using `IsKeyPressed` and the same state gates.
 
-**Current production mapping (2026-11-06):** the physical controller button
+**Historical production mapping (2026-11-06, superseded 2026-12-27):** the physical controller button
 that emits ordinary V must not quit or acquire another gameplay action, so V
-is intentionally unmapped in production. Enter is the controller-friendly
+was intentionally unmapped in production. Enter was then the controller-friendly
 immediate quit alias. The main loop checks Enter before the next simulation
 step and uses the existing cursor/audio/window cleanup. Raylib's default
 Escape and window-close behavior remain unchanged. The standalone input
 diagnostic still reports both V and Enter key events without performing game
 actions. Neal manually accepted these controls on 2026-11-06: V no longer exits,
-Enter exits immediately without confirmation, Escape/window close remain
+Enter exited immediately without confirmation, Escape/window close remained
 available, and other controller mappings are unchanged. These are control
 convenience decisions, not ARCADE VERIFIED rules.
+
+The 2026-12-27 accepted correction retired this Enter exit alias. Current
+production preserves only Escape/window-close shutdown; Enter remains
+available for leaderboard initials confirmation.
 
 Space/right mouse zap, Ctrl/left mouse Fire, spinner and keyboard arrows are
 unchanged. Z/X/C/Alt/Shift/1/5 have no new actions. The 2026-10-31 manual
@@ -803,8 +829,9 @@ bursts were introduced.
   continues. Missing, malformed, unsupported, incompatible, non-initializing,
   wrong-order, wrong-level, wrong-duration, or failing-playback recordings
   remain hard failures. Fingerprints are not updated automatically.
-- **QUIT:** Window-close, Escape through Raylib's close request, and Enter
-  retain the existing application quit behavior during the attract flow.
+- **QUIT:** Window-close and Escape through Raylib's close request retain the
+  existing application quit behavior during the attract flow. Enter has no
+  application-exit action and remains available for leaderboard confirmation.
 - **ACCEPTANCE STATUS:** Neal completed manual acceptance for the rendered
   title animation, natural completion, final-frame hold, PRESS START overlay,
   and complete attract flow. No additional gameplay acceptance is pending.
@@ -4130,14 +4157,13 @@ the agreed one-level-at-a-time manual arcade testing workflow practical;
 legacy `--levelN-test` selectors remain separate terminal diagnostics.
 
 The controller button that emits V makes it an unsafe quit alias, so V has no
-production action. Enter now requests immediate clean exit before another
-simulation step. Escape and window-close behavior remain unchanged. The
-development input diagnostic continues to report both physical key events.
-This lets Neal perform and exit manual gameplay tests from the arcade
-controller without reaching for the keyboard. Neal manually accepted both
-generic direct-level startup and Enter/V exit controls on 2026-11-06. The
-accepted range at that checkpoint was production Levels 1–7; direct startup
-uses fresh-game state and continues ordinary progression.
+production action. Enter was accepted as an immediate-exit convenience on
+2026-11-06, but Neal's 2026-12-27 accepted correction removed that alias.
+Escape and window-close behavior remain unchanged, and leaderboard initials
+confirmation retains Enter. The development input diagnostic continues to
+report both physical key events. The accepted range at the 2026-11-06
+checkpoint was production Levels 1–7; direct startup uses fresh-game state and
+continues ordinary progression.
 
 **Observed / unresolved / non-blocking / deferred (2026-11-06):** During
 manual testing, the game unexpectedly exited on multiple occasions and the
@@ -6596,7 +6622,7 @@ Do not describe every individual parameter as manually arcade-verified.
 ## Starting-level selection and score presentation final closeout (2026-12-20)
 
 **MANUAL ACCEPTANCE - PASS:** Neal completed manual testing of starting-level
-selection, global F9/F10 controls, gameplay score presentation, leaderboard
+selection, then-global F9/F10 controls, gameplay score presentation, leaderboard
 alignment, and the `--StartingScore` diagnostic. No additional gameplay
 acceptance is pending for this milestone.
 
@@ -6615,7 +6641,9 @@ ten-second, fixed-update countdown implementation, but production countdown and
 timeout presentation are hidden and disabled. Fire confirmation remains
 required.
 
-**ACCEPTED APPLICATION CONTROL:** F9 pause/resume and F10 screenshot capture
+**ACCEPTED APPLICATION CONTROL:** The original acceptance used F9 pause/resume
+and F10 screenshot capture. The 2026-12-27 accepted remapping supersedes those
+keys with F5 and F6, respectively. Those controls
 apply throughout all visible attract, selection, gameplay, Game Over, and
 leaderboard presentations without changing their existing destinations or
 capture behavior.
@@ -6790,7 +6818,7 @@ state, including deaths, bonus lives, and configured starting lives. Complete
 mixed-case text, colon, and percent glyphs are rendered by the shared vector
 font. The existing in-game reserve-life presentation is unchanged.
 
-**ACCEPTED PAUSED OBSERVATION:** F9 pauses normal live gameplay and the visible
+**ACCEPTED PAUSED OBSERVATION:** F5 now pauses normal live gameplay and the visible
 adaptive Test Player. Right Arrow advances one ordinary simulation tick and
 leaves pause latched; holding Right repeats individual ticks. A live step does
 not become normal Right movement, and each adaptive step executes the ordinary

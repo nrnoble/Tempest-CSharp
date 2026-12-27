@@ -29,4 +29,11 @@ public static class ApplicationStartupPolicy
 		ArgumentNullException.ThrowIfNull(arguments);
 		return !DebugController.RequiresImmediateExecution(arguments);
 	}
+
+	public static bool StartsWithTitleAnimation(IReadOnlyList<string> arguments)
+	{
+		ArgumentNullException.ThrowIfNull(arguments);
+		return UsesAttractMode(arguments) &&
+			!arguments.Contains("--level", StringComparer.Ordinal);
+	}
 }

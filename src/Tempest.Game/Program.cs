@@ -17,7 +17,7 @@
 // --spinner-sensitivity scales only live horizontal mouse/spinner input;
 // File recordings use --record-gameplay <file> with optional production startup;
 // file playback restores startup identity, pauses with Space, steps with Right, and reconstructs
-// backward with Left while paused. F9 pauses live play and F10 requests a screenshot; these
+// backward with Left while paused. F5 pauses live play and F6 requests a screenshot; these
 // process controls stay outside PlayerInput and the recording.
 // Interactive gameplay defaults to the accepted Atari portrait presentation.
 // --atari-presentation remains a valueless compatibility alias;
@@ -1057,7 +1057,8 @@ try
             audioSession,
             selectedPlayerGameFactory: startingProductionLevel is null
                 ? selected => CreateConfiguredPlayerGame(selected)
-                : null);
+                : null,
+            startWithTitle: ApplicationStartupPolicy.StartsWithTitleAnimation(args));
         game = attractFlow.ActiveGame;
         attractTitleRenderer = new AttractTitleVectorRenderer();
     }
@@ -1159,11 +1160,7 @@ try
             renderer.SetVisibleHostLayout(visibleHostLayout);
         }
 
-        bool enterReservedForLeaderboard =
-            attractFlow?.IsEnteringInitials == true ||
-            leaderboardPostGame?.IsEnteringInitials == true;
-        QuitReason? quitReason =
-            input.ReadQuitReason(enterReservedForLeaderboard);
+        QuitReason? quitReason = input.ReadQuitReason();
         if (quitReason is not null)
         {
             Console.WriteLine($"Exit reason: {quitReason}");
@@ -1268,7 +1265,7 @@ try
             else if (attractFlow.IsPlayerPostGame)
             {
                 if (!attractFlow.IsEnteringInitials &&
-                    input.RestartPressed())
+                    (input.StartGamePressed() || input.RestartPressed()))
                 {
                     input.DiscardMouseDelta();
                     input.ResetLeaderboardConfirmEdge();
@@ -1304,7 +1301,7 @@ try
             }
             else
             {
-                bool startPressed = input.RestartPressed();
+                bool startPressed = input.StartGamePressed();
                 input.DiscardMouseDelta();
                 attractFlow.Update(new ApplicationFlowInput(
                     StartPressed: startPressed,

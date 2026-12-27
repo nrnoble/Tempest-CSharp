@@ -15,14 +15,35 @@ public sealed class InputSystemTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public void F9AndF10PressEdgesMapOnlyToLivePauseAndScreenshot(
-        bool f9Pressed, bool f10Pressed)
+    public void F5AndF6PressEdgesMapOnlyToLivePauseAndScreenshot(
+        bool pausePressed, bool screenshotPressed)
     {
         LiveControlInput controls =
-            InputSystem.CreateLiveControlInput(f9Pressed, f10Pressed);
+            InputSystem.CreateLiveControlInput(pausePressed, screenshotPressed);
 
-        Assert.Equal(f9Pressed, controls.PauseTogglePressed);
-        Assert.Equal(f10Pressed, controls.ScreenshotPressed);
+        Assert.Equal(pausePressed, controls.PauseTogglePressed);
+        Assert.Equal(screenshotPressed, controls.ScreenshotPressed);
+    }
+
+    [Fact]
+    public void RequestedKeyboardAssignmentsAreDistinctFromRetiredKeys()
+    {
+        Assert.Equal(Raylib_cs.KeyboardKey.One, InputSystem.StartGameKey);
+        Assert.Equal(Raylib_cs.KeyboardKey.F3, InputSystem.BorderlessFullscreenKey);
+        Assert.Equal(Raylib_cs.KeyboardKey.F4, InputSystem.MouseReleaseKey);
+        Assert.Equal(Raylib_cs.KeyboardKey.F5, InputSystem.LivePauseKey);
+        Assert.Equal(Raylib_cs.KeyboardKey.F6, InputSystem.LiveScreenshotKey);
+        Assert.NotEqual(Raylib_cs.KeyboardKey.F9, InputSystem.LivePauseKey);
+        Assert.NotEqual(Raylib_cs.KeyboardKey.F10, InputSystem.LiveScreenshotKey);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void TopRowOneMapsToTheExistingStartCommand(
+        bool onePressed, bool expected)
+    {
+        Assert.Equal(expected, InputSystem.IsStartGamePressed(onePressed));
     }
 
     [Fact]
@@ -30,7 +51,7 @@ public sealed class InputSystemTests
     {
         LiveControlInput controls =
             InputSystem.CreateLiveControlInput(
-                f9Pressed: false, f10Pressed: false, rightArrowPressed: true);
+                pausePressed: false, screenshotPressed: false, rightArrowPressed: true);
 
         Assert.True(controls.StepForwardPressed);
         Assert.False(controls.PauseTogglePressed);
@@ -42,11 +63,11 @@ public sealed class InputSystemTests
     [InlineData(false, true, true)]
     [InlineData(true, false, true)]
     [InlineData(true, true, false)]
-    public void LivePauseChangesOnlyOnF9PressEdge(
-        bool initiallyPaused, bool f9Pressed, bool expectedPaused)
+    public void LivePauseChangesOnlyOnTheMappedPausePressEdge(
+        bool initiallyPaused, bool pausePressed, bool expectedPaused)
     {
         Assert.Equal(expectedPaused,
-            InputSystem.ToggleLivePause(initiallyPaused, f9Pressed));
+            InputSystem.ToggleLivePause(initiallyPaused, pausePressed));
     }
 
     [Theory]
@@ -183,9 +204,9 @@ public sealed class InputSystemTests
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, true)]
-    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
     [InlineData(true, true, true)]
-    public void QuitPreservesWindowCloseAndUsesEnterPress(bool close, bool enter, bool expected)
+    public void QuitPreservesOnlyWindowClose(bool close, bool enter, bool expected)
     {
         Assert.Equal(expected, InputSystem.IsQuitRequested(close, enter));
     }
@@ -193,9 +214,9 @@ public sealed class InputSystemTests
     [Theory]
     [InlineData(false, false, null)]
     [InlineData(true, false, QuitReason.WindowShouldClose)]
-    [InlineData(false, true, QuitReason.Enter)]
+    [InlineData(false, true, null)]
     [InlineData(true, true, QuitReason.WindowShouldClose)]
-    public void QuitReasonIdentifiesTheExistingExitSignal(
+    public void QuitReasonIdentifiesOnlyTheWindowCloseSignal(
         bool close, bool enter, QuitReason? expected)
     {
         Assert.Equal(expected, InputSystem.GetQuitReason(close, enter));
@@ -206,12 +227,45 @@ public sealed class InputSystemTests
     [InlineData(true, false, QuitReason.WindowShouldClose)]
     [InlineData(false, true, null)]
     [InlineData(true, true, QuitReason.WindowShouldClose)]
-    public void ActiveInitialsEntryReservesEnterWithoutSuppressingWindowClose(
+    public void LeaderboardReservationNeverTurnsEnterIntoAnExit(
         bool close, bool enter, QuitReason? expected)
     {
         Assert.Equal(expected,
             InputSystem.GetQuitReason(
                 close, enter, enterReservedForLeaderboard: true));
+    }
+
+    [Theory]
+    [InlineData("normal gameplay")]
+    [InlineData("attract gameplay")]
+    [InlineData("startup title animation")]
+    [InlineData("paused gameplay")]
+    [InlineData("starting-level selection")]
+    [InlineData("other interactive presentation")]
+    public void MainEnterDoesNotExitInteractivePresentation(string presentation)
+    {
+        _ = presentation;
+
+        Assert.Null(InputSystem.GetQuitReason(
+            windowShouldClose: false,
+            enterPressed: true,
+            enterReservedForLeaderboard: false));
+    }
+
+    [Fact]
+    public void KeypadEnterDoesNotExit()
+    {
+        Assert.NotEqual(Raylib_cs.KeyboardKey.Enter, Raylib_cs.KeyboardKey.KpEnter);
+        Assert.Null(InputSystem.GetQuitReason(
+            windowShouldClose: false,
+            enterPressed: false,
+            keypadEnterPressed: true,
+            enterReservedForLeaderboard: false));
+        Assert.False(InputSystem.IsQuitRequested(
+            windowShouldClose: false,
+            enterPressed: false,
+            keypadEnterPressed: true,
+            enterReservedForLeaderboard: false));
     }
 
     [Fact]

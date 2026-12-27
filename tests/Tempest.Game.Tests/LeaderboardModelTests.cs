@@ -330,7 +330,7 @@ public sealed class LeaderboardModelTests
         Assert.False(controller.IsEnteringInitials);
         Assert.Equal("NRN", controller.Current.Entries[0].Initials);
         Assert.Equal(1, store.SaveCount);
-        Assert.Equal(QuitReason.Enter,
+        Assert.Null(
             InputSystem.GetQuitReason(false, enterPressed: true));
     }
 

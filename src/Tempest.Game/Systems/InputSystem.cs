@@ -41,12 +41,16 @@ public readonly record struct PlaybackScreenshotInput(
 
 public enum QuitReason
 {
-	WindowShouldClose,
-	Enter
+	WindowShouldClose
 }
 
 public sealed class InputSystem
 {
+	public const KeyboardKey StartGameKey = KeyboardKey.One;
+	public const KeyboardKey BorderlessFullscreenKey = KeyboardKey.F3;
+	public const KeyboardKey MouseReleaseKey = KeyboardKey.F4;
+	public const KeyboardKey LivePauseKey = KeyboardKey.F5;
+	public const KeyboardKey LiveScreenshotKey = KeyboardKey.F6;
 	// Avoid drift from a centered left stick; keyboard and spinner movement are unchanged.
 	private const float ControllerDeadZone = 0.15f;
 	private readonly PressEdge leaderboardConfirmEdge = new(requireReleaseFirst: true);
@@ -66,12 +70,15 @@ public sealed class InputSystem
 		windowFocused && IsRestartPressed(
 			Raylib.IsKeyPressed(KeyboardKey.R), Raylib.IsKeyPressed(KeyboardKey.P));
 
+	public bool StartGamePressed() =>
+		windowFocused && IsStartGamePressed(Raylib.IsKeyPressed(StartGameKey));
+
 	public VisibleWindowControlInput ReadVisibleWindowControls()
 	{
 		bool focused = Raylib.IsWindowFocused();
 		return new(
-			focused && Raylib.IsKeyPressed(KeyboardKey.F3),
-			focused && Raylib.IsKeyPressed(KeyboardKey.F4),
+			focused && Raylib.IsKeyPressed(BorderlessFullscreenKey),
+			focused && Raylib.IsKeyPressed(MouseReleaseKey),
 			focused && Raylib.IsMouseButtonPressed(MouseButton.Left));
 	}
 
@@ -106,8 +113,8 @@ public sealed class InputSystem
 		bool focused = Raylib.IsWindowFocused();
 		bool rightDown = focused && Raylib.IsKeyDown(KeyboardKey.Right);
 		return CreateLiveControlInput(
-			focused && Raylib.IsKeyPressed(KeyboardKey.F9),
-			focused && Raylib.IsKeyPressed(KeyboardKey.F10),
+			focused && Raylib.IsKeyPressed(LivePauseKey),
+			focused && Raylib.IsKeyPressed(LiveScreenshotKey),
 			liveStepRepeat.Observe(
 				pausedStepRepeatEnabled && focused,
 				rightDown,
@@ -170,25 +177,18 @@ public sealed class InputSystem
 		new(spacePressed, rightArrowPressed || rightArrowRepeated, shiftDown,
 			leftArrowPressed || leftArrowRepeated);
 
-	public QuitReason? ReadQuitReason(bool enterReservedForLeaderboard = false)
-	{
-		// Preserve the original short-circuit order: don't poll Enter after Raylib requests close.
-		if (Raylib.WindowShouldClose())
-			return QuitReason.WindowShouldClose;
-
-		return windowFocused &&
-			!enterReservedForLeaderboard &&
-			Raylib.IsKeyPressed(KeyboardKey.Enter)
-				? QuitReason.Enter
-				: null;
-	}
+	public QuitReason? ReadQuitReason() =>
+		GetQuitReason(Raylib.WindowShouldClose());
 
 	public static bool IsRestartPressed(bool rPressed, bool pPressed) =>
 		rPressed || pPressed;
 
+	public static bool IsStartGamePressed(bool onePressed) =>
+		onePressed;
+
 	public static LiveControlInput CreateLiveControlInput(
-		bool f9Pressed, bool f10Pressed, bool rightArrowPressed = false) =>
-		new(f9Pressed, f10Pressed, rightArrowPressed);
+		bool pausePressed, bool screenshotPressed, bool rightArrowPressed = false) =>
+		new(pausePressed, screenshotPressed, rightArrowPressed);
 
 	public static bool ToggleLivePause(bool isPaused, bool pauseTogglePressed) =>
 		pauseTogglePressed ? !isPaused : isPaused;
@@ -201,10 +201,30 @@ public sealed class InputSystem
 		PlayerInput input, bool steppingWhilePaused) =>
 		steppingWhilePaused ? input with { Right = false } : input;
 
+	public static QuitReason? GetQuitReason(bool windowShouldClose) =>
+		windowShouldClose ? QuitReason.WindowShouldClose : null;
+
 	public static QuitReason? GetQuitReason(
-		bool windowShouldClose, bool enterPressed, bool enterReservedForLeaderboard = false) =>
-		windowShouldClose ? QuitReason.WindowShouldClose :
-		!enterReservedForLeaderboard && enterPressed ? QuitReason.Enter : null;
+		bool windowShouldClose,
+		bool enterPressed,
+		bool enterReservedForLeaderboard = false) =>
+		GetQuitReason(
+			windowShouldClose,
+			enterPressed,
+			keypadEnterPressed: false,
+			enterReservedForLeaderboard);
+
+	public static QuitReason? GetQuitReason(
+		bool windowShouldClose,
+		bool enterPressed,
+		bool keypadEnterPressed,
+		bool enterReservedForLeaderboard)
+	{
+		_ = enterPressed;
+		_ = keypadEnterPressed;
+		_ = enterReservedForLeaderboard;
+		return GetQuitReason(windowShouldClose);
+	}
 
 	public static bool IsQuitRequested(
 		bool windowShouldClose,
@@ -212,6 +232,17 @@ public sealed class InputSystem
 		bool enterReservedForLeaderboard = false) =>
 		GetQuitReason(
 			windowShouldClose, enterPressed, enterReservedForLeaderboard) is not null;
+
+	public static bool IsQuitRequested(
+		bool windowShouldClose,
+		bool enterPressed,
+		bool keypadEnterPressed,
+		bool enterReservedForLeaderboard) =>
+		GetQuitReason(
+			windowShouldClose,
+			enterPressed,
+			keypadEnterPressed,
+			enterReservedForLeaderboard) is not null;
 
 	public static bool IsSuperZapperPressed(bool spacePressed, bool rightMousePressed) =>
 		spacePressed || rightMousePressed;

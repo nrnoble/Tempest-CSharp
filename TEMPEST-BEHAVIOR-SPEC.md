@@ -715,8 +715,8 @@ or UNRESOLVED.
   begins with three blanks. A-Z keyboard input selects case-insensitively
   without advancing; Enter confirms the selected letter and Fire retains its
   confirmation behavior. Spinner and keyboard selection share the same state,
-  may be mixed, and Enter suppresses application exit only while initials entry
-  is active. Enter retains normal exit behavior elsewhere.
+  may be mixed, and Enter confirms the selected initial. Enter has no
+  application-exit action elsewhere.
 - **SUBMISSION DATES / MANUAL ACCEPTANCE — PASS:** A completed new submission
   stores the local calendar date as uppercase `MMM-DD-YYYY`. Dates persist
   across launches and travel with their records when rankings change.
@@ -782,8 +782,8 @@ or UNRESOLVED.
   attract presentation and begin a fresh player game. Requested ordinary
   gameplay options are preserved for that game; for example, `--level 10
   --lives 5` still begins attract mode and applies Level 10 with five lives
-  after Start. The window-close request, Escape through Raylib's close path,
-  and Enter retain the existing quit behavior.
+  after Start. The window-close request and Escape through Raylib's close path
+  retain the existing quit behavior; Enter does not.
 - **PRESS START / PROJECT DECISION:** A red vector `PRESS START` prompt appears
   during all four recorded demonstrations, below the HUD information and
   above the tube. It is absent from black, leaderboard, title, ordinary
@@ -1721,10 +1721,11 @@ classification; its preserved Level-7-like gameplay remains a PROJECT
 TRANSLATION, not an arcade-mechanics claim.
 
 Neal manually accepted the original development-only direct-level workflow
-and controller exit convenience on 2026-11-06. V has no production action,
-Enter/Return exits immediately without confirmation, and Escape/window close
-remain available; other controller mappings are unchanged. These are
-development controls, not arcade gameplay behavior.
+and controller exit convenience on 2026-11-06. V has no production action and
+Escape/window close remain available. Enter/Return was removed as an
+application-exit control by the accepted 2026-12-27 correction, while its
+leaderboard initials-confirmation behavior remains. Other controller mappings
+are unchanged. These are development controls, not arcade gameplay behavior.
 
 **Observed / unresolved / non-blocking / deferred (2026-11-06):** During
 manual testing, the game unexpectedly exited on multiple occasions and the
@@ -3913,6 +3914,27 @@ translation, not Atari arcade-verified behavior. It does not alter gameplay
 simulation, deterministic recording/playback, level behavior, or accepted
 windowed geometry.
 
+## Keyboard remapping and title-first startup — manually accepted (2026-12-27)
+
+**NEAL MANUAL ACCEPTANCE — PASS:** Neal accepted `1` for the existing game-start
+and starting-level-selection path; F3 for borderless fullscreen; F4 for mouse
+release; F5 for pause/resume; and F6 for screenshots. F9 and F10 no longer
+perform pause or live screenshot capture. Main Enter/Return and keypad Enter no
+longer request application exit. Enter remains the accepted confirmation input
+during leaderboard initials entry, and normal Escape/Raylib window-close
+behavior is preserved.
+
+**PROJECT DECISION / ACCEPTED STARTUP:** Normal interactive launches begin with
+the existing Tempest title animation, retain its completed-frame hold, and
+then use the existing transition into ordinary attract-mode gameplay. `1`
+during the title uses the existing start path. Explicit direct-level, playback,
+headless, diagnostic, and offline MP4 launch behavior is unchanged.
+
+These are project-selected controls and presentation behavior, not Atari
+arcade-verified behavior. They do not alter gameplay simulation, RNG,
+deterministic recording/playback, the adaptive Test Player, or the existing
+attract coordinator and title renderer.
+
 ## Atari vector gameplay HUD — manually accepted (2026-11-20)
 
 **NEAL MANUAL ACCEPTANCE — PASS:** Neal manually accepted the Atari-presentation
@@ -5567,11 +5589,11 @@ score-threshold lives, do not retroactively award skipped thresholds, and
 advance the threshold baseline. Death, Game Over, direct-level startup,
 recording/playback, and diagnostic startup do not award the points.
 
-**PROJECT DECISION / ACCEPTED GLOBAL CONTROL:** F9 toggles application-level
-pause/resume and F10 requests the existing screenshot path throughout visible
-attract, title, selection, gameplay, Game Over, and leaderboard phases.
-Paused state freezes simulation and presentation without catch-up, while F10
-remains available.
+**PROJECT DECISION / ACCEPTED GLOBAL CONTROL:** F5 toggles application-level
+pause/resume and F6 requests the existing screenshot path throughout visible
+attract, title, selection, gameplay, Game Over, and leaderboard phases. F9 and
+F10 are retired. Paused state freezes simulation and presentation without
+catch-up, while F6 remains available.
 
 **PROJECT TRANSLATION / ACCEPTED HUD GEOMETRY:** the active gameplay score is
 right-anchored using actual visible glyph bounds, so additional digits extend
@@ -5598,7 +5620,7 @@ score-threshold bonus lives are documented separately below.
 
 **NEAL MANUAL ACCEPTANCE - COMPLETE (2026-12-20):** Neal accepted all starting
 levels, the exact bonuses, four-column presentation, disabled countdown, Fire
-startup, one-time bonus behavior, global F9/F10 integration, the `0.75` score
+startup, one-time bonus behavior, then-global F9/F10 integration, the `0.75` score
 scale, leaderboard right justification, six-digit display, live scores above
 `999999`, and rejection of those scores by the leaderboard. No further manual
 testing is required for this closeout.
@@ -5769,7 +5791,7 @@ lowercase text, colon, and percent. The lives label follows actual active-game
 state through death, bonus-life awards, and configured starting lives. It does
 not replace or change the existing in-game lives presentation.
 
-**PROJECT DECISION / PAUSED LIVE STEPPING:** F9 pauses normal live gameplay and
+**PROJECT DECISION / PAUSED LIVE STEPPING:** F5 now pauses normal live gameplay and
 visible adaptive Test Player gameplay. Right Arrow while paused runs exactly
 one ordinary simulation tick and keeps pause latched; holding Right repeats one
 tick per repeat event. Paused live Right input is excluded from normal Blaster
