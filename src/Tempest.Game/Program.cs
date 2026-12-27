@@ -50,7 +50,8 @@ if (args.Contains("--help", StringComparer.Ordinal))
     Console.WriteLine(
         "Interactive gameplay defaults to the accepted Atari portrait presentation.\n" +
         "  --visible-test-player runs continuous adaptive production play in this visible window with 3 lives by default and normal damage; --lives N overrides it; optional --level N starts from N.\n" +
-        "  --headless-campaign-runner runs sequential seeded campaigns without rendering or audio; use --session-duration 5m, --starting-seed N, optional --seed-count N, and --output-directory <path>.\n" +
+        "  --reproduce-level N with --visible-test-player reconstructs the original campaign headlessly and opens paused at Level N's approach boundary; use --level N, --lives N and --test-player-seed N for the original start.\n" +
+        "  --headless-campaign-runner runs sequential seeded campaigns without rendering or audio; default Levels 1-96, with optional --starting-level N, --ending-level N, --session-duration 5m, --starting-seed N, --seed-count N, and --output-directory <path>; press Q to stop after the current campaign; add --record-campaign-failures for visible replays.\n" +
         "  --record-gameplay <file> may record the visible Test Player's executed adaptive inputs.\n" +
         "  --speed <0.25..4.0> adjusts visible playback pacing without changing fixed simulation ticks.\n" +
         "  --test-player-seed <N> sets the visible adaptive player RNG seed (decimal integer 0..2147483647); default 4225.\n" +
@@ -122,6 +123,14 @@ if (!DebugController.TryParseVisibleAdaptiveTestPlayerSeed(
     out string? visibleAdaptiveTestPlayerSeedError))
 {
     Console.Error.WriteLine(visibleAdaptiveTestPlayerSeedError);
+    return 2;
+}
+if (!DebugController.TryParseVisibleAdaptiveReconstructionLevel(
+    args,
+    out int? visibleAdaptiveReproductionLevel,
+    out string? visibleAdaptiveReconstructionError))
+{
+    Console.Error.WriteLine(visibleAdaptiveReconstructionError);
     return 2;
 }
 if (HeadlessCampaignSessionCli.IsRequested(args))
@@ -561,9 +570,12 @@ PlayerInputRecorder? recording = null;
 GameplayStartupConfiguration? gameplayStartupConfiguration = null;
 VisiblePlaybackController? visiblePlaybackController = null;
 VisibleAdaptivePlayerController? visibleAdaptivePlayerController = null;
+VisibleAdaptiveReconstructionResult? visibleAdaptiveReconstruction = null;
 bool visibleAdaptiveOutcomeReported = false;
 string? recordingPath = null;
 string? loadedPlaybackPath = null;
+GameplayRecording? loadedPlaybackRecording = null;
+GameplayFailureReplayMetadata? loadedFailureReplay = null;
 try
 {
     if (gameplayFileCommand is { Mode: GameplayFileMode.Record })
@@ -577,7 +589,8 @@ try
             ? new GameplayStartupConfiguration(
                 startingProductionLevel ??
                     VisibleAdaptivePlayerController.DefaultStartingLevel,
-                DebugController.GetStartingLives(args),
+                gameplayFileCommand.StartingLives ??
+                    VisibleAdaptivePlayerController.StartingLives,
                 1.0,
                 randomSeed)
             : new GameplayStartupConfiguration(
@@ -612,6 +625,7 @@ try
             ApplicationPaths.Current.ResolveGameplayRecordingPath(gameplayFileCommand.Path));
         GameplayRecording file = GameplayRecordingFile.LoadRecording(playbackPath);
         gameplayStartupConfiguration = file.StartupConfiguration;
+        loadedFailureReplay = file.FailureReplayMetadata;
         if (args.Contains("--enemy-firing-hz", StringComparer.Ordinal))
         {
             gameplayStartupConfiguration = gameplayStartupConfiguration with {
@@ -625,8 +639,27 @@ try
             };
         }
         playback = file.Replay;
+        loadedPlaybackRecording = file with {
+            StartupConfiguration = gameplayStartupConfiguration
+        };
         loadedPlaybackPath = playbackPath;
         Console.WriteLine($"Gameplay file playback active: {playbackPath}");
+        if (loadedFailureReplay is not null)
+        {
+            Console.WriteLine(
+                $"Failure replay: campaign seed {loadedFailureReplay.CampaignSeed}, " +
+                $"start Level {loadedFailureReplay.StartingDisplayedLevel}, " +
+                $"{loadedFailureReplay.Events.Count} recorded event(s), " +
+                $"results {loadedFailureReplay.CampaignResultsReference}.");
+            foreach (GameplayFailureReplayEvent replayEvent in
+                loadedFailureReplay.Events)
+            {
+                Console.WriteLine(
+                    $"  {replayEvent.Classification}: Level {replayEvent.DisplayedLevel}, " +
+                    $"tick {replayEvent.GlobalTick}, boundary {replayEvent.ReplayBoundary}; " +
+                    $"{replayEvent.Detail}");
+            }
+        }
     }
     else
     {
@@ -644,6 +677,89 @@ catch (Exception exception) when (exception is IOException or UnauthorizedAccess
     return 2;
 }
 
+if (visibleAdaptiveReproductionLevel is int requestedReproductionLevel)
+{
+    if (!DebugController.TryParseStartingLives(
+        args,
+        VisibleAdaptivePlayerController.StartingLives,
+        out int reconstructionStartingLives,
+        out _,
+        out string? reconstructionLivesError))
+    {
+        Console.Error.WriteLine(reconstructionLivesError);
+        return 2;
+    }
+    using CancellationTokenSource reconstructionCancellation = new();
+    ConsoleCancelEventHandler cancellationHandler = (_, eventArgs) =>
+    {
+        eventArgs.Cancel = true;
+        reconstructionCancellation.Cancel();
+        Console.WriteLine(
+            "Ctrl+C received; stopping after the current reconstruction tick.");
+    };
+    Console.CancelKeyPress += cancellationHandler;
+    try
+    {
+        int originalStartingLevel =
+            startingProductionLevel ??
+            VisibleAdaptivePlayerController.DefaultStartingLevel;
+        visibleAdaptivePlayerController = new(
+            visibleAdaptiveTestPlayerRandomSeed,
+            SilentAudioEvents.Instance,
+            originalStartingLevel,
+            boundedCampaign: true,
+            startingLives: reconstructionStartingLives);
+        Console.WriteLine(
+            $"Reconstructing seed {visibleAdaptiveTestPlayerRandomSeed} from Level " +
+            $"{originalStartingLevel} to Level {requestedReproductionLevel}; " +
+            $"{reconstructionStartingLives} starting lives.");
+        visibleAdaptiveReconstruction =
+            new VisibleAdaptiveLevelReconstructor().Run(
+                visibleAdaptivePlayerController,
+                requestedReproductionLevel,
+                cancellationToken: reconstructionCancellation.Token,
+                progress: progress =>
+                    Console.WriteLine(
+                        $"Reconstruction seed {progress.RandomSeed}: " +
+                        $"Level {progress.CurrentDisplayedLevel}/{progress.RequestedDisplayedLevel}, " +
+                        $"tick {progress.GlobalTick}, " +
+                        $"elapsed {progress.Elapsed.TotalSeconds:0.###}s."));
+        if (!visibleAdaptiveReconstruction.ReachedLevelEntry)
+        {
+            Console.Error.WriteLine(
+                $"Could not reconstruct Level {requestedReproductionLevel}: " +
+                $"{visibleAdaptiveReconstruction.Outcome} at tick " +
+                $"{visibleAdaptivePlayerController.Ticks}, Level " +
+                $"{visibleAdaptivePlayerController.Game.CurrentLevel.Configuration.DisplayedLevel}, " +
+                $"{visibleAdaptivePlayerController.Game.Player.Lives} lives.");
+            return 1;
+        }
+        Console.WriteLine(
+            $"Reconstruction reached Level {requestedReproductionLevel} approach after " +
+            $"{visibleAdaptivePlayerController.Ticks} ticks, score " +
+            $"{visibleAdaptivePlayerController.Game.Score.Score}, " +
+            $"{visibleAdaptivePlayerController.Game.Player.Lives} lives, elapsed " +
+            $"{visibleAdaptiveReconstruction.WallClockElapsed.TotalSeconds:0.###}s. " +
+            "The visible window will open paused.");
+    }
+    catch (Exception exception) when (
+        exception is not OutOfMemoryException and
+        not StackOverflowException and
+        not AccessViolationException)
+    {
+        Console.Error.WriteLine(
+            $"Level reconstruction failed at tick " +
+            $"{visibleAdaptivePlayerController?.Ticks ?? 0}, Level " +
+            $"{visibleAdaptivePlayerController?.Game.CurrentLevel.Configuration.DisplayedLevel}: " +
+            $"{exception.Message}");
+        return 1;
+    }
+    finally
+    {
+        Console.CancelKeyPress -= cancellationHandler;
+    }
+}
+
 int? deterministicSeed = gameplayStartupConfiguration?.RandomSeed ??
     playback?.RandomSeed ?? recording?.RandomSeed;
 backgroundOpacityOptions.ConfigureBeforeWindowInitialization(Raylib.SetConfigFlags);
@@ -651,11 +767,15 @@ Raylib.InitWindow(VectorRenderer.ScreenWidth, VectorRenderer.ScreenHeight,
     attractModeEnabled
         ? "Tempest C# - Attract Mode" :
     visibleAdaptiveTestPlayerEnabled
-        ? $"Tempest C# - Continuous Adaptive Test Player from Level {startingProductionLevel ?? VisibleAdaptivePlayerController.DefaultStartingLevel}" :
+        ? visibleAdaptiveReproductionLevel is int reconstructedLevel
+            ? $"Tempest C# - Adaptive Reconstruction Seed {visibleAdaptiveTestPlayerRandomSeed} - Level {reconstructedLevel} - Paused"
+            : $"Tempest C# - Continuous Adaptive Test Player from Level {startingProductionLevel ?? VisibleAdaptivePlayerController.DefaultStartingLevel}" :
     recording is not null
         ? $"Tempest C# - Recording Level {recording.StartupConfiguration.StartingDisplayedLevel}" :
     playback is not null
-        ? $"Tempest C# - Deterministic Gameplay Playback - Level {playback.StartingConfiguration.DisplayedLevel}" :
+        ? loadedFailureReplay is not null
+            ? $"Tempest C# - Failure Replay Seed {loadedFailureReplay.CampaignSeed} - Level {playback.StartingConfiguration.DisplayedLevel}"
+            : $"Tempest C# - Deterministic Gameplay Playback - Level {playback.StartingConfiguration.DisplayedLevel}" :
     startingProductionLevel is int selectedLevel
         ? $"Tempest C# - Development Level {selectedLevel}" :
     level2Test ? "Tempest C# - Development Level 2 Square Test" :
@@ -684,12 +804,10 @@ try
         audioSession.Mute();
     if (gameplayFileCommand is { Mode: GameplayFileMode.Playback })
     {
-        GameplayStartupConfiguration startup = gameplayStartupConfiguration ??
-            throw new InvalidOperationException("File playback has no restored startup configuration.");
-        PlayerInputReplay replay = playback ??
-            throw new InvalidOperationException("File playback has no validated replay.");
-        visiblePlaybackController = new(new GameplayPlaybackSession(
-            startup, replay, audio, invincible));
+        GameplayRecording replayRecording = loadedPlaybackRecording ??
+            throw new InvalidOperationException("File playback has no validated recording.");
+        visiblePlaybackController = new(
+            GameplayPlaybackSession.FromRecording(replayRecording, audio, invincible));
     }
     else if (DebugController.UseGameplayPlayback(args))
     {
@@ -703,14 +821,28 @@ try
     }
     else if (visibleAdaptiveTestPlayerEnabled)
     {
-        Console.WriteLine(
-            $"Visible adaptive Test Player using deterministic seed " +
-            $"{visibleAdaptiveTestPlayerRandomSeed}.");
-        visibleAdaptivePlayerController = new VisibleAdaptivePlayerController(
-            visibleAdaptiveTestPlayerRandomSeed, audio,
-            startingLevel: startingProductionLevel ??
-                VisibleAdaptivePlayerController.DefaultStartingLevel,
-            startingLives: DebugController.GetStartingLives(args));
+        if (visibleAdaptivePlayerController is null)
+        {
+            if (!DebugController.TryParseStartingLives(
+                args,
+                VisibleAdaptivePlayerController.StartingLives,
+                out int visibleStartingLives,
+                out _,
+                out string? visibleLivesError))
+                throw new InvalidOperationException(visibleLivesError);
+            Console.WriteLine(
+                $"Visible adaptive Test Player using deterministic seed " +
+                $"{visibleAdaptiveTestPlayerRandomSeed}.");
+            visibleAdaptivePlayerController = new VisibleAdaptivePlayerController(
+                visibleAdaptiveTestPlayerRandomSeed, audio,
+                startingLevel: startingProductionLevel ??
+                    VisibleAdaptivePlayerController.DefaultStartingLevel,
+                startingLives: visibleStartingLives);
+        }
+        else
+        {
+            visibleAdaptivePlayerController.SetAudioEvents(audio);
+        }
     }
 
     AdaptiveAttractDemonstrationFactory? attractDemonstrationFactory =
@@ -928,8 +1060,8 @@ try
                 Directory.GetCurrentDirectory(), Console.Out)
             : null;
     int activeDisplayedLevel = game.CurrentLevel.Configuration.DisplayedLevel;
-    int simulationTick = 0;
-    bool livePaused = false;
+    int simulationTick = visibleAdaptivePlayerController?.Ticks ?? 0;
+    bool livePaused = visibleAdaptiveReconstruction is not null;
     bool suppressPlayerFireUntilReleased = false;
     bool playbackCompletionReported = false;
     bool captureCompleted = false;
@@ -1174,7 +1306,14 @@ try
                 if (livePaused)
                     audio.PauseAllSounds();
                 else
+                {
                     audio.ResumeAllSounds();
+                    if (visibleAdaptiveReproductionLevel is int resumedLevel)
+                        Raylib.SetWindowTitle(
+                            $"Tempest C# - Adaptive Reconstruction Seed " +
+                            $"{visibleAdaptiveTestPlayerRandomSeed} - " +
+                            $"Level {game.CurrentLevel.Configuration.DisplayedLevel}");
+                }
             }
             liveScreenshotRequested = liveControls.ScreenshotPressed;
 
@@ -1279,7 +1418,10 @@ try
             game.CurrentLevel.Configuration.DisplayedLevel != activeDisplayedLevel)
         {
             activeDisplayedLevel = game.CurrentLevel.Configuration.DisplayedLevel;
-            Raylib.SetWindowTitle($"Tempest C# - Level {activeDisplayedLevel}");
+            Raylib.SetWindowTitle(
+                loadedFailureReplay is null
+                    ? $"Tempest C# - Level {activeDisplayedLevel}"
+                    : $"Tempest C# - Failure Replay Seed {loadedFailureReplay.CampaignSeed} - Level {activeDisplayedLevel}");
         }
 
         PlaybackOverlayStatus? overlayStatus =

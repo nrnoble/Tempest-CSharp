@@ -2286,25 +2286,61 @@ game, RNG, and policy state. Sessions have configurable overall duration,
 optional seed-count and per-campaign limits, starting seed, starting level,
 lives, and output location.
 
-The utility uses the existing adaptive controller without changing its
-offensive or defensive strategies. Normal production damage, simulation,
-enemy behavior, progression, scoring, and terminal Level 99 behavior remain
-unchanged. Results are persisted incrementally under a unique session
-directory: campaign outcomes, one record per Blaster death, runtime failures,
-session identity, and human-readable and JSON summaries. Interruption,
-timeouts, life exhaustion, normal completion, and exceptions remain distinct.
-Direct higher-level startup remains a fresh game and RNG stream; it does not
-reconstruct score, lives, RNG consumption, controller state, or other state
-inherited from a natural Level 1 campaign.
+The utility defaults to Levels 1-96 and accepts explicit ranges through Level
+99, using `--starting-level` and `--ending-level`. This range is a development
+testing decision, not a change to production level definitions. The visible
+Test Player and runner default to 3 starting lives; positive `--lives N`
+overrides remain supported.
 
-Neal manually accepted the independent PowerShell workflow on December 26,
-2026. A five-minute session from seed 1235 attempted seeds 1235-1239; all five
-completed through terminal Level 99, with one total death, zero timeouts,
-zero exceptions, normal `SessionDurationReached` termination, and a successfully
-reported results directory. This acceptance applies to independent unattended
-operation, sequential fresh campaigns, terminal completion, death summary
-reporting, and normal session termination. Deterministic selected-failure
-recording and visible reproduction remain a separate future milestone.
+The utility uses the existing adaptive controller without changing its
+offensive or defensive strategy. Normal production damage, simulation, enemy
+behavior, progression, scoring, and terminal behavior remain unchanged.
+Results are persisted incrementally under a unique session directory:
+campaign outcomes, Blaster deaths, runtime failures, session identity, and
+human-readable and JSON summaries. Q finishes the active campaign and then
+requests graceful session termination; Ctrl+C retains its existing
+simulation-tick interruption behavior. Timeouts, life exhaustion, exceptions,
+interruption, normal completion, and graceful stop remain distinct.
+
+Optional `--record-campaign-failures` preserves the exact executed adaptive
+input prefix from the original campaign launch for deaths, timeouts,
+interruptions, exceptions, and qualifying terminal failures. The resulting
+version-2 recording associates campaign/result metadata and replay boundaries
+and uses the existing visible/headless deterministic playback path. Strict
+`PrimaryEvent` deserialization is compatible with the generated metadata and
+ordinary recordings remain compatible. Recording is optional and does not
+change adaptive decisions.
+
+Direct higher-level startup remains a fresh game and RNG stream; it is not
+equivalent to inherited campaign state. The separate visible
+`--reproduce-level N` utility reconstructs a selected seed headlessly through
+natural progression, preserving the same `TempestGame`, seeded RNG, score,
+lives, global state, and adaptive-policy instance. It requires a source-,
+seed-, start-, lives-, and configuration-identical campaign and needs no
+recorded death. The visible window begins paused at the new level's
+`LevelState.Approach`; Space resumes the same adaptive controller.
+
+Neal manually accepted the independent PowerShell workflow, range and Q
+termination, three-life default, optional failure reproduction, corrected
+visible loading, and Option C level reconstruction on December 26, 2026.
+The acceptance is for development/testing utilities and does not establish
+arcade fidelity or alter the adaptive strategy.
+
+Read-only investigations concluded that no execution or memory optimization
+was warranted. A Levels 65-96 campaign typically completed in approximately
+38-42 seconds under the observed conditions, with negligible surrounding
+session overhead and no rendering/audio initialization. Ten consecutive
+campaigns showed approximately 147-155 GB of cumulative managed allocation
+per campaign, stable post-warmup working set around 63-67 MiB, and live managed
+memory of about 0.775 MiB after a separate diagnostic full GC. Cumulative
+allocation is not simultaneous occupancy, and no persistent retention trend
+was demonstrated.
+
+Focused automated validation remained separate by milestone: deterministic
+failure recording 120/120, playback correction 117/117, reconstruction 134/134,
+and runner range/Q behavior 90/90. These results establish implementation
+contracts only; Neal's manual acceptance remains the project authority for
+visible and operator behavior.
 
 ### Adaptive Test Player survival refinements (accepted 2026-12-24)
 

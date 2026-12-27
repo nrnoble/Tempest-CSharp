@@ -24,9 +24,12 @@ public sealed record HeadlessAdaptiveCampaignRunResult(
     int FinalScore,
     int FinalLives,
     IReadOnlyList<AdaptivePlayerDeathEvent> DeathEvents,
-    AdaptiveOffensivePlayerPolicy Policy)
+    AdaptiveOffensivePlayerPolicy Policy,
+    int StartingLives = VisibleAdaptivePlayerController.StartingLives,
+    int EndingLevel = VisibleAdaptivePlayerController.TerminalLevel)
 {
     public int DeathCount => DeathEvents.Count;
+    public PlayerInputRecorder? InputRecording { get; init; }
 }
 
 public sealed class HeadlessAdaptiveCampaignExecutionException : Exception
@@ -41,7 +44,9 @@ public sealed class HeadlessAdaptiveCampaignExecutionException : Exception
         int finalLives,
         TimeSpan wallClockElapsed,
         IReadOnlyList<AdaptivePlayerDeathEvent> deathEvents,
-        Exception innerException)
+        Exception innerException,
+        int startingLives = VisibleAdaptivePlayerController.StartingLives,
+        int endingLevel = VisibleAdaptivePlayerController.TerminalLevel)
         : base(
             $"Headless campaign seed {randomSeed} failed after " +
             $"{totalSimulationTicks} simulation ticks.",
@@ -56,6 +61,8 @@ public sealed class HeadlessAdaptiveCampaignExecutionException : Exception
         FinalLives = finalLives;
         WallClockElapsed = wallClockElapsed;
         DeathEvents = deathEvents;
+        StartingLives = startingLives;
+        EndingLevel = endingLevel;
     }
 
     public int RandomSeed { get; }
@@ -67,6 +74,9 @@ public sealed class HeadlessAdaptiveCampaignExecutionException : Exception
     public int FinalLives { get; }
     public TimeSpan WallClockElapsed { get; }
     public IReadOnlyList<AdaptivePlayerDeathEvent> DeathEvents { get; }
+    public int StartingLives { get; }
+    public int EndingLevel { get; }
+    public PlayerInputRecorder? InputRecording { get; init; }
 }
 
 public sealed class HeadlessAdaptiveCampaignRunner
@@ -79,7 +89,10 @@ public sealed class HeadlessAdaptiveCampaignRunner
         int startingLevel = VisibleAdaptivePlayerController.DefaultStartingLevel,
         TimeSpan? wallClockTimeout = null,
         int startingLives = VisibleAdaptivePlayerController.StartingLives,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool recordFailureInputs = false,
+        int endingLevel = VisibleAdaptivePlayerController.TerminalLevel,
+        Action? pollSessionStopRequest = null)
     {
         TimeSpan effectiveTimeout =
             wallClockTimeout ?? DefaultWallClockTimeout;
@@ -87,6 +100,7 @@ public sealed class HeadlessAdaptiveCampaignRunner
             throw new ArgumentOutOfRangeException(nameof(wallClockTimeout));
 
         VisibleAdaptivePlayerController? controller = null;
+        PlayerInputRecorder? recording = null;
         Stopwatch stopwatch = Stopwatch.StartNew();
         try
         {
@@ -96,7 +110,12 @@ public sealed class HeadlessAdaptiveCampaignRunner
                 startingLevel,
                 captureDeathTelemetry: true,
                 boundedCampaign: true,
-                startingLives: startingLives);
+                startingLives: startingLives,
+                endingLevel: endingLevel);
+            // Failure replay must restore the campaign's inherited state, so retain inputs from
+            // the original launch rather than reconstructing from the event's displayed level.
+            if (recordFailureInputs)
+                recording = new(controller.StartupConfiguration);
             HeadlessAdaptiveCampaignStopReason? stopReason = null;
             while (controller.IsActive)
             {
@@ -105,13 +124,14 @@ public sealed class HeadlessAdaptiveCampaignRunner
                     stopReason = HeadlessAdaptiveCampaignStopReason.Interrupted;
                     break;
                 }
+                pollSessionStopRequest?.Invoke();
                 if (stopwatch.Elapsed >= effectiveTimeout)
                 {
                     stopReason =
                         HeadlessAdaptiveCampaignStopReason.WallClockTimeout;
                     break;
                 }
-                controller.Step();
+                controller.Step(recording);
             }
             stopwatch.Stop();
 
@@ -138,7 +158,12 @@ public sealed class HeadlessAdaptiveCampaignRunner
                 controller.Game.Score.Score,
                 controller.Game.Player.Lives,
                 controller.DeathEvents,
-                controller.Policy);
+                controller.Policy,
+                startingLives,
+                endingLevel)
+            {
+                InputRecording = recording
+            };
         }
         catch (Exception exception) when (!IsProcessFatal(exception))
         {
@@ -154,7 +179,12 @@ public sealed class HeadlessAdaptiveCampaignRunner
                 controller?.Game.Player.Lives ?? startingLives,
                 stopwatch.Elapsed,
                 controller?.DeathEvents ?? [],
-                exception);
+                exception,
+                startingLives,
+                endingLevel)
+            {
+                InputRecording = recording
+            };
         }
     }
 

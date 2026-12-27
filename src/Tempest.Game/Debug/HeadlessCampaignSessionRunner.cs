@@ -7,8 +7,12 @@ public sealed record HeadlessCampaignSessionOptions(
     int StartingLives,
     TimeSpan SessionDuration,
     TimeSpan CampaignTimeout,
-    string OutputDirectory)
+    string OutputDirectory,
+    bool RecordFailureReplays = false,
+    int EndingLevel = HeadlessCampaignSessionOptions.DefaultEndingLevel)
 {
+    public const int DefaultEndingLevel = 96;
+
     public void Validate()
     {
         if (StartingSeed < 0)
@@ -23,6 +27,14 @@ public sealed record HeadlessCampaignSessionOptions(
                 VisibleAdaptivePlayerController.DefaultStartingLevel or >
                 VisibleAdaptivePlayerController.TerminalLevel)
             throw new ArgumentOutOfRangeException(nameof(StartingLevel));
+        if (EndingLevel is <
+                VisibleAdaptivePlayerController.DefaultStartingLevel or >
+                VisibleAdaptivePlayerController.TerminalLevel)
+            throw new ArgumentOutOfRangeException(nameof(EndingLevel));
+        if (StartingLevel > EndingLevel)
+            throw new ArgumentException(
+                "The ending level cannot precede the starting level.",
+                nameof(EndingLevel));
         if (StartingLives <= 0)
             throw new ArgumentOutOfRangeException(nameof(StartingLives));
         if (SessionDuration <= TimeSpan.Zero)
@@ -38,7 +50,8 @@ public enum HeadlessCampaignSessionStopReason
     SessionDurationReached,
     SeedCountReached,
     Interrupted,
-    SeedSpaceExhausted
+    SeedSpaceExhausted,
+    GracefulStopRequested
 }
 
 public sealed record HeadlessCampaignSessionSummary(
@@ -50,6 +63,7 @@ public sealed record HeadlessCampaignSessionSummary(
     int StartingSeed,
     int? SeedCount,
     int StartingLevel,
+    int EndingLevel,
     int StartingLives,
     TimeSpan RequestedSessionDuration,
     TimeSpan CampaignTimeout,
@@ -93,19 +107,26 @@ public delegate HeadlessAdaptiveCampaignRunResult
         int startingLevel,
         TimeSpan campaignTimeout,
         int startingLives,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        bool recordFailureInputs,
+        int endingLevel,
+        Action pollSessionStopRequest);
 
 public sealed class HeadlessCampaignSessionRunner
 {
     private readonly HeadlessCampaignSessionExecutor executeCampaign;
     private readonly IHeadlessCampaignSessionClock clock;
+    private readonly IHeadlessCampaignSessionStopRequest stopRequest;
 
     public HeadlessCampaignSessionRunner(
         HeadlessCampaignSessionExecutor? executeCampaign = null,
-        IHeadlessCampaignSessionClock? clock = null)
+        IHeadlessCampaignSessionClock? clock = null,
+        IHeadlessCampaignSessionStopRequest? stopRequest = null)
     {
         this.executeCampaign = executeCampaign ?? RunCampaign;
         this.clock = clock ?? new HeadlessCampaignSessionClock();
+        this.stopRequest =
+            stopRequest ?? new NoOpHeadlessCampaignSessionStopRequest();
     }
 
     public HeadlessCampaignSessionRunResult Run(
@@ -141,6 +162,13 @@ public sealed class HeadlessCampaignSessionRunner
                 stopReason = HeadlessCampaignSessionStopReason.Interrupted;
                 break;
             }
+            stopRequest.Poll();
+            if (stopRequest.IsStopRequested)
+            {
+                stopReason =
+                    HeadlessCampaignSessionStopReason.GracefulStopRequested;
+                break;
+            }
             if (clock.Elapsed >= options.SessionDuration)
             {
                 stopReason =
@@ -166,7 +194,10 @@ public sealed class HeadlessCampaignSessionRunner
                     options.StartingLevel,
                     options.CampaignTimeout,
                     options.StartingLives,
-                    cancellationToken);
+                    cancellationToken,
+                    options.RecordFailureReplays,
+                    options.EndingLevel,
+                    stopRequest.Poll);
             }
             catch (HeadlessAdaptiveCampaignExecutionException exception)
             {
@@ -220,7 +251,12 @@ public sealed class HeadlessCampaignSessionRunner
                 $"ticks={result.TotalSimulationTicks} deaths={result.DeathCount} " +
                 $"elapsed={result.WallClockElapsed.TotalSeconds:0.###}s");
 
-            if (stopReason is null &&
+            // A Q request is observed only as a session boundary after this campaign was persisted.
+            stopRequest.Poll();
+            if (stopReason is null && stopRequest.IsStopRequested)
+                stopReason =
+                    HeadlessCampaignSessionStopReason.GracefulStopRequested;
+            else if (stopReason is null &&
                 options.SeedCount is null &&
                 seed == int.MaxValue)
                 stopReason = HeadlessCampaignSessionStopReason.SeedSpaceExhausted;
@@ -240,6 +276,7 @@ public sealed class HeadlessCampaignSessionRunner
             StartingSeed: options.StartingSeed,
             SeedCount: options.SeedCount,
             StartingLevel: options.StartingLevel,
+            EndingLevel: options.EndingLevel,
             StartingLives: options.StartingLives,
             RequestedSessionDuration: options.SessionDuration,
             CampaignTimeout: options.CampaignTimeout,
@@ -258,7 +295,7 @@ public sealed class HeadlessCampaignSessionRunner
                 HeadlessCampaignSessionResultWriter.GetSourceRevision(),
             GameplayConfiguration:
                 "VisibleAdaptivePlayerController policy; normal damage; " +
-                $"terminal Level {VisibleAdaptivePlayerController.TerminalLevel}; " +
+                $"Levels {options.StartingLevel}-{options.EndingLevel}; " +
                 "no rendering or audio initialization");
         writer.WriteSummary(summary);
         progress?.Invoke(
@@ -273,13 +310,19 @@ public sealed class HeadlessCampaignSessionRunner
         int startingLevel,
         TimeSpan campaignTimeout,
         int startingLives,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        bool recordFailureInputs,
+        int endingLevel,
+        Action pollSessionStopRequest) =>
         new HeadlessAdaptiveCampaignRunner().Run(
             randomSeed,
             startingLevel,
             campaignTimeout,
             startingLives,
-            cancellationToken);
+            cancellationToken,
+            recordFailureInputs,
+            endingLevel,
+            pollSessionStopRequest);
 
     private static string GetCompletionStatus(
         HeadlessAdaptiveCampaignStopReason stopReason) =>

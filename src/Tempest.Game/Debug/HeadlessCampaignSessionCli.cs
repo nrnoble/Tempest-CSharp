@@ -42,7 +42,9 @@ public static class HeadlessCampaignSessionCli
         try
         {
             HeadlessCampaignSessionRunResult session =
-                new HeadlessCampaignSessionRunner().Run(
+                new HeadlessCampaignSessionRunner(
+                    stopRequest:
+                        new ConsoleHeadlessCampaignSessionStopRequest(output)).Run(
                     options,
                     cancellation.Token,
                     output.WriteLine);
@@ -87,6 +89,13 @@ public static class HeadlessCampaignSessionCli
                 "--headless-campaign-runner must be specified exactly once.";
             return false;
         }
+        if (arguments.Count(argument =>
+                argument == "--record-campaign-failures") > 1)
+        {
+            error =
+                "--record-campaign-failures may be specified only once.";
+            return false;
+        }
 
         string[] conflictingOptions =
         [
@@ -108,14 +117,53 @@ public static class HeadlessCampaignSessionCli
         if (!DebugController.TryParseStartingLevel(
                 arguments, out int? parsedLevel, out error))
             return false;
-        int startingLevel = parsedLevel ?? 1;
+        if (!TryReadInteger(
+                arguments, "--starting-level",
+                VisibleAdaptivePlayerController.DefaultStartingLevel,
+                VisibleAdaptivePlayerController.DefaultStartingLevel,
+                out int explicitStartingLevel,
+                out error))
+            return false;
+        bool hasStartingLevel =
+            arguments.Contains("--starting-level", StringComparer.Ordinal);
+        if (hasStartingLevel && parsedLevel is not null)
+        {
+            error =
+                "--level and --starting-level are mutually exclusive.";
+            return false;
+        }
+        int startingLevel = hasStartingLevel
+            ? explicitStartingLevel
+            : parsedLevel ?? VisibleAdaptivePlayerController.DefaultStartingLevel;
         if (startingLevel is <
                 VisibleAdaptivePlayerController.DefaultStartingLevel or >
                 VisibleAdaptivePlayerController.TerminalLevel)
         {
             error =
-                $"--level must be from {VisibleAdaptivePlayerController.DefaultStartingLevel} " +
+                $"Starting level must be from {VisibleAdaptivePlayerController.DefaultStartingLevel} " +
                 $"through {VisibleAdaptivePlayerController.TerminalLevel}.";
+            return false;
+        }
+        if (!TryReadInteger(
+                arguments, "--ending-level",
+                HeadlessCampaignSessionOptions.DefaultEndingLevel,
+                VisibleAdaptivePlayerController.DefaultStartingLevel,
+                out int endingLevel,
+                out error))
+            return false;
+        if (endingLevel >
+            VisibleAdaptivePlayerController.TerminalLevel)
+        {
+            error =
+                $"--ending-level must be from {VisibleAdaptivePlayerController.DefaultStartingLevel} " +
+                $"through {VisibleAdaptivePlayerController.TerminalLevel}.";
+            return false;
+        }
+        if (startingLevel > endingLevel)
+        {
+            error =
+                "--starting-level cannot exceed --ending-level; specify an explicit " +
+                "--ending-level when the omitted default of 96 would be lower.";
             return false;
         }
         if (!DebugController.TryParseStartingLives(
@@ -168,7 +216,9 @@ public static class HeadlessCampaignSessionCli
             startingLives,
             sessionDuration,
             campaignTimeout,
-            outputDirectory);
+            outputDirectory,
+            arguments.Contains("--record-campaign-failures", StringComparer.Ordinal),
+            endingLevel);
         return true;
     }
 
@@ -178,9 +228,11 @@ public static class HeadlessCampaignSessionCli
     {
         HashSet<string> options = new(StringComparer.Ordinal)
         {
-            "--headless-campaign-runner", "--level", "--lives",
+            "--headless-campaign-runner", "--level", "--starting-level",
+            "--ending-level", "--lives",
             "--starting-seed", "--seed-count", "--session-duration",
-            "--campaign-timeout-seconds", "--output-directory"
+            "--campaign-timeout-seconds", "--output-directory",
+            "--record-campaign-failures"
         };
         for (int index = 0; index < arguments.Count; index++)
         {
@@ -192,7 +244,8 @@ public static class HeadlessCampaignSessionCli
                     return false;
                 }
             }
-            else if (arguments[index] != "--headless-campaign-runner")
+            else if (arguments[index] != "--headless-campaign-runner" &&
+                arguments[index] != "--record-campaign-failures")
             {
                 if (index + 1 >= arguments.Count ||
                     options.Contains(arguments[index + 1]))

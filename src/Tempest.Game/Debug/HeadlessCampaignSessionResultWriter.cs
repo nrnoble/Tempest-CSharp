@@ -20,6 +20,9 @@ public sealed class HeadlessCampaignSessionResultWriter : IDisposable
     private readonly StreamWriter campaignWriter;
     private readonly StreamWriter deathWriter;
     private readonly StreamWriter failureWriter;
+    private readonly bool recordFailureReplays;
+    private readonly int startingLives;
+    private readonly int endingLevel;
 
     private HeadlessCampaignSessionResultWriter(
         string sessionDirectory,
@@ -30,6 +33,9 @@ public sealed class HeadlessCampaignSessionResultWriter : IDisposable
         CampaignPath = Path.Combine(SessionDirectory, "campaigns.jsonl");
         DeathPath = Path.Combine(SessionDirectory, "deaths.jsonl");
         FailurePath = Path.Combine(SessionDirectory, "failures.jsonl");
+        recordFailureReplays = options.RecordFailureReplays;
+        startingLives = options.StartingLives;
+        endingLevel = options.EndingLevel;
         campaignWriter = CreateNewWriter(CampaignPath);
         deathWriter = CreateNewWriter(DeathPath);
         failureWriter = CreateNewWriter(FailurePath);
@@ -44,12 +50,14 @@ public sealed class HeadlessCampaignSessionResultWriter : IDisposable
                 options.StartingSeed,
                 options.SeedCount,
                 options.StartingLevel,
+                options.EndingLevel,
                 options.StartingLives,
                 options.SessionDuration,
                 options.CampaignTimeout,
+                options.RecordFailureReplays,
                 GameplayConfiguration =
                     "Adaptive Test Player; bounded production campaign; normal damage; " +
-                    $"Levels {options.StartingLevel}-{VisibleAdaptivePlayerController.TerminalLevel}"
+                    $"Levels {options.StartingLevel}-{options.EndingLevel}"
             });
     }
 
@@ -93,11 +101,18 @@ public sealed class HeadlessCampaignSessionResultWriter : IDisposable
         HeadlessAdaptiveCampaignRunResult result,
         string completionStatus)
     {
+        string? recordingFile = SaveReplay(
+            result.RandomSeed,
+            result.StartingLevel,
+            result.InputRecording,
+            CreateCampaignFailureEvents(result));
         WriteJsonLine(campaignWriter, new
         {
             SchemaVersion = 1,
             result.RandomSeed,
             result.StartingLevel,
+            EndingLevel = endingLevel,
+            StartingLives = startingLives,
             result.HighestDisplayedLevelReached,
             result.FinalDisplayedLevel,
             Outcome = result.StopReason,
@@ -109,20 +124,60 @@ public sealed class HeadlessCampaignSessionResultWriter : IDisposable
             result.FinalScore,
             result.FinalLives,
             TotalDeaths = result.DeathCount,
+            RecordingFile = recordingFile,
             SourceRevision = GetSourceRevision()
         });
         foreach (AdaptivePlayerDeathEvent death in result.DeathEvents)
-            WriteDeath(result.RandomSeed, result.StartingLevel, death);
+            WriteDeath(
+                result.RandomSeed, result.StartingLevel, death, recordingFile);
+        if (result.StopReason is
+            HeadlessAdaptiveCampaignStopReason.SimulationTickTimeout or
+            HeadlessAdaptiveCampaignStopReason.WallClockTimeout or
+            HeadlessAdaptiveCampaignStopReason.Interrupted)
+        {
+            WriteFailure(
+                result.RandomSeed,
+                result.FinalDisplayedLevel,
+                result.TotalSimulationTicks,
+                result.StopReason.ToString(),
+                completionStatus,
+                recordingFile);
+        }
+        else if (result.StopReason ==
+            HeadlessAdaptiveCampaignStopReason.GameOver &&
+            result.DeathCount == 0)
+        {
+            WriteFailure(
+                result.RandomSeed,
+                result.FinalDisplayedLevel,
+                result.TotalSimulationTicks,
+                "GameOver",
+                completionStatus,
+                recordingFile);
+        }
     }
 
     public void WriteFailure(
         HeadlessAdaptiveCampaignExecutionException exception)
     {
+        GameplayFailureReplayEvent replayEvent = new(
+            "Exception",
+            exception.FinalDisplayedLevel,
+            exception.TotalSimulationTicks,
+            GetExceptionReplayBoundary(exception.InputRecording),
+            exception.InnerException?.Message ?? exception.Message);
+        string? recordingFile = SaveReplay(
+            exception.RandomSeed,
+            exception.StartingLevel,
+            exception.InputRecording,
+            [replayEvent, .. CreateDeathEvents(exception.DeathEvents)]);
         WriteJsonLine(campaignWriter, new
         {
             SchemaVersion = 1,
             RandomSeed = exception.RandomSeed,
             exception.StartingLevel,
+            EndingLevel = endingLevel,
+            StartingLives = startingLives,
             exception.HighestDisplayedLevelReached,
             FinalDisplayedLevel = exception.FinalDisplayedLevel,
             Outcome = "Exception",
@@ -135,35 +190,40 @@ public sealed class HeadlessCampaignSessionResultWriter : IDisposable
             FinalScore = exception.FinalScore,
             FinalLives = exception.FinalLives,
             TotalDeaths = exception.DeathEvents.Count,
+            RecordingFile = recordingFile,
             SourceRevision = GetSourceRevision()
         });
         foreach (AdaptivePlayerDeathEvent death in exception.DeathEvents)
-            WriteDeath(exception.RandomSeed, exception.StartingLevel, death);
+            WriteDeath(
+                exception.RandomSeed,
+                exception.StartingLevel,
+                death,
+                recordingFile);
 
         WriteFailure(
             exception.RandomSeed,
             exception.FinalDisplayedLevel,
             exception.TotalSimulationTicks,
-            exception.InnerException ?? exception);
+            exception.InnerException ?? exception,
+            recordingFile);
     }
 
     public void WriteFailure(
         int seed,
         int displayedLevel,
         int globalTick,
-        Exception exception)
+        Exception exception,
+        string? recordingFile = null)
     {
-        WriteJsonLine(failureWriter, new
-        {
-            SchemaVersion = 1,
-            CampaignSeed = seed,
-            DisplayedLevel = displayedLevel,
-            GlobalTick = globalTick,
-            ExceptionType = exception.GetType().FullName,
+        WriteFailure(
+            seed,
+            displayedLevel,
+            globalTick,
+            "Exception",
             exception.Message,
-            exception.StackTrace,
-            SourceRevision = GetSourceRevision()
-        });
+            recordingFile,
+            exception.GetType().FullName,
+            exception.StackTrace);
     }
 
     public void WriteSummary(HeadlessCampaignSessionSummary summary)
@@ -182,7 +242,9 @@ public sealed class HeadlessCampaignSessionResultWriter : IDisposable
             $"Ended (UTC): {summary.EndedAtUtc:O}\n" +
             $"Elapsed: {summary.Elapsed.TotalSeconds:0.###}s\n" +
             $"Campaigns attempted: {summary.CampaignsAttempted}\n" +
-            $"Completed through Level 99: {summary.CampaignsCompleted}\n" +
+            $"Configured level range: {summary.StartingLevel}-{summary.EndingLevel}\n" +
+            $"Starting lives: {summary.StartingLives}\n" +
+            $"Completed through Level {summary.EndingLevel}: {summary.CampaignsCompleted}\n" +
             $"Life exhaustion: {summary.CampaignsEndingInGameOver}\n" +
             $"Campaigns containing deaths: {summary.CampaignsContainingDeaths}\n" +
             $"Total deaths: {summary.TotalDeaths}\n" +
@@ -209,7 +271,8 @@ public sealed class HeadlessCampaignSessionResultWriter : IDisposable
     private void WriteDeath(
         int seed,
         int startingLevel,
-        AdaptivePlayerDeathEvent death)
+        AdaptivePlayerDeathEvent death,
+        string? recordingFile)
     {
         WriteJsonLine(deathWriter, new
         {
@@ -239,9 +302,114 @@ public sealed class HeadlessCampaignSessionResultWriter : IDisposable
             death.PlayerShotLimit,
             death.PlayerShotReloadTicksRemaining,
             death.SelectedTargetKind,
+            RecordingFile = recordingFile,
             SourceRevision = GetSourceRevision(),
             GameplayConfiguration =
                 "Adaptive Test Player; normal production damage; bounded headless campaign"
+        });
+    }
+
+    private string? SaveReplay(
+        int seed,
+        int startingLevel,
+        Tempest.Game.Systems.PlayerInputRecorder? recording,
+        IReadOnlyList<GameplayFailureReplayEvent> events)
+    {
+        if (!recordFailureReplays || recording is null || events.Count == 0)
+            return null;
+
+        string replayDirectory = Path.Combine(SessionDirectory, "replays");
+        Directory.CreateDirectory(replayDirectory);
+        string path = Path.Combine(
+            replayDirectory,
+            $"campaign-seed-{seed.ToString(System.Globalization.CultureInfo.InvariantCulture)}.json");
+        GameplayFailureReplayMetadata metadata = new(
+            SchemaVersion: 1,
+            CampaignSeed: seed,
+            StartingDisplayedLevel: startingLevel,
+            StartingLives: recording.StartupConfiguration.StartingLives,
+            TerminalDisplayedLevel: endingLevel,
+            CampaignResultsReference: "campaigns.jsonl",
+            RecordedDurationTicks: recording.DurationTicks,
+            SourceRevision: GetSourceRevision(),
+            Events: events);
+        GameplayRecordingFile.SaveNew(path, recording, metadata);
+        return Path.GetRelativePath(SessionDirectory, path);
+    }
+
+    private static IReadOnlyList<GameplayFailureReplayEvent>
+        CreateCampaignFailureEvents(HeadlessAdaptiveCampaignRunResult result)
+    {
+        List<GameplayFailureReplayEvent> events = CreateDeathEvents(result.DeathEvents);
+        switch (result.StopReason)
+        {
+            case HeadlessAdaptiveCampaignStopReason.SimulationTickTimeout:
+            case HeadlessAdaptiveCampaignStopReason.WallClockTimeout:
+            case HeadlessAdaptiveCampaignStopReason.Interrupted:
+                events.Add(new(
+                    result.StopReason.ToString(),
+                    result.FinalDisplayedLevel,
+                    result.TotalSimulationTicks,
+                    result.InputRecording?.DurationTicks ??
+                        result.TotalSimulationTicks,
+                    result.StopReason switch
+                    {
+                        HeadlessAdaptiveCampaignStopReason.SimulationTickTimeout =>
+                            "The bounded simulation tick limit was reached.",
+                        HeadlessAdaptiveCampaignStopReason.WallClockTimeout =>
+                            "The campaign wall-clock timeout was reached.",
+                        _ => "The session or campaign was interrupted."
+                    }));
+                break;
+            case HeadlessAdaptiveCampaignStopReason.GameOver
+                when result.DeathCount == 0:
+                events.Add(new(
+                    "GameOver",
+                    result.FinalDisplayedLevel,
+                    result.TotalSimulationTicks,
+                    result.InputRecording?.DurationTicks ??
+                        result.TotalSimulationTicks,
+                    "The campaign ended in Game Over."));
+                break;
+        }
+        return events;
+    }
+
+    private static List<GameplayFailureReplayEvent> CreateDeathEvents(
+        IReadOnlyList<AdaptivePlayerDeathEvent> deaths) =>
+        deaths.Select(death => new GameplayFailureReplayEvent(
+            "BlasterDeath",
+            death.DisplayedLevel,
+            death.GlobalTick,
+            death.GlobalTick + 1,
+            death.ProductionCause.Cause.ToString())).ToList();
+
+    private static int GetExceptionReplayBoundary(
+        Tempest.Game.Systems.PlayerInputRecorder? recording) =>
+        recording?.DurationTicks ?? 0;
+
+    private void WriteFailure(
+        int seed,
+        int displayedLevel,
+        int globalTick,
+        string classification,
+        string message,
+        string? recordingFile,
+        string? exceptionType = null,
+        string? stackTrace = null)
+    {
+        WriteJsonLine(failureWriter, new
+        {
+            SchemaVersion = 1,
+            CampaignSeed = seed,
+            DisplayedLevel = displayedLevel,
+            GlobalTick = globalTick,
+            Classification = classification,
+            ExceptionType = exceptionType,
+            Message = message,
+            StackTrace = stackTrace,
+            RecordingFile = recordingFile,
+            SourceRevision = GetSourceRevision()
         });
     }
 

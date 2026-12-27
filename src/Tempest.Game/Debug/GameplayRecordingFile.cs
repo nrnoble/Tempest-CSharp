@@ -8,7 +8,9 @@ using Tempest.Game.Systems;
 namespace Tempest.Game.Debug;
 
 public sealed record GameplayRecording(
-	GameplayStartupConfiguration StartupConfiguration, PlayerInputReplay Replay);
+	GameplayStartupConfiguration StartupConfiguration,
+	PlayerInputReplay Replay,
+	GameplayFailureReplayMetadata? FailureReplayMetadata = null);
 
 public static class GameplayRecordingFile
 {
@@ -46,10 +48,18 @@ public static class GameplayRecordingFile
 	}
 
 	public static void SaveNew(string path, PlayerInputRecorder recording)
+		=> SaveNew(path, recording, null);
+
+	public static void SaveNew(
+		string path,
+		PlayerInputRecorder recording,
+		GameplayFailureReplayMetadata? failureReplayMetadata)
 	{
 		ArgumentNullException.ThrowIfNull(recording);
 
 		string fullPath = PrepareOutputPath(path);
+		ValidateFailureReplayMetadata(
+			recording, failureReplayMetadata, fullPath);
 		RecordingDocumentV2 document = new()
 		{
 			Format = FormatIdentifier,
@@ -92,6 +102,7 @@ public static class GameplayRecordingFile
 			BonusLifeInterval =
 				recording.StartupConfiguration.BonusLifeInterval,
 			DurationTicks = recording.DurationTicks,
+			FailureReplay = failureReplayMetadata,
 			Frames = ToRecordedFrames(recording.Frames)
 		};
 		byte[] contents = JsonSerializer.SerializeToUtf8Bytes(document, SerializerOptions);
@@ -210,8 +221,15 @@ public static class GameplayRecordingFile
 		}
 
 		PlayerInputFrame[] frames = ParseFrames(document.Frames, document.DurationTicks);
-		return new GameplayRecording(startup, new PlayerInputReplay(document.RandomSeed,
-			document.DurationTicks, frames, startup.ResolveStartingConfiguration()));
+		PlayerInputRecorder validationRecorder = new(startup);
+		ValidateFailureReplayMetadata(
+			validationRecorder, document.FailureReplay, "(loaded recording)",
+			document.DurationTicks);
+		return new GameplayRecording(
+			startup,
+			new PlayerInputReplay(document.RandomSeed, document.DurationTicks, frames,
+				startup.ResolveStartingConfiguration()),
+			document.FailureReplay);
 	}
 
 	private static void ValidateCommonFields(
@@ -229,6 +247,50 @@ public static class GameplayRecordingFile
 				"The gameplay recording duration must equal its exact input frame count.");
 		if (version is not 1 and not CurrentFormatVersion)
 			throw new InvalidDataException($"Unsupported gameplay recording version {version}.");
+	}
+
+	private static void ValidateFailureReplayMetadata(
+		PlayerInputRecorder recording,
+		GameplayFailureReplayMetadata? metadata,
+		string recordingPath,
+		int? recordedDurationTicks = null)
+	{
+		if (metadata is null)
+			return;
+		int durationTicks = recordedDurationTicks ?? recording.DurationTicks;
+		if (metadata.SchemaVersion != 1)
+			throw new InvalidDataException(
+				$"The failure replay metadata in '{recordingPath}' has unsupported schema version {metadata.SchemaVersion}.");
+		if (metadata.CampaignSeed != recording.RandomSeed ||
+			metadata.StartingDisplayedLevel !=
+				recording.StartupConfiguration.StartingDisplayedLevel ||
+			metadata.StartingLives != recording.StartupConfiguration.StartingLives)
+			throw new InvalidDataException(
+				"The failure replay campaign identity does not match the recording startup.");
+		if (metadata.RecordedDurationTicks != durationTicks)
+			throw new InvalidDataException(
+				"The failure replay duration does not match the recording duration.");
+		if (metadata.TerminalDisplayedLevel <
+			metadata.StartingDisplayedLevel ||
+			metadata.TerminalDisplayedLevel >
+				VisibleAdaptivePlayerController.TerminalLevel)
+			throw new InvalidDataException(
+				"The failure replay terminal campaign boundary is invalid.");
+		if (string.IsNullOrWhiteSpace(metadata.CampaignResultsReference))
+			throw new InvalidDataException(
+				"The failure replay must reference its campaign results.");
+		if (metadata.Events is null || metadata.Events.Count == 0)
+			throw new InvalidDataException(
+				"The failure replay must identify at least one recorded event.");
+		foreach (GameplayFailureReplayEvent replayEvent in metadata.Events)
+		{
+			if (string.IsNullOrWhiteSpace(replayEvent.Classification) ||
+				replayEvent.GlobalTick < 0 ||
+				replayEvent.ReplayBoundary < 0 ||
+				replayEvent.ReplayBoundary > durationTicks)
+				throw new InvalidDataException(
+					"The failure replay contains invalid event metadata.");
+		}
 	}
 
 	private static PlayerInputFrame[] ParseFrames(
@@ -322,6 +384,8 @@ public static class GameplayRecordingFile
 		public double? EnemyFiringOpportunityHz { get; init; }
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 		public int? BonusLifeInterval { get; init; }
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public GameplayFailureReplayMetadata? FailureReplay { get; init; }
 		public required int DurationTicks { get; init; }
 		public required RecordedFrame?[]? Frames { get; init; }
 	}

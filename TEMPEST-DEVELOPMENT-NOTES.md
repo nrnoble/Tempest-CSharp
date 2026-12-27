@@ -3664,7 +3664,7 @@ accepted manual status is a **PROJECT DECISION** for development tooling.
 Focused automated tests establish mechanical and deterministic contracts;
 they do not independently establish Neal's manual full-campaign observations.
 
-### Independent unattended headless campaign runner (accepted 2026-12-26)
+### Independent headless campaign testing and reconstruction (accepted 2026-12-26)
 
 **DEVELOPMENT-ONLY / PROJECT DECISION / MANUAL ACCEPTANCE: PASS.** The
 `--headless-campaign-runner` mode provides independent Windows-terminal
@@ -3674,18 +3674,33 @@ and `HeadlessAdaptiveCampaignRunner`; no adaptive offensive/defensive policy,
 prediction horizon, gameplay timing, or enemy behavior was changed.
 
 Each invocation supports a session-duration limit, sequential optional seed
-count, starting seed, starting level, lives, independent campaign timeout, and
-output directory. Every seed receives a fresh controller, game, RNG, score,
-lives, and policy state. The normal Level 1-to-99 terminal boundary remains in
-effect, and direct starts are restricted to the supported Levels 1-99.
+count, starting seed, selected starting and ending levels, lives, independent
+campaign timeout, output directory, and optional deterministic failure
+recording. The independent runner defaults to Levels 1-96; explicit ranges
+through Level 99 remain supported. This utility range is a **PROJECT DECISION**
+for development testing and does not change production level definitions.
+Every seed receives a fresh controller, game, RNG, score, lives, and policy
+state.
 
 Incremental JSON Lines record campaign results, every available Blaster death
-event, and runtime exceptions. The unique session directory also contains
-start identity and machine-readable and human-readable summaries. Ctrl+C
-requests graceful interruption at the next simulation-tick boundary and
-flushes completed records. Completion, life exhaustion, timeout, exception,
-and interruption remain distinct outcomes; timed-out and interrupted campaigns
-are not reported as successful.
+event, and runtime failures. The unique session directory also contains start
+identity and machine-readable and human-readable summaries. Optional
+`--record-campaign-failures` retains the exact adaptive input prefix from the
+campaign's original launch and creates an ordinary version-2 gameplay
+recording for deaths, timeouts, interruptions, exceptions, or other qualifying
+failures. Its metadata associates the campaign, result, death/failure event,
+terminal endpoint, and replay boundary; visible and headless playback use the
+original seed/start/lives and normal deterministic playback path. Recording is
+opt-in and does not affect adaptive decisions. The `PrimaryEvent`
+deserialization correction preserves strict JSON loading for both generated
+metadata and the original accepted failure recording.
+
+Pressing Q requests graceful termination after the active campaign; Ctrl+C
+retains its existing simulation-tick interruption path. Both request paths
+persist completed records and finalize the session without starting another
+campaign. Completion, life exhaustion, timeout, exception, interruption, and
+graceful stop remain distinct outcomes; timeouts and exceptions are not
+reported as successful.
 
 Neal manually ran:
 
@@ -3697,11 +3712,41 @@ On December 26, 2026, seeds 1235-1239 all completed through Level 99. The
 session recorded one death, zero timeouts, zero exceptions, normal
 `SessionDurationReached` termination, and a valid results-directory report.
 
-Direct startup at a higher level creates a fresh game and RNG stream. It does
-not recreate inherited full-campaign RNG consumption, score, lives, controller
-state, or simulation history. Use the original Level 1 seed for campaign-level
-investigation. Deterministic selected-failure recording, checkpoints, and
-visible playback are deferred to a separate milestone.
+Visible `--reproduce-level N` reconstruction is distinct from direct startup.
+It advances one existing bounded controller and `TempestGame` headlessly from
+the original start until natural entry into the requested level, preserving
+the same RNG stream, score, lives, global state, and
+`AdaptiveOffensivePlayerPolicy` instance. The visible window opens paused at
+the target's fresh `LevelState.Approach`; Space resumes ordinary adaptive play.
+No recorded death is required. Reconstruction remains a **DEVELOPMENT-ONLY**
+utility and is deterministic only for the same source revision, seed, original
+start/lives, and configuration.
+
+The visible Test Player's accepted default is 3 lives; `--lives N` remains an
+explicit positive override. The adaptive controller strategy is unchanged.
+
+The execution investigation measured a typical Levels 65-96 campaign at
+approximately 38-42 seconds under the observed conditions. Session setup and
+finalization were negligible, disabled recording added no per-tick work, and
+the runner bypassed rendering and audio initialization. One telemetry-history
+allocation optimization had only uncertain, small potential benefit, so no
+optimization was warranted.
+
+Ten consecutive Levels 65-96 campaigns in one process allocated approximately
+147-155 GB cumulatively per campaign yet showed no persistent managed-memory
+growth. Post-warmup working set remained approximately 63-67 MiB, and a
+separate post-session diagnostic full GC reduced live managed memory to about
+0.775 MiB. Cumulative allocation is allocation activity, not simultaneously
+occupied memory. No memory-retention problem or memory optimization was
+demonstrated, and the measurements were not repeated for closeout.
+
+Neal manually accepted failure reproduction, the `PrimaryEvent` correction,
+Option C reconstruction, and the runner range/Q/lives workflow. Automated
+results remain separate evidence: 120 deterministic failure-recording tests,
+117 playback-correction tests, 134 reconstruction regressions, and 90
+runner-range/graceful-stop regressions passed in their respective runs.
+Those totals are not a single combined suite count, and they do not replace
+the manual acceptance of visible behavior.
 
 ### Adaptive Test Player accepted survival refinements (2026-12-24)
 

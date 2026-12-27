@@ -35,10 +35,12 @@ public sealed class VisibleAdaptivePlayerController
     public GameplayStartupConfiguration StartupConfiguration { get; }
     public int RandomSeed { get; }
     public int StartingLevel { get; }
+    public int EndingLevel { get; }
     public int MaximumTicksForRun { get; }
     public AdaptiveOffensivePlayerPolicy Policy => policy;
     public bool IsActive => Outcome == VisibleAdaptiveRunOutcome.Running;
     public int Ticks { get; private set; }
+    internal int LevelTicks => levelTicks;
     public PlayerInput LastInput { get; private set; }
     public bool LastRestartPressed { get; private set; }
     public AdaptiveOffensiveSnapshot? LastSnapshot { get; private set; }
@@ -54,10 +56,11 @@ public sealed class VisibleAdaptivePlayerController
         AdaptiveOffensivePlayerPolicy? policy = null,
         bool captureDeathTelemetry = false,
         bool boundedCampaign = false,
-        int startingLives = StartingLives)
+        int startingLives = StartingLives,
+        int endingLevel = TerminalLevel)
         : this(
             randomSeed, audioEvents, DefaultStartingLevel, policy,
-            captureDeathTelemetry, boundedCampaign, startingLives)
+            captureDeathTelemetry, boundedCampaign, startingLives, endingLevel)
     {
     }
 
@@ -66,7 +69,8 @@ public sealed class VisibleAdaptivePlayerController
         AdaptiveOffensivePlayerPolicy? policy = null,
         bool captureDeathTelemetry = false,
         bool boundedCampaign = false,
-        int startingLives = StartingLives)
+        int startingLives = StartingLives,
+        int endingLevel = TerminalLevel)
     {
         if (randomSeed < 0)
             throw new ArgumentOutOfRangeException(nameof(randomSeed));
@@ -76,15 +80,24 @@ public sealed class VisibleAdaptivePlayerController
                 nameof(startingLevel),
                 $"The visible Test Player starting level must be from " +
                 $"{DefaultStartingLevel} through {TerminalLevel}.");
+        if (endingLevel < DefaultStartingLevel ||
+            endingLevel > TerminalLevel)
+            throw new ArgumentOutOfRangeException(nameof(endingLevel));
+        if (startingLevel > endingLevel)
+            throw new ArgumentException(
+                "The ending level cannot precede the starting level.",
+                nameof(endingLevel));
         if (startingLives <= 0)
             throw new ArgumentOutOfRangeException(nameof(startingLives));
         ArgumentNullException.ThrowIfNull(audioEvents);
 
         RandomSeed = randomSeed;
         StartingLevel = startingLevel;
+        EndingLevel = endingLevel;
         this.boundedCampaign = boundedCampaign;
+        // Only bounded headless campaigns use the configurable boundary and matching tick budget.
         MaximumTicksForRun = boundedCampaign
-            ? MaximumTicksPerLevel * (TerminalLevel - StartingLevel + 1)
+            ? MaximumTicksPerLevel * (EndingLevel - StartingLevel + 1)
             : int.MaxValue;
         this.policy = policy ?? new AdaptiveOffensivePlayerPolicy();
         this.captureDeathTelemetry = captureDeathTelemetry;
@@ -96,7 +109,7 @@ public sealed class VisibleAdaptivePlayerController
                 startingLives: startingLives,
                 audioEvents: audioEvents,
                 startingProductionLevel: StartingLevel,
-                terminalDisplayedLevel: TerminalLevel,
+                terminalDisplayedLevel: EndingLevel,
                 invincible: false)
             : new TempestGame(
                 StartupConfiguration,
@@ -129,11 +142,12 @@ public sealed class VisibleAdaptivePlayerController
                 Game, new PlayerInputFrame(Ticks, intended));
         LastInput = gated;
         LastRestartPressed = restartPressed;
+        // Capture before simulation so an exception still leaves the failing input replayable.
+        recorder?.CaptureTick(Ticks, gated, restartPressed);
         if (captureDeathTelemetry)
             RecordDecision(snapshot, intended, gated);
         long deathCauseSequenceBeforeStep = Game.PlayerDeathCauseSequence;
         Game.RunOneStep(gated, restartPressed);
-        recorder?.CaptureTick(Ticks, gated, restartPressed);
         if (captureDeathTelemetry)
             CompleteCurrentDecisionTelemetry();
         if (captureDeathTelemetry &&
@@ -163,11 +177,11 @@ public sealed class VisibleAdaptivePlayerController
             Outcome = VisibleAdaptiveRunOutcome.GameOver;
         else if (boundedCampaign)
         {
-            if (displayedLevel > TerminalLevel)
+            if (displayedLevel > EndingLevel)
                 throw new InvalidOperationException(
                     "Visible adaptive play entered a level beyond its terminal boundary.");
             if (Game.LevelComplete &&
-                displayedLevel == TerminalLevel)
+                displayedLevel == EndingLevel)
                 Outcome = VisibleAdaptiveRunOutcome.CompletedThroughTerminalLevel;
             else if (Ticks >= MaximumTicksForRun ||
                      levelTicks >= MaximumTicksPerLevel)
@@ -175,6 +189,12 @@ public sealed class VisibleAdaptivePlayerController
         }
 
         return 1;
+    }
+
+    internal void SetAudioEvents(IAudioEvents audioEvents)
+    {
+        ArgumentNullException.ThrowIfNull(audioEvents);
+        Game.SetAudioEvents(audioEvents);
     }
 
     private void RecordDecision(
@@ -433,7 +453,7 @@ public sealed class VisibleAdaptivePlayerController
     public string GetCompletionMessage() => Outcome switch
     {
         VisibleAdaptiveRunOutcome.CompletedThroughTerminalLevel =>
-            $"Visible adaptive Test Player completed Levels {StartingLevel}-{TerminalLevel} " +
+            $"Visible adaptive Test Player completed Levels {StartingLevel}-{EndingLevel} " +
             $"with seed {RandomSeed} in {Ticks} simulation ticks and " +
             $"{Game.Player.Lives} lives.",
         VisibleAdaptiveRunOutcome.GameOver =>

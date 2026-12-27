@@ -10,6 +10,7 @@ public sealed class GameplayPlaybackSession
 {
 	private readonly PlayerInputReplay replay;
 	private IAudioEvents audioEvents;
+	private readonly int? terminalDisplayedLevel;
 
 	public GameplayStartupConfiguration StartupConfiguration { get; }
 	public TempestGame Game { get; }
@@ -19,11 +20,26 @@ public sealed class GameplayPlaybackSession
 	public int RemainingRecordedFrames => RecordingDurationTicks - CurrentBoundary;
 	public bool IsRecordingComplete => CurrentBoundary == RecordingDurationTicks;
 
+	internal static GameplayPlaybackSession FromRecording(
+		GameplayRecording recording,
+		IAudioEvents? audioEvents = null,
+		bool invincible = false)
+	{
+		ArgumentNullException.ThrowIfNull(recording);
+		return new GameplayPlaybackSession(
+			recording.StartupConfiguration,
+			recording.Replay,
+			audioEvents,
+			invincible,
+			recording.FailureReplayMetadata?.TerminalDisplayedLevel);
+	}
+
 	public GameplayPlaybackSession(
 		GameplayStartupConfiguration startupConfiguration,
 		PlayerInputReplay replay,
 		IAudioEvents? audioEvents = null,
-		bool invincible = false)
+		bool invincible = false,
+		int? terminalDisplayedLevel = null)
 	{
 		StartupConfiguration = startupConfiguration ??
 			throw new ArgumentNullException(nameof(startupConfiguration));
@@ -38,7 +54,9 @@ public sealed class GameplayPlaybackSession
 				"The replay production level must match its startup configuration.", nameof(replay));
 
 		this.audioEvents = audioEvents ?? SilentAudioEvents.Instance;
-		Game = new TempestGame(startupConfiguration, this.audioEvents, invincible);
+		this.terminalDisplayedLevel = terminalDisplayedLevel;
+		Game = new TempestGame(
+			startupConfiguration, this.audioEvents, invincible, terminalDisplayedLevel);
 	}
 
 	public bool StepForward()
@@ -83,7 +101,8 @@ public sealed class GameplayPlaybackSession
 				$"The target boundary must be between 0 and {RecordingDurationTicks}.");
 
 		GameplayPlaybackSession reconstructed = new(
-			StartupConfiguration, replay, SilentAudioEvents.Instance, Game.Invincible);
+			StartupConfiguration, replay, SilentAudioEvents.Instance,
+			Game.Invincible, terminalDisplayedLevel);
 		reconstructed.RunToBoundary(targetBoundary);
 		// Retain the visible sink on the replacement session for subsequent reconstructions.
 		reconstructed.audioEvents = audioEvents;

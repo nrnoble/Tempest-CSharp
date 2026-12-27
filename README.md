@@ -203,6 +203,25 @@ dotnet run --project src\Tempest.Game -- --visible-test-player --level 65 --test
 dotnet run --project src\Tempest.Game -- --playback-file Temp\GameplayRecordings\adaptive-level65.json
 ```
 
+To reproduce a later campaign failure without visibly playing every preceding
+level, specify the original campaign start and the requested natural entry:
+
+```powershell
+dotnet run --project src\Tempest.Game -- --visible-test-player --reproduce-level 83 --test-player-seed 1235
+dotnet run --project src\Tempest.Game -- --visible-test-player --level 20 --lives 7 --reproduce-level 83 --test-player-seed 1235
+```
+
+`--reproduce-level` must follow the original `--level` (Level 1 when omitted).
+The original `TempestGame`, seeded RNG, score, lives, and
+`AdaptiveOffensivePlayerPolicy` are advanced headlessly through the ordinary
+fixed-step campaign and stop immediately when the requested level enters
+`LevelState.Approach`. Rendering and audio are initialized only afterward, so
+historical audio is not replayed. The visible window opens paused at that exact
+boundary; press Space to continue the same adaptive decisions. Ctrl+C cancels
+reconstruction safely, and reconstruction is bounded by the existing
+five-minute wall-clock and per-campaign simulation limits. This mode cannot be
+combined with `--record-gameplay`.
+
 Visible recording uses the ordinary fixed-step recording format and captures the
 adaptive controller's executed, production-gated inputs. The explicit recording
 file path is required. Normal quit and Game Over finalize the recording, and
@@ -235,10 +254,10 @@ Then run sequential, independent adaptive campaigns from a normal terminal.
 Omit `--seed-count` to continue with the next seed until the session duration
 expires. Each campaign has its own five-minute wall-clock limit unless
 `--campaign-timeout-seconds` overrides it; the existing per-level and campaign
-simulation tick limits remain active.
+simulation tick limits remain active. The default campaign range is Levels 1-96.
 
 ```powershell
-# Five-minute trial.
+# Five-minute trial using the default Levels 1-96.
 dotnet run --project src\Tempest.Game\Tempest.Game.csproj --configuration Release --no-build -- --headless-campaign-runner --session-duration 5m --starting-seed 1235
 
 # One-hour session.
@@ -249,23 +268,63 @@ dotnet run --project src\Tempest.Game\Tempest.Game.csproj --configuration Releas
 ```
 
 Use `--seed-count N` to stop after N sequential seeds, `--lives N` to change
-starting lives, and `--level N` to select a fresh supported start from Levels 1
-through 99. The default is Level 1 and three lives. Change the destination with
+starting lives, and `--starting-level N` with `--ending-level N` to select any
+valid range from Levels 1 through 99. Either boundary may be omitted:
+the starting default is 1 and the ending default is 96. `--level N` remains
+available as a compatibility alias for `--starting-level N`. Each seed starts
+fresh at the selected starting level; inherited state from earlier levels is
+not reconstructed. For example:
+
+```powershell
+# Independent fresh-seed campaigns over Levels 17-32 with five lives.
+dotnet run --project src\Tempest.Game\Tempest.Game.csproj --configuration Release --no-build -- --headless-campaign-runner --starting-level 17 --ending-level 32 --session-duration 1h --starting-seed 1235 --lives 5
+```
+
+Successful completion of the configured ending level completes the bounded
+campaign. Levels 97-99 remain available when explicitly selected; routine
+unattended collection intentionally ends at Level 96 unless requested otherwise.
+The default is three starting lives. Change the destination with
 `--output-directory <path>`; the default root is
 `UserData\HeadlessCampaigns`. Each invocation creates a unique
 `session-...` subdirectory, so existing result files are preserved.
 
-Press Ctrl+C once for graceful interruption. The current simulation tick ends,
-the current campaign is marked `Interrupted`, and pending result records are
-flushed. A timed-out or interrupted campaign is not reported as a successful
-completion.
+Add `--record-campaign-failures` when a session should retain deterministic
+visible replays for investigation:
+
+```powershell
+dotnet run --project src\Tempest.Game\Tempest.Game.csproj --configuration Release --no-build -- --headless-campaign-runner --session-duration 1h --starting-seed 1235 --record-campaign-failures
+```
+
+With this option, the runner retains one in-memory input history per active
+campaign and writes it only when that campaign contains a Blaster death, times
+out, is interrupted, or throws an unexpected exception. Successful death-free
+campaigns produce no replay file. A campaign with multiple deaths uses one
+recording, and every death and result record references that same file.
+
+In an interactive PowerShell console, press Q to request a normal stop. The
+runner acknowledges the request, allows the current campaign to finish, writes
+its complete result, updates the session summary, and then exits without
+starting another seed. If Q is pressed between campaigns, the next campaign
+does not start. Redirected or unavailable console input is ignored safely.
+The summary reports the distinct `GracefulStopRequested` completion reason.
+
+Ctrl+C remains a separate immediate interruption path: the current simulation
+tick ends, the current campaign is marked `Interrupted`, and pending result
+records are flushed. A timed-out or interrupted campaign is not reported as a
+successful completion.
 
 The result directory contains:
 
-- `campaigns.jsonl`: one incremental record per attempted campaign.
+- `campaigns.jsonl`: one incremental record per attempted campaign, including
+  seed, starting and ending levels, starting lives, completed or failure level,
+  death count, outcome, and completion status.
 - `deaths.jsonl`: one record per Blaster death, including seed, level, global
   tick, level-relative tick, score, lives, and available production cause data.
 - `failures.jsonl`: runtime exceptions and their available simulation context.
+- `summary.json` and `summary.txt`: final counters plus the configured range and
+  normal session termination reason.
+- `replays\campaign-seed-N.json`: the deterministic input recording and
+  campaign-boundary metadata for an opted-in campaign with a recorded failure.
 - `summary.json` and `summary.txt`: session totals and investigation seeds.
 - `session-start.json`: startup identity and configuration.
 
@@ -280,16 +339,35 @@ Get-Content "$session\deaths.jsonl" | ForEach-Object {
 Get-Content "$session\summary.txt"
 ```
 
-Rerun one exact seed with the existing bounded single-seed command:
+`recordingFile` in a campaign, death, or failure record is relative to the
+session directory. Replay it with the normal visible presentation and existing
+playback controls:
+
+```powershell
+$record = Join-Path $session (Get-Content "$session\campaigns.jsonl" |
+    ConvertFrom-Json |
+    Where-Object recordingFile |
+    Select-Object -First 1).recordingFile
+dotnet run --project src\Tempest.Game -- --playback-file $record --speed 1
+```
+
+The window title and startup console identify the campaign seed and classify
+each recorded event. Use Space to pause, Right to step forward, and Left to
+reconstruct backward while paused. `--speed` changes visible pacing only.
+
+Rerun one exact seed headlessly with the existing bounded single-seed command:
 
 ```powershell
 dotnet run --project src\Tempest.Game\Tempest.Game.csproj --configuration Release --no-build -- --headless-test-player --test-player-seed 1235 --level 1 --lives 3 --headless-timeout-seconds 300
 ```
 
+Failure replay always begins at the campaign's original starting level and seed.
 Starting directly at a higher level starts a fresh game and RNG stream; it does
-not recreate score, lives, controller state, RNG consumption, or the inherited
-state from a natural Level 1 campaign. Use the original starting level and seed
-when investigating a campaign result.
+not recreate score, lives, controller state, RNG consumption, or inherited
+state from a natural campaign. The recording is therefore a full campaign prefix
+rather than a compact higher-level snapshot and may be large for a long failed
+campaign. It reproduces fixed-step input and campaign state; normal playback
+may still require watching from the beginning to reach a late failure.
 
 ## Development-only global invincible Blaster diagnostic
 

@@ -2233,7 +2233,8 @@ public sealed class DebugController
 		}
 		enabled = count == 1;
 		if (!enabled)
-			return true;
+			return TryParseVisibleAdaptiveReconstructionLevel(
+				arguments, out _, out error);
 
 		if (arguments.Contains("--invincible", StringComparer.Ordinal))
 		{
@@ -2270,6 +2271,85 @@ public sealed class DebugController
 				$"{VisibleAdaptivePlayerController.TerminalLevel}.";
 			return false;
 		}
+		if (!TryParseVisibleAdaptiveReconstructionLevel(
+			    arguments, out _, out error))
+			return false;
+		return true;
+	}
+
+	public static bool TryParseVisibleAdaptiveReconstructionLevel(
+		IReadOnlyList<string> arguments,
+		out int? requestedDisplayedLevel,
+		out string? error)
+	{
+		const string option = "--reproduce-level";
+		requestedDisplayedLevel = null;
+		error = null;
+		if (arguments.Any(argument =>
+			    argument.StartsWith(
+				    $"{option}=", StringComparison.Ordinal)))
+		{
+			error = $"{option} requires a separate value argument.";
+			return false;
+		}
+		int count = arguments.Count(argument => argument == option);
+		if (count > 1)
+		{
+			error = $"{option} may be specified only once.";
+			return false;
+		}
+		if (count == 0)
+			return true;
+		if (!arguments.Contains("--visible-test-player",
+			    StringComparer.Ordinal))
+		{
+			error = $"{option} requires --visible-test-player.";
+			return false;
+		}
+		if (arguments.Contains("--record-gameplay", StringComparer.Ordinal))
+		{
+			error =
+				$"{option} cannot be combined with --record-gameplay; recording begins at the reconstruction boundary.";
+			return false;
+		}
+
+		int optionIndex = arguments
+			.Select((argument, index) => (argument, index))
+			.First(item => item.argument == option)
+			.index;
+		if (optionIndex + 1 >= arguments.Count ||
+			arguments[optionIndex + 1].StartsWith("--",
+				StringComparison.Ordinal) ||
+			!int.TryParse(
+				arguments[optionIndex + 1],
+				NumberStyles.Integer,
+				CultureInfo.InvariantCulture,
+				out int parsed))
+		{
+			error =
+				$"{option} requires an implemented production campaign level from 1 through {VisibleAdaptivePlayerController.TerminalLevel}.";
+			return false;
+		}
+		if (LevelProgression.GetProductionLevel(parsed) is null)
+		{
+			error =
+				$"{option} requires an implemented production campaign level from 1 through {VisibleAdaptivePlayerController.TerminalLevel}.";
+			return false;
+		}
+		if (!TryParseStartingLevel(
+			    arguments, out int? startingLevel, out error))
+			return false;
+		int originalStartingLevel =
+			startingLevel ??
+			VisibleAdaptivePlayerController.DefaultStartingLevel;
+		if (parsed <= originalStartingLevel)
+		{
+			error =
+				$"{option} must follow the original campaign starting Level {originalStartingLevel}.";
+			return false;
+		}
+
+		requestedDisplayedLevel = parsed;
 		return true;
 	}
 

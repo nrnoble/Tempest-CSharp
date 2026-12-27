@@ -16,10 +16,12 @@ public sealed class HeadlessCampaignSessionTests
                 "--session-duration", "4h",
                 "--starting-seed", "1235",
                 "--seed-count", "25",
-                "--level", "12",
+                "--starting-level", "12",
+                "--ending-level", "32",
                 "--lives", "7",
                 "--campaign-timeout-seconds", "420",
-                "--output-directory", "C:\\TempestRuns"
+                "--output-directory", "C:\\TempestRuns",
+                "--record-campaign-failures"
             ],
             out HeadlessCampaignSessionOptions options,
             out string? error));
@@ -28,10 +30,12 @@ public sealed class HeadlessCampaignSessionTests
         Assert.Equal(1235, options.StartingSeed);
         Assert.Equal(25, options.SeedCount);
         Assert.Equal(12, options.StartingLevel);
+        Assert.Equal(32, options.EndingLevel);
         Assert.Equal(7, options.StartingLives);
         Assert.Equal(TimeSpan.FromHours(4), options.SessionDuration);
         Assert.Equal(TimeSpan.FromMinutes(7), options.CampaignTimeout);
         Assert.Equal("C:\\TempestRuns", options.OutputDirectory);
+        Assert.True(options.RecordFailureReplays);
     }
 
     [Fact]
@@ -44,6 +48,7 @@ public sealed class HeadlessCampaignSessionTests
 
         Assert.Null(error);
         Assert.Equal(1, options.StartingLevel);
+        Assert.Equal(96, options.EndingLevel);
         Assert.Equal(3, options.StartingLives);
         Assert.Equal(
             VisibleAdaptivePlayerController.DefaultRandomSeed,
@@ -53,6 +58,7 @@ public sealed class HeadlessCampaignSessionTests
         Assert.Equal(
             HeadlessAdaptiveCampaignRunner.DefaultWallClockTimeout,
             options.CampaignTimeout);
+        Assert.False(options.RecordFailureReplays);
     }
 
     [Fact]
@@ -87,7 +93,7 @@ public sealed class HeadlessCampaignSessionTests
         {
             List<int> seeds = [];
             HeadlessCampaignSessionRunner runner = new(
-                (seed, _, _, _, _) =>
+                (seed, _, _, _, _, _, _, _) =>
                 {
                     seeds.Add(seed);
                     return CreateResult(seed);
@@ -118,7 +124,7 @@ public sealed class HeadlessCampaignSessionTests
             TestClock clock = new();
             int attempts = 0;
             HeadlessCampaignSessionRunner runner = new(
-                (seed, _, _, _, _) =>
+                (seed, _, _, _, _, _, _, _) =>
                 {
                     attempts++;
                     clock.Advance(TimeSpan.FromMinutes(6));
@@ -151,7 +157,7 @@ public sealed class HeadlessCampaignSessionTests
         {
             int calls = 0;
             HeadlessCampaignSessionRunner runner = new(
-                (seed, _, _, _, _) =>
+                (seed, _, _, _, _, _, _, _) =>
                 {
                     calls++;
                     if (calls == 2)
@@ -226,7 +232,7 @@ public sealed class HeadlessCampaignSessionTests
         {
             List<int> seeds = [];
             HeadlessCampaignSessionRunner runner = new(
-                (seed, _, _, _, _) =>
+                (seed, _, _, _, _, _, _, _) =>
                 {
                     seeds.Add(seed);
                     if (seed == 1235)
@@ -284,7 +290,7 @@ public sealed class HeadlessCampaignSessionTests
             File.WriteAllText(sentinel, "preserve");
             using CancellationTokenSource cancellation = new();
             HeadlessCampaignSessionRunner runner = new(
-                (seed, _, _, _, token) =>
+                (seed, _, _, _, token, _, _, _) =>
                 {
                     cancellation.Cancel();
                     return CreateResult(
@@ -333,37 +339,266 @@ public sealed class HeadlessCampaignSessionTests
         Assert.Contains("cannot be combined", conflictError);
     }
 
+    [Fact]
+    public void SessionCliParsesIndependentLevelRangeBoundaries()
+    {
+        Assert.True(HeadlessCampaignSessionCli.TryParse(
+            [
+                "--headless-campaign-runner",
+                "--starting-level", "17",
+                "--ending-level", "32"
+            ],
+            out HeadlessCampaignSessionOptions range, out string? rangeError));
+        Assert.Null(rangeError);
+        Assert.Equal(17, range.StartingLevel);
+        Assert.Equal(32, range.EndingLevel);
+
+        Assert.True(HeadlessCampaignSessionCli.TryParse(
+            [
+                "--headless-campaign-runner",
+                "--starting-level", "17"
+            ],
+            out HeadlessCampaignSessionOptions startingOnly,
+            out string? startingOnlyError));
+        Assert.Null(startingOnlyError);
+        Assert.Equal(17, startingOnly.StartingLevel);
+        Assert.Equal(96, startingOnly.EndingLevel);
+
+        Assert.True(HeadlessCampaignSessionCli.TryParse(
+            [
+                "--headless-campaign-runner",
+                "--starting-level", "41",
+                "--ending-level", "41"
+            ],
+            out HeadlessCampaignSessionOptions single, out string? singleError));
+        Assert.Null(singleError);
+        Assert.Equal(41, single.StartingLevel);
+        Assert.Equal(41, single.EndingLevel);
+
+        Assert.True(HeadlessCampaignSessionCli.TryParse(
+            [
+                "--headless-campaign-runner",
+                "--ending-level", "99"
+            ],
+            out HeadlessCampaignSessionOptions terminal, out string? terminalError));
+        Assert.Null(terminalError);
+        Assert.Equal(1, terminal.StartingLevel);
+        Assert.Equal(99, terminal.EndingLevel);
+    }
+
+    [Theory]
+    [InlineData("--starting-level", "0")]
+    [InlineData("--starting-level", "100")]
+    [InlineData("--ending-level", "0")]
+    [InlineData("--ending-level", "100")]
+    public void SessionCliRejectsInvalidProductionLevelBoundaries(
+        string option, string value)
+    {
+        Assert.False(HeadlessCampaignSessionCli.TryParse(
+            ["--headless-campaign-runner", option, value],
+            out _, out string? error));
+        Assert.NotNull(error);
+    }
+
+    [Fact]
+    public void SessionCliRejectsDescendingAndConflictingLevelRanges()
+    {
+        Assert.False(HeadlessCampaignSessionCli.TryParse(
+            [
+                "--headless-campaign-runner",
+                "--starting-level", "33",
+                "--ending-level", "32"
+            ],
+            out _, out string? descendingError));
+        Assert.Contains("cannot exceed", descendingError);
+
+        Assert.False(HeadlessCampaignSessionCli.TryParse(
+            [
+                "--headless-campaign-runner",
+                "--level", "17",
+                "--starting-level", "18"
+            ],
+            out _, out string? conflictError));
+        Assert.Contains("mutually exclusive", conflictError);
+    }
+
+    [Fact]
+    public void SessionPassesFreshRangeAndLivesToEverySequentialSeed()
+    {
+        string root = CreateTempDirectory();
+        try
+        {
+            List<(int Seed, int Start, int End, int Lives)> starts = [];
+            HeadlessCampaignSessionRunner runner = new(
+                (seed, start, _, lives, _, _, end, _) =>
+                {
+                    starts.Add((seed, start, end, lives));
+                    return CreateResult(
+                        seed,
+                        startingLevel: start,
+                        endingLevel: end,
+                        startingLives: lives,
+                        finalDisplayedLevel: end);
+                },
+                new TestClock());
+            HeadlessCampaignSessionOptions options = Options(
+                root, seedCount: 3, startingLevel: 17, endingLevel: 32,
+                startingLives: 7);
+
+            HeadlessCampaignSessionRunResult result = runner.Run(options);
+
+            Assert.Equal(
+                [(1235, 17, 32, 7), (1236, 17, 32, 7), (1237, 17, 32, 7)],
+                starts);
+            Assert.Equal(3, result.Summary.CampaignsCompleted);
+            Assert.All(File.ReadAllLines(
+                Path.Combine(result.ResultsDirectory, "campaigns.jsonl")),
+                line =>
+                {
+                    using JsonDocument document = JsonDocument.Parse(line);
+                    Assert.Equal(
+                        17,
+                        document.RootElement.GetProperty("startingLevel").GetInt32());
+                    Assert.Equal(
+                        32,
+                        document.RootElement.GetProperty("endingLevel").GetInt32());
+                    Assert.Equal(
+                        7,
+                        document.RootElement.GetProperty("startingLives").GetInt32());
+                });
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void GracefulStopCompletesCurrentCampaignAndPreventsNextCampaign()
+    {
+        string root = CreateTempDirectory();
+        try
+        {
+            TestStopRequest stopRequest = new();
+            int attempts = 0;
+            List<string> progress = [];
+            HeadlessCampaignSessionRunner runner = new(
+                (seed, _, _, _, _, _, _, pollStopRequest) =>
+                {
+                    attempts++;
+                    stopRequest.RequestStop();
+                    pollStopRequest();
+                    stopRequest.RequestStop();
+                    pollStopRequest();
+                    return CreateResult(seed);
+                },
+                new TestClock(),
+                stopRequest);
+
+            HeadlessCampaignSessionRunResult result = runner.Run(
+                Options(root, seedCount: 10), progress: progress.Add);
+
+            Assert.Equal(1, attempts);
+            Assert.Equal(
+                HeadlessCampaignSessionStopReason.GracefulStopRequested,
+                result.Summary.CompletionStatus);
+            Assert.Equal(1, result.Summary.CampaignsCompleted);
+            Assert.Single(File.ReadAllLines(
+                Path.Combine(result.ResultsDirectory, "campaigns.jsonl")));
+            using JsonDocument summary = JsonDocument.Parse(File.ReadAllText(
+                Path.Combine(result.ResultsDirectory, "summary.json")));
+            Assert.Equal(
+                "GracefulStopRequested",
+                summary.RootElement.GetProperty("completionStatus").GetString());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ConsoleStopRequestIsIdempotentAndIgnoresOtherKeys()
+    {
+        Queue<ConsoleKeyInfo> keys = new(
+        [
+            new('x', ConsoleKey.X, false, false, false),
+            new('q', ConsoleKey.Q, false, false, false),
+            new('q', ConsoleKey.Q, false, false, false)
+        ]);
+        using StringWriter output = new();
+        ConsoleHeadlessCampaignSessionStopRequest stopRequest = new(
+            output,
+            () => keys.Count > 0,
+            () => keys.Dequeue());
+
+        stopRequest.Poll();
+        stopRequest.Poll();
+        stopRequest.Poll();
+
+        Assert.True(stopRequest.IsStopRequested);
+        Assert.Single(output.ToString().Split(
+            Environment.NewLine,
+            StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Fact]
+    public void ConsoleStopRequestHandlesUnavailableInputWithoutBlocking()
+    {
+        using StringWriter output = new();
+        ConsoleHeadlessCampaignSessionStopRequest stopRequest = new(
+            output,
+            () => throw new InvalidOperationException("no console"),
+            () => throw new InvalidOperationException("unreachable"));
+
+        stopRequest.Poll();
+        stopRequest.Poll();
+
+        Assert.False(stopRequest.IsStopRequested);
+        Assert.Equal(string.Empty, output.ToString());
+    }
+
     private static HeadlessCampaignSessionOptions Options(
         string root,
         int? seedCount = 1,
-        TimeSpan? sessionDuration = null) =>
+        TimeSpan? sessionDuration = null,
+        int startingLevel = 1,
+        int endingLevel = 96,
+        int startingLives = 3) =>
         new(
             1235,
             seedCount,
-            1,
-            3,
+            startingLevel,
+            startingLives,
             sessionDuration ?? TimeSpan.FromMinutes(10),
             TimeSpan.FromMinutes(5),
-            root);
+            root,
+            EndingLevel: endingLevel);
 
     private static HeadlessAdaptiveCampaignRunResult CreateResult(
         int seed,
         HeadlessAdaptiveCampaignStopReason outcome =
             HeadlessAdaptiveCampaignStopReason.CompletedThroughTerminalLevel,
-        IReadOnlyList<AdaptivePlayerDeathEvent>? deaths = null) =>
+        IReadOnlyList<AdaptivePlayerDeathEvent>? deaths = null,
+        int startingLevel = 1,
+        int endingLevel = 96,
+        int startingLives = 3,
+        int? finalDisplayedLevel = null) =>
         new(
             seed,
-            1,
+            startingLevel,
             outcome,
             1_000,
             1_000 * TempestGame.SimulationStepSeconds,
             TimeSpan.FromSeconds(1),
-            99,
-            99,
+            finalDisplayedLevel ?? endingLevel,
+            finalDisplayedLevel ?? endingLevel,
             50_000,
-            3,
+            startingLives,
             deaths ?? [],
-            new AdaptiveOffensivePlayerPolicy());
+            new AdaptiveOffensivePlayerPolicy(),
+            startingLives,
+            endingLevel);
 
     private static AdaptivePlayerDeathEvent CreateDeath(
         int seed,
@@ -454,6 +689,18 @@ public sealed class HeadlessCampaignSessionTests
         {
             Elapsed += duration;
             UtcNow += duration;
+        }
+    }
+
+    private sealed class TestStopRequest :
+        IHeadlessCampaignSessionStopRequest
+    {
+        public bool IsStopRequested { get; private set; }
+
+        public void RequestStop() => IsStopRequested = true;
+
+        public void Poll()
+        {
         }
     }
 }

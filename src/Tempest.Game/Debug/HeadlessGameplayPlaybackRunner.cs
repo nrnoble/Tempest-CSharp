@@ -32,8 +32,8 @@ public sealed class HeadlessGameplayPlaybackRunner
 	{
 		ArgumentNullException.ThrowIfNull(recording);
 		// The production simulation still emits semantic audio events; headless playback discards them.
-		session = new GameplayPlaybackSession(recording.StartupConfiguration,
-			recording.Replay, SilentAudioEvents.Instance);
+		session = GameplayPlaybackSession.FromRecording(
+			recording, SilentAudioEvents.Instance);
 	}
 
 	public HeadlessGameplayPlaybackRunner(string recordingPath)

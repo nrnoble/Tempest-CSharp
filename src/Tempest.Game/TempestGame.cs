@@ -248,6 +248,7 @@ public sealed class TempestGame
         Array.Empty<PlayerShotProjectileInterceptionDiagnostic>();
     public bool NaturalProgressionEnabled => naturalProgressionEnabled;
     public int? TerminalDisplayedLevel => terminalDisplayedLevel;
+    internal int SimulationUpdate => simulationUpdate;
     public LevelApproach? CurrentApproach { get; private set; }
     public TransitionStarfield? CurrentTransitionStarfield { get; private set; }
     public bool HurryUp { get; private set; }
@@ -849,7 +850,8 @@ public sealed class TempestGame
 
     public TempestGame(GameplayStartupConfiguration startupConfiguration,
         IAudioEvents? audioEvents = null,
-        bool invincible = false)
+        bool invincible = false,
+        int? terminalDisplayedLevel = null)
         : this(random: CreateStartupRandom(startupConfiguration),
             startingLives: startupConfiguration.StartingLives,
             audioEvents: audioEvents,
@@ -868,13 +870,18 @@ public sealed class TempestGame
                 startupConfiguration.Level14EnemyShotHoldoffUpdates,
             enemyFiringOpportunityHz:
                 startupConfiguration.EnemyFiringOpportunityHz,
-            bonusLifeInterval: startupConfiguration.BonusLifeInterval)
+            bonusLifeInterval: startupConfiguration.BonusLifeInterval,
+            terminalDisplayedLevel: terminalDisplayedLevel)
     {
     }
 
-    internal void SetAudioEvents(IAudioEvents audioEvents) =>
+    internal void SetAudioEvents(IAudioEvents audioEvents)
+    {
         this.audioEvents = audioEvents ??
             throw new ArgumentNullException(nameof(audioEvents));
+        // Rebind presentation-dependent audio preparation without replaying historical events.
+        ConfigurePulsarAudioForCurrentLevel();
+    }
 
     internal void EnableEnemyActorTelemetryCapture()
     {

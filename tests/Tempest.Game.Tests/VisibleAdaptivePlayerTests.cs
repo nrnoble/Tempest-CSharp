@@ -20,7 +20,7 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             new(4225, SilentAudioEvents.Instance);
 
         Assert.Equal(1, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
-        Assert.Equal(20, controller.Game.Player.Lives);
+        Assert.Equal(3, controller.Game.Player.Lives);
         Assert.False(controller.Game.Invincible);
         Assert.Null(controller.Game.TerminalDisplayedLevel);
         Assert.Equal(VisibleAdaptiveRunOutcome.Running, controller.Outcome);
@@ -35,7 +35,7 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
 
         Assert.Equal(6, controller.StartingLevel);
         Assert.Equal(6, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
-        Assert.Equal(20, controller.Game.Player.Lives);
+        Assert.Equal(3, controller.Game.Player.Lives);
         Assert.False(controller.Game.Invincible);
         Assert.Null(controller.Game.TerminalDisplayedLevel);
         Assert.True(controller.Game.NaturalProgressionEnabled);
@@ -71,6 +71,27 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
             controller.Outcome);
         Assert.Equal(99, controller.Game.TerminalDisplayedLevel);
         Assert.Equal(LevelState.Complete, controller.Game.State);
+        Assert.Equal(
+            VisibleAdaptivePlayerController.MaximumTicksPerLevel,
+            controller.MaximumTicksForRun);
+    }
+
+    [Fact]
+    public void BoundedHeadlessModeCompletesAtConfiguredEndingLevel()
+    {
+        VisibleAdaptivePlayerController controller =
+            new(4225, SilentAudioEvents.Instance, startingLevel: 17,
+                boundedCampaign: true, endingLevel: 17);
+
+        CompleteCurrentLevel(controller);
+
+        Assert.Equal(17, controller.StartingLevel);
+        Assert.Equal(17, controller.EndingLevel);
+        Assert.Equal(
+            VisibleAdaptiveRunOutcome.CompletedThroughTerminalLevel,
+            controller.Outcome);
+        Assert.Equal(17, controller.Game.TerminalDisplayedLevel);
+        Assert.Equal(17, controller.Game.CurrentLevel.Configuration.DisplayedLevel);
         Assert.Equal(
             VisibleAdaptivePlayerController.MaximumTicksPerLevel,
             controller.MaximumTicksForRun);
