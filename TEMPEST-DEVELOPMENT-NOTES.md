@@ -3114,6 +3114,38 @@ UI, replay editing, automated visual assertions, replay compatibility or
 migration infrastructure, curated long-term playback assets, and other
 advanced replay features remain deferred until there is a concrete future need.
 
+### Silent offline playback-to-MP4 export (manually accepted)
+
+`--export-playback-video <recording> [output.mp4]` is an accepted
+**DEVELOPMENT / TESTING UTILITY** for converting a deterministic gameplay
+recording into reviewable video. This is a **PROJECT DECISION**, not arcade
+behavior evidence, and it does not change simulation, gameplay, recording,
+playback controls, or adaptive Test Player behavior.
+
+The exporter restores the existing production playback session, advances
+exactly one fixed simulation tick per output frame, and renders the resulting
+normal gameplay and HUD through the production `VectorRenderer` in a hidden
+Raylib graphics context. It writes the centered 960x1280 portrait viewport at
+60 FPS and excludes development diagnostics outside that viewport. Conversion
+is not host-paced to real time. The resulting MP4 is silent H.264/YUV420p.
+
+FFmpeg is an external runtime dependency resolved from `PATH` or supplied as a
+full path through `--ffmpeg-path`. The project does not install, download, or
+redistribute it, and validates the selected executable's `libx264` support.
+Incomplete temporary output is removed on failure or cancellation.
+
+An omitted output path uses the recording directory and base name, replacing
+`.json` with `.mp4`. The exporter selects the first available base,
+`-2`, `-3`, and subsequent name; existing files are preserved. Concurrent
+automatic exports reserve distinct destinations safely. Explicit output paths
+remain supported and retain no-overwrite protection.
+
+**MANUALLY ACCEPTED BY NEAL (2026-12-27):** MP4 appearance, output size,
+conversion time, automatic filename generation, and preservation of existing
+MP4 files through numeric suffixes all passed. Synchronized audio, direct live
+gameplay recording, and replacement of FFmpeg with a native or integrated
+encoder remain intentionally deferred.
+
 ## Self-describing production recording format v2 (manually accepted)
 
 The file-recording extension preserves the manually accepted Level 1

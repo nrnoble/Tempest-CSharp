@@ -53,6 +53,7 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "  --reproduce-level N with --visible-test-player reconstructs the original campaign headlessly and opens paused at Level N's approach boundary; use --level N, --lives N and --test-player-seed N for the original start.\n" +
         "  --headless-campaign-runner runs sequential seeded campaigns without rendering or audio; default Levels 1-96, with optional --starting-level N, --ending-level N, --session-duration 5m, --starting-seed N, --seed-count N, and --output-directory <path>; press Q to stop after the current campaign; add --record-campaign-failures for visible replays.\n" +
         "  --record-gameplay <file> may record the visible Test Player's executed adaptive inputs.\n" +
+        "  --export-playback-video <recording> [output.mp4] converts a deterministic recording to a silent 960x1280 H.264 video; omitting output uses a non-conflicting MP4 beside the recording; optional --ffmpeg-path <full-path-to-ffmpeg.exe>.\n" +
         "  --speed <0.25..4.0> adjusts visible playback pacing without changing fixed simulation ticks.\n" +
         "  --test-player-seed <N> sets the visible adaptive player RNG seed (decimal integer 0..2147483647); default 4225.\n" +
         "  --invincible enables the DEVELOPMENT-ONLY global Blaster diagnostic; enemy threats remain active but cannot destroy the Blaster.\n" +
@@ -85,6 +86,27 @@ if (args.Contains("--help", StringComparer.Ordinal))
         "See README.md for other development options.\n" +
         "  --background-opacity <0..1> changes only the black background transparency for manual overlay calibration; it does not fade vectors or load/align a reference image (default 1).");
     return 0;
+}
+
+if (PlaybackVideoExportCli.IsRequested(args))
+{
+    using CancellationTokenSource exportCancellation = new();
+    ConsoleCancelEventHandler cancellationHandler = (_, eventArgs) =>
+    {
+        eventArgs.Cancel = true;
+        exportCancellation.Cancel();
+    };
+    Console.CancelKeyPress += cancellationHandler;
+    try
+    {
+        return PlaybackVideoExportCli.Run(
+            args, Console.Out, Console.Error,
+            cancellationToken: exportCancellation.Token);
+    }
+    finally
+    {
+        Console.CancelKeyPress -= cancellationHandler;
+    }
 }
 
 bool attractModeEnabled = ApplicationStartupPolicy.UsesAttractMode(args);

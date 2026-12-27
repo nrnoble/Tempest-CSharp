@@ -691,10 +691,26 @@ public sealed class VectorRenderer
 		Action? beforeEndDrawing = null,
 		PresentationMode presentationMode = PresentationMode.ExperimentalPortrait)
 	{
-		if (atariPresentationEnabled && presentationMode != PresentationMode.ExperimentalPortrait)
-			throw new InvalidOperationException("The Atari presentation candidate is portrait-only.");
-		bool experimentalPortrait = presentationMode == PresentationMode.ExperimentalPortrait;
+		ValidatePresentationMode(presentationMode);
 		Raylib.BeginDrawing();
+		try
+		{
+			DrawContent(playbackStatus, presentationMode);
+			// Capture uses the completed back buffer before EndDrawing presents it.
+			beforeEndDrawing?.Invoke();
+		}
+		finally
+		{
+			Raylib.EndDrawing();
+		}
+	}
+
+	internal void DrawContent(
+		PlaybackOverlayStatus? playbackStatus = null,
+		PresentationMode presentationMode = PresentationMode.ExperimentalPortrait)
+	{
+		ValidatePresentationMode(presentationMode);
+		bool experimentalPortrait = presentationMode == PresentationMode.ExperimentalPortrait;
 		Raylib.ClearBackground(backgroundClearColor);
 		if (experimentalPortrait)
 			Raylib.BeginScissorMode(
@@ -721,8 +737,6 @@ public sealed class VectorRenderer
 				DrawPortraitViewportBorder((rectangle, thickness, color) =>
 					Raylib.DrawRectangleLinesEx(rectangle, thickness, color));
 			}
-			beforeEndDrawing?.Invoke();
-			Raylib.EndDrawing();
 			return;
 		}
 
@@ -807,9 +821,16 @@ public sealed class VectorRenderer
 			DrawPortraitViewportBorder((rectangle, thickness, color) =>
 				Raylib.DrawRectangleLinesEx(rectangle, thickness, color));
 		}
-		// Raylib reads the completed back buffer here; EndDrawing swaps it for presentation.
-		beforeEndDrawing?.Invoke();
-		Raylib.EndDrawing();
+	}
+
+	private void ValidatePresentationMode(PresentationMode presentationMode)
+	{
+		if (atariPresentationEnabled &&
+			presentationMode != PresentationMode.ExperimentalPortrait)
+		{
+			throw new InvalidOperationException(
+				"The Atari presentation candidate is portrait-only.");
+		}
 	}
 
 	public void DrawDevelopmentPortraitCalibrationGuides(

@@ -234,6 +234,54 @@ adaptive controller's executed, production-gated inputs. The explicit recording
 file path is required. Normal quit and Game Over finalize the recording, and
 ordinary playback reproduces the recorded deterministic input sequence.
 
+## Silent offline playback video export
+
+An existing deterministic gameplay recording can be converted to a silent MP4
+without opening the interactive game window or pacing conversion in real time:
+
+### Default naming
+
+```powershell
+dotnet run --project src\Tempest.Game -- --export-playback-video "Temp\GameplayRecordings\adaptive level65.json"
+```
+
+When the output argument is omitted, the exporter replaces the recording's
+final `.json` extension with `.mp4` in the same directory. Existing completed
+files are never overwritten: the first available numeric suffix is used, in
+the order `recording.mp4`, `recording-2.mp4`, `recording-3.mp4`, and so on.
+
+### Explicit naming
+
+```powershell
+dotnet run --project src\Tempest.Game -- --export-playback-video "recording.json" "output.mp4"
+```
+
+An explicit output path is used exactly as provided. If that destination
+already exists, export fails instead of appending a suffix or overwriting it.
+
+FFmpeg is resolved as `ffmpeg.exe` through `PATH`. To select an explicit
+executable instead, provide its full path:
+
+```powershell
+dotnet run --project src\Tempest.Game -- --export-playback-video "Temp\GameplayRecordings\adaptive-level65.json" --ffmpeg-path "C:\Tools\ffmpeg\bin\ffmpeg.exe"
+```
+
+The exporter replays every recorded fixed simulation tick, renders the accepted
+normal gameplay and HUD into a hidden Raylib render texture, and streams the
+centered 960x1280 portrait crop directly to FFmpeg. Output is H.264 in a standard
+MP4 container, YUV420p, 960x1280, 3:4, and 60 FPS. Development diagnostics,
+playback controls, and audio are not included. The input recording and existing
+playback format are unchanged.
+
+Conversion runs as fast as simulation, GPU readback, and software encoding
+permit; it is not artificially limited to real time and does not claim a speed
+target. Progress and final throughput measurements are printed. Startup checks
+verify the selected FFmpeg executable and its `libx264` encoder. Missing or
+incompatible FFmpeg, invalid recordings or paths, existing outputs, encoder
+failures, cancellation, and nonzero FFmpeg exits are reported as failures.
+Incomplete temporary output is removed, and the requested MP4 is finalized only
+after FFmpeg exits successfully.
+
 This development mode cannot be combined with `--start-level`, playback,
 scenario, or invincibility selectors. Headless automated validation uses the
 same policy and `--lives N` option but retains explicit tick/process limits and

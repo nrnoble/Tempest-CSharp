@@ -1699,6 +1699,7 @@ These controls are test conveniences, not arcade level-selection or composition:
 | `--spinner-sensitivity <multiplier>` | **DEVELOPMENT / DIAGNOSTIC / MANUAL-CALIBRATION PROJECT FEATURE:** scales only live horizontal mouse/spinner delta; default 1.0, range 0.1–4.0 inclusive. Recorded input is scaled before recording; playback and input-diagnostic modes reject this option. |
 | `--record-gameplay <file>` | Records effective per-tick input for ordinary production gameplay; new files use strict format version 2 and can include `--level`, `--start-level`, `--lives`, `--rim-speed`, `--level7-spiker-speed`, and live `--spinner-sensitivity`. |
 | `--playback-file <file>` | Restores production startup identity and seed from a version-1 or version-2 recording; rejects direct-start selectors and simulation overrides. |
+| `--export-playback-video <recording> [output.mp4]` | **ACCEPTED DEVELOPMENT / TESTING UTILITY:** deterministically exports silent 960x1280 H.264/YUV420p video at 60 FPS through a hidden Raylib production-renderer context and external FFmpeg. Omitted output uses a same-directory, non-conflicting MP4 name. |
 
 For production starts, both direct-start selectors create a fresh game at the
 requested level and continue through the same production progression; both
@@ -1860,6 +1861,31 @@ in the recording, and normal live-input handoff when recorded input ended. He
 reported no problems. This is manual acceptance of the C# behavior, not new
 arcade evidence. Malformed-file cases and every automated edge case were not
 manually verified.
+
+### Silent offline playback-to-MP4 export — manually accepted
+
+**PROJECT DECISION — ACCEPTED DEVELOPMENT / TESTING UTILITY.** A supported
+deterministic recording can be exported without opening interactive gameplay.
+The exporter uses the existing `GameplayPlaybackSession`, advances one
+production simulation tick for every 60 FPS output frame, and supplies no
+real-time pacing delay. The normal gameplay and HUD are drawn through the
+production `VectorRenderer` in a hidden Raylib context. Only the centered
+960x1280 portrait viewport is exported; development diagnostics outside it
+are excluded.
+
+Output is silent H.264/YUV420p MP4. FFmpeg is an external dependency selected
+from `PATH` or by a full `--ffmpeg-path`; it is not installed or redistributed
+by the project. When an explicit output is supplied, existing destinations
+remain protected from overwrite. When it is omitted, `.json` becomes `.mp4` in
+the recording directory and the first available base, `-2`, `-3`, and later
+numeric suffix is reserved safely. The recording and existing playback format
+are unchanged.
+
+**NEAL MANUAL ACCEPTANCE — PASS (2026-12-27):** Neal verified the MP4 video
+appearance, acceptable output size and conversion time, automatic filename
+generation, and preservation of existing MP4 files by suffix selection.
+Synchronized MP4 audio, direct live gameplay recording, and replacing FFmpeg
+with a native or fully integrated encoder are intentionally deferred.
 
 Playback speed, backward stepping, rewind, automatic looping, playback
 start/end frame, true seeking, snapshots, deterministic state signatures, a
