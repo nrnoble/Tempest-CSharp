@@ -3873,6 +3873,46 @@ investigation remains deferred; it must not be conflated with or used to
 silently retune this accepted uniform enlargement or individual level
 geometry.
 
+## Borderless fullscreen and mouse release — manually accepted (2026-12-27)
+
+**NEAL MANUAL ACCEPTANCE — PASS:** F3 produces an excellent proportional
+borderless fullscreen presentation with normal gameplay, and a second F3 press
+restores the original windowed presentation. F4 makes the cursor visible and
+usable outside Tempest; returning focus restores hidden, confined mouse
+capture, and normal Blaster movement resumes without an unintended transition
+delta.
+
+**PROJECT DECISION — F3 DISPLAY BEHAVIOR:** F3 uses borderless windowed mode,
+not exclusive fullscreen. The active host uniformly fits the complete 3:4
+portrait presentation and centers any letterbox/pillarbox margins, preserving
+tube/HUD geometry and aspect ratio. The original window size and position are
+saved and restored.
+
+**PROJECT DECISION — F4 INPUT BEHAVIOR:** F4 explicitly releases mouse capture
+while focused. Repeated F4 presses are inert while released. The first
+focus-return transition recaptures the mouse; an in-window left click can also
+recapture deliberately. Recapture consumes stale mouse movement and suppresses
+the first delta and held-input effects so no unintended Blaster movement,
+shot, or menu selection occurs.
+
+**PROJECT TRANSLATION / IMPLEMENTATION:** `VisibleHostLayout` derives all
+visible cameras and portrait scissors from one aspect-preserving fit.
+`VisibleWindowController` owns F3 restoration. `MouseCaptureController`
+recaptures through Raylib `DisableCursor()` alone because that selects the
+hidden and confined native cursor mode; `HideCursor()` is deliberately not
+called after it.
+
+**AUTOMATED EVIDENCE:** Focused regression tests protect accepted-layout
+equivalence, responsive geometry, bounded restoration, F4 visibility and
+idempotence, focus-based capture, click recapture, and transition delta/control
+suppression. These are mechanical contracts; Neal's 2026-12-27 gameplay
+acceptance establishes usability and presentation acceptance.
+
+This window/input behavior is a modern project decision and implementation
+translation, not Atari arcade-verified behavior. It does not alter gameplay
+simulation, deterministic recording/playback, level behavior, or accepted
+windowed geometry.
+
 ## Atari vector gameplay HUD — manually accepted (2026-11-20)
 
 **NEAL MANUAL ACCEPTANCE — PASS:** Neal manually accepted the Atari-presentation

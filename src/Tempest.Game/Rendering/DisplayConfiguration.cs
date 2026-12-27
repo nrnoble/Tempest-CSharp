@@ -11,6 +11,8 @@ public enum PresentationMode
 
 public static class DisplayConfiguration
 {
+	public static readonly VisibleHostLayout AcceptedVisibleHostLayout =
+		VisibleHostLayout.Create(WindowWidth, WindowHeight);
 	public const int LogicalWidth = 800;
 	public const int LogicalHeight = 600;
 	public const int WindowWidth = 1600;

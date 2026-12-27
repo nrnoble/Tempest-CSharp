@@ -6,7 +6,10 @@ namespace Tempest.Game.AttractMode;
 
 public interface IAttractTitleRenderer : IDisposable
 {
-	void Draw(int elapsedTicks, Action? beforeEndDrawing = null);
+	void Draw(
+		int elapsedTicks,
+		Action? beforeEndDrawing = null,
+		VisibleHostLayout? visibleHostLayout = null);
 }
 
 public static class AttractGameplayHudVector
@@ -39,19 +42,23 @@ public static class AttractGameplayHudVector
 		return lines.AsReadOnly();
 	}
 
-	public static void Draw(PresentationMode presentationMode)
+	public static void Draw(
+		PresentationMode presentationMode,
+		VisibleHostLayout? visibleHostLayout = null)
 	{
+		VisibleHostLayout layout =
+			visibleHostLayout ?? DisplayConfiguration.AcceptedVisibleHostLayout;
 		bool portrait =
 			presentationMode == PresentationMode.ExperimentalPortrait;
 		if (portrait)
 			Raylib.BeginScissorMode(
-				DisplayConfiguration.PortraitViewportLeft,
-				0,
-				DisplayConfiguration.PortraitViewportWidth,
-				DisplayConfiguration.PortraitViewportHeight);
+				layout.PortraitViewportLeft,
+				layout.PortraitViewportTop,
+				layout.PortraitViewportWidth,
+				layout.PortraitViewportHeight);
 		Raylib.BeginMode2D(portrait
-			? DisplayConfiguration.ExperimentalPortraitHudCamera
-			: DisplayConfiguration.PresentationCamera);
+			? layout.PortraitHudCamera
+			: layout.LegacyCamera);
 		foreach (AtariHudLine line in RenderPressStart(presentationMode))
 			Raylib.DrawLineV(line.Start, line.End, line.Color);
 		Raylib.EndMode2D();

@@ -1008,6 +1008,8 @@ try
         }
     }
     InputSystem input = new();
+    VisibleWindowController visibleWindowController = new();
+    MouseCaptureController mouseCaptureController = new();
     bool leaderboardFlowEnabled =
         playback is null &&
         recording is null &&
@@ -1076,6 +1078,9 @@ try
             ? null
             : () => leaderboardPostGame.Current.TopEntry);
     renderer.SetGameplaySpeedPercent(speedController.Options.DisplayPercentage);
+    VisibleHostLayout visibleHostLayout = VisibleHostLayout.Create(
+        Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+    renderer.SetVisibleHostLayout(visibleHostLayout);
     PlaybackScreenshotCapture screenshotCapture = new(
         ApplicationPaths.Current, Raylib.TakeScreenshot, Console.Out, Console.Error);
     PlaybackScreenshotKeyDiagnostic? screenshotKeyDiagnostic =
@@ -1094,6 +1099,66 @@ try
 
     while (true)
     {
+        VisibleWindowControlInput visibleWindowControls =
+            input.ReadVisibleWindowControls();
+        bool windowFocused = Raylib.IsWindowFocused();
+        MouseCaptureTransition mouseCaptureTransition =
+            mouseCaptureController.Observe(
+                windowFocused,
+                visibleWindowControls.MouseReleasePressed,
+                visibleWindowControls.MouseRecaptureClicked);
+        input.ObserveWindowInputState(
+            windowFocused,
+            mouseCaptureController.IsCaptured,
+            mouseCaptureTransition.Action != MouseCaptureAction.None ||
+                mouseCaptureTransition.FocusChanged,
+            mouseCaptureTransition.ResetHeldInput);
+
+        var windowPosition = Raylib.GetWindowPosition();
+        WindowGeometry currentWindowGeometry = new(
+            Raylib.GetScreenWidth(),
+            Raylib.GetScreenHeight(),
+            (int)windowPosition.X,
+            (int)windowPosition.Y,
+            Raylib.GetCurrentMonitor());
+        VisibleWindowTransition windowTransition =
+            visibleWindowController.ObserveToggle(
+                visibleWindowControls.BorderlessFullscreenTogglePressed,
+                windowFocused,
+                currentWindowGeometry);
+        if (windowTransition.Action == VisibleWindowAction.EnterBorderlessFullscreen)
+            Raylib.ToggleBorderlessWindowed();
+        else if (windowTransition.Action == VisibleWindowAction.RestoreWindowedGeometry)
+        {
+            WindowGeometry saved = windowTransition.Geometry!.Value;
+            Raylib.ToggleBorderlessWindowed();
+            Raylib.SetWindowSize(saved.Width, saved.Height);
+            Raylib.SetWindowPosition(saved.X, saved.Y);
+        }
+        else
+        {
+            // Raylib/GLFW may apply a borderless transition over a frame boundary.
+            VisibleWindowTransition pendingRestoration =
+                visibleWindowController.ObserveRestoration(currentWindowGeometry);
+            if (pendingRestoration.Action ==
+                VisibleWindowAction.RestoreWindowedGeometry)
+            {
+                WindowGeometry saved = pendingRestoration.Geometry!.Value;
+                Raylib.SetWindowSize(saved.Width, saved.Height);
+                Raylib.SetWindowPosition(saved.X, saved.Y);
+            }
+        }
+
+        int visibleHostWidth = Raylib.GetScreenWidth();
+        int visibleHostHeight = Raylib.GetScreenHeight();
+        if (visibleHostLayout.HostWidth != visibleHostWidth ||
+            visibleHostLayout.HostHeight != visibleHostHeight)
+        {
+            visibleHostLayout = VisibleHostLayout.Create(
+                visibleHostWidth, visibleHostHeight);
+            renderer.SetVisibleHostLayout(visibleHostLayout);
+        }
+
         bool enterReservedForLeaderboard =
             attractFlow?.IsEnteringInitials == true ||
             leaderboardPostGame?.IsEnteringInitials == true;
@@ -1284,7 +1349,8 @@ try
             {
                 gameplayHudOverlayAfterRender = () =>
                 {
-                    AttractGameplayHudVector.Draw(presentationMode);
+                    AttractGameplayHudVector.Draw(
+                        presentationMode, visibleHostLayout);
                     attractScreenshotCaptureAfterRender?.Invoke();
                 };
             }
@@ -1301,7 +1367,8 @@ try
                     LeaderboardScreenModel screen = attractFlow.IsPlayerPostGame
                         ? attractFlow.PlayerPostGameScreen
                         : attractFlow.AttractLeaderboardScreen;
-                    LeaderboardVectorRenderer.Draw(screen, attractScreenshotCaptureAfterRender);
+                    LeaderboardVectorRenderer.Draw(
+                        screen, attractScreenshotCaptureAfterRender, visibleHostLayout);
                     break;
                 case ApplicationPresentation.Title:
                     (attractTitleRenderer ??
@@ -1309,12 +1376,14 @@ try
                             "The attract title renderer is not available."))
                         .Draw(
                             attractFlow.PhaseElapsedTicks,
-                            attractScreenshotCaptureAfterRender);
+                            attractScreenshotCaptureAfterRender,
+                            visibleHostLayout);
                     break;
                 case ApplicationPresentation.StartingLevelSelection:
                     StartingLevelSelectionVectorRenderer.Draw(
                         attractFlow.StartingLevelSelection,
-                        attractScreenshotCaptureAfterRender);
+                        attractScreenshotCaptureAfterRender,
+                        visibleHostLayout);
                     break;
                 default:
                     throw new InvalidOperationException(
@@ -1549,7 +1618,8 @@ try
         if (leaderboardPostGame?.IsActive == true)
             LeaderboardVectorRenderer.Draw(
                 leaderboardPostGame.Screen,
-                screenshotCaptureAfterRender);
+                screenshotCaptureAfterRender,
+                visibleHostLayout);
         else
             renderer.Draw(
                 overlayStatus,

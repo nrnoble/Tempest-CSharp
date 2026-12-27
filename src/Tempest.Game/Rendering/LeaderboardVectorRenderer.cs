@@ -151,16 +151,19 @@ public static class LeaderboardVectorRenderer
 
     public static void Draw(
         LeaderboardScreenModel model,
-        Action? beforeEndDrawing = null)
+        Action? beforeEndDrawing = null,
+        VisibleHostLayout? visibleHostLayout = null)
     {
+        VisibleHostLayout layout =
+            visibleHostLayout ?? DisplayConfiguration.AcceptedVisibleHostLayout;
         Raylib.BeginDrawing();
         Raylib.ClearBackground(Color.Black);
         Raylib.BeginScissorMode(
-            DisplayConfiguration.PortraitViewportLeft,
-            0,
-            DisplayConfiguration.PortraitViewportWidth,
-            DisplayConfiguration.PortraitViewportHeight);
-        Raylib.BeginMode2D(DisplayConfiguration.ExperimentalPortraitHudCamera);
+            layout.PortraitViewportLeft,
+            layout.PortraitViewportTop,
+            layout.PortraitViewportWidth,
+            layout.PortraitViewportHeight);
+        Raylib.BeginMode2D(layout.PortraitHudCamera);
         foreach (LeaderboardVectorLine line in Render(model))
             Raylib.DrawLineV(line.Start, line.End, line.Color);
         Raylib.EndMode2D();

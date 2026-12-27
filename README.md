@@ -110,35 +110,31 @@ production-ledger reconstruction. Hatching converts an Egg without changing
 the remaining-enemy count.
 The HUD's ACTIVE counter includes active Eggs and active enemies.
 
-Tests run headlessly without initializing a Raylib window. Visual appearance,
-spinner feel and cursor capture still require manual gameplay testing.
+Tests run headlessly without initializing a Raylib window. Visual appearance
+and spinner feel outside the accepted controls still require manual gameplay
+testing.
 
-## Windowed presentation candidate
+## Window and display presentation
 
-The logical gameplay/projection canvas remains 800 x 600. The window requests
-a 1280 x 960 client area, and one Raylib Camera2D zoom of 1.6 scales the entire
-scene, vectors, HUD and text uniformly. Model geometry, logical drawing
-coordinates, gameplay projection (K = 70, ZOffset = 5), simulation and input
-behavior remain unchanged. The input diagnostic uses the same presentation.
-This is a **PROJECT DECISION candidate**, not yet manually accepted; the
-original cabinet monitor orientation does not imply a portrait conversion.
-Fullscreen is not implemented or required for this milestone.
+The accepted windowed client area is 1600 x 1280 with a centered 960 x 1280
+portrait viewport. F3 enters borderless fullscreen and uniformly fits the
+complete portrait presentation to the active host, preserving gameplay
+geometry, HUD proportions, and aspect ratio. Pressing F3 again restores the
+original window size and position. This is accepted project-selected window
+behavior, not an Atari arcade-behavior claim.
 
-On a 1920 x 1080 desktop at 100% scaling, the client area leaves 120 vertical
-pixels for title bar, borders, taskbar and margins. Check the whole window
-against the actual desktop work area, especially with DPI scaling; the target
-has not been reduced to compensate.
+F4 explicitly releases mouse capture and shows the cursor so focus can move to
+other applications. When Tempest regains focus, capture and cursor confinement
+are restored automatically. Capture transitions discard stale mouse delta and
+hold-state input so recapture does not move the Blaster or activate a control
+unintentionally.
 
-Manual acceptance checklist:
-
-- The physical window is substantially larger and comfortable, and the entire
-  window including title bar/borders fits acceptably on the 1080p desktop.
-- Tube proportions match the accepted version, with no cropping.
-- The complete HUD is visible and text positions remain sensible.
-- Spinner response and controller input feel identical; keyboard controls and
-  firing work normally.
-- Level 1, Level 2 square, Level 3 plus and Level 4 geometry look normal.
-- Between-level approaches and the Level 4 exit presentation remain correct.
+Neal manually accepted both controls on 2026-12-27. F3 preserved the normal
+windowed presentation and provided proportional fullscreen scaling with normal
+gameplay. F4 allowed cursor/focus release and restored normal confined Blaster
+control after returning focus. Focused automated tests protect responsive
+layout, exact window restoration, cursor-state transitions, and transition
+input suppression.
 
 ## Controls
 
@@ -155,6 +151,11 @@ Manual acceptance checklist:
   Player. While paused, Right Arrow runs exactly one ordinary simulation tick
   and remains paused. Recorded playback continues to use Space for
   pause/resume and its existing forward/reverse navigation.
+- **Borderless fullscreen:** F3 toggles a borderless, aspect-correct fullscreen
+  presentation. Press F3 again to restore the original window geometry.
+- **Release mouse:** F4 releases mouse capture and shows the cursor. Select
+  another application as needed; returning focus to Tempest restores capture
+  and cursor confinement.
 - **Quit:** Enter, Escape or window close; all use normal application shutdown.
 
 P remains an additive controller-friendly restart alias. Enter is the

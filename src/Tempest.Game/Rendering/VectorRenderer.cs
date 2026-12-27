@@ -178,6 +178,8 @@ public sealed class VectorRenderer
 	private readonly AtariHudCalibrationOptions hudCalibration;
 	private readonly Func<LeaderboardEntry> highScoreProvider;
 	private readonly bool portraitViewportBorderEnabled;
+	private VisibleHostLayout visibleHostLayout =
+		DisplayConfiguration.AcceptedVisibleHostLayout;
 	private readonly ExitZoomFocalCompensation exitZoomFocalCompensation = new();
 	private readonly Func<Vector2, float, Vector2> projectFocalOpeningPoint;
 	private readonly HashSet<int> legacyFallbackLevels = [];
@@ -371,6 +373,11 @@ public sealed class VectorRenderer
 		this.game = game ?? throw new ArgumentNullException(nameof(game));
 		exitZoomFocalCompensation.Reset();
 	}
+
+	public void SetVisibleHostLayout(VisibleHostLayout layout) =>
+		visibleHostLayout = layout;
+
+	public VisibleHostLayout VisibleHostLayout => visibleHostLayout;
 
 	public void SetGameplaySpeedPercent(int percentage)
 	{
@@ -713,12 +720,8 @@ public sealed class VectorRenderer
 		bool experimentalPortrait = presentationMode == PresentationMode.ExperimentalPortrait;
 		Raylib.ClearBackground(backgroundClearColor);
 		if (experimentalPortrait)
-			Raylib.BeginScissorMode(
-				DisplayConfiguration.PortraitViewportLeft,
-				0,
-				DisplayConfiguration.PortraitViewportWidth,
-				DisplayConfiguration.PortraitViewportHeight);
-		Raylib.BeginMode2D(DisplayConfiguration.GetPlayfieldCamera(presentationMode));
+			BeginPortraitScissor(visibleHostLayout);
+		Raylib.BeginMode2D(visibleHostLayout.GetPlayfieldCamera(presentationMode));
 
 		if (game.State == LevelState.GameOverAnimation)
 		{
@@ -839,22 +842,20 @@ public sealed class VectorRenderer
 		ArgumentNullException.ThrowIfNull(drawLine);
 		if (!calibrationGuidesEnabled)
 			return;
-		float left = DisplayConfiguration.PortraitViewportLeft;
-		float right = left + DisplayConfiguration.PortraitViewportWidth - 1;
-		drawLine(new Vector2(left, DevelopmentPortraitGuideTopY),
-			new Vector2(right, DevelopmentPortraitGuideTopY), Color.Yellow);
-		drawLine(new Vector2(left, DevelopmentPortraitGuideBottomY),
-			new Vector2(right, DevelopmentPortraitGuideBottomY), Color.Yellow);
+		float left = visibleHostLayout.PortraitViewport.X;
+		float right = left + visibleHostLayout.PortraitViewport.Width - 1;
+		float topY = visibleHostLayout.ToHostGuideY(DevelopmentPortraitGuideTopY);
+		float bottomY = visibleHostLayout.ToHostGuideY(DevelopmentPortraitGuideBottomY);
+		drawLine(new Vector2(left, topY),
+			new Vector2(right, topY), Color.Yellow);
+		drawLine(new Vector2(left, bottomY),
+			new Vector2(right, bottomY), Color.Yellow);
 	}
 
 	private void DrawPortraitOverlays(PlaybackOverlayStatus? playbackStatus)
 	{
-		Raylib.BeginScissorMode(
-			DisplayConfiguration.PortraitViewportLeft,
-			0,
-			DisplayConfiguration.PortraitViewportWidth,
-			DisplayConfiguration.PortraitViewportHeight);
-		Raylib.BeginMode2D(DisplayConfiguration.ExperimentalPortraitHudCamera);
+		BeginPortraitScissor(visibleHostLayout);
+		Raylib.BeginMode2D(visibleHostLayout.PortraitHudCamera);
 		DrawAvoidSpikesWarning((start, end, color) => Raylib.DrawLineV(start, end, color),
 			new Vector2(DisplayConfiguration.PortraitLogicalWidth / 2f,
 				DisplayConfiguration.PortraitLogicalHeight / 2f));
@@ -884,19 +885,15 @@ public sealed class VectorRenderer
 		if (!portraitViewportBorderEnabled)
 			return;
 		drawRectangleLines(
-			DisplayConfiguration.PortraitViewport,
+			visibleHostLayout.PortraitViewport,
 			DisplayConfiguration.PortraitViewportBorderThickness,
 			PortraitViewportBorderColor);
 	}
 
-	private static void DrawPortraitPlaybackStatus(PlaybackOverlayStatus status)
+	private void DrawPortraitPlaybackStatus(PlaybackOverlayStatus status)
 	{
-		Raylib.BeginScissorMode(
-			DisplayConfiguration.PortraitViewportLeft,
-			0,
-			DisplayConfiguration.PortraitViewportWidth,
-			DisplayConfiguration.PortraitViewportHeight);
-		Raylib.BeginMode2D(DisplayConfiguration.ExperimentalPortraitHudCamera);
+		BeginPortraitScissor(visibleHostLayout);
+		Raylib.BeginMode2D(visibleHostLayout.PortraitHudCamera);
 		DrawPlaybackPausedStatus(status.Boundary, status.DurationTicks,
 			(start, end) => Raylib.DrawLineV(start, end, Color.White),
 			new Vector2(DisplayConfiguration.PortraitLogicalWidth / 2f,
@@ -904,6 +901,13 @@ public sealed class VectorRenderer
 		Raylib.EndMode2D();
 		Raylib.EndScissorMode();
 	}
+
+	private static void BeginPortraitScissor(VisibleHostLayout layout) =>
+		Raylib.BeginScissorMode(
+			layout.PortraitViewportLeft,
+			layout.PortraitViewportTop,
+			layout.PortraitViewportWidth,
+			layout.PortraitViewportHeight);
 
 	public void DrawPlaybackPausedStatus(
 		int boundary, int durationTicks, Action<Vector2, Vector2> drawLine)
@@ -2125,22 +2129,37 @@ public sealed class VectorRenderer
 		return lines;
 	}
 
-	private static void AddHostDiagnosticText(
+	private void AddHostDiagnosticText(
 		List<PresentationTextVectorLine> lines,
 		string text,
 		int y,
 		Color color)
 	{
-		const float preferredScale = 2;
-		float availableWidth = DisplayConfiguration.PortraitViewportLeft -
-			DisplayConfiguration.DevelopmentDiagnosticHostLeft - 1;
+		float preferredScale = 2 * visibleHostLayout.PortraitOutputScale /
+			DisplayConfiguration.PortraitOutputScale;
+		float availableWidth;
+		float left = DisplayConfiguration.DevelopmentDiagnosticHostLeft;
+		float sideMargin = visibleHostLayout.PortraitViewport.X;
+		if (sideMargin > DisplayConfiguration.DevelopmentDiagnosticHostLeft + 1)
+		{
+			availableWidth =
+				sideMargin - DisplayConfiguration.DevelopmentDiagnosticHostLeft - 1;
+		}
+		else
+		{
+			left = visibleHostLayout.PortraitViewport.X +
+				DisplayConfiguration.DevelopmentDiagnosticHostLeft;
+			availableWidth = visibleHostLayout.PortraitViewport.Width -
+				DisplayConfiguration.DevelopmentDiagnosticHostLeft * 2;
+		}
+		availableWidth = MathF.Max(1, availableWidth);
 		float visibleWidth = VectorFont.GetVisibleRight(text);
 		float scale = visibleWidth == 0
 			? preferredScale
 			: MathF.Min(preferredScale, availableWidth / visibleWidth);
 		VectorFont.DrawText(
 			text,
-			new Vector2(DisplayConfiguration.DevelopmentDiagnosticHostLeft, y),
+			new Vector2(left, visibleHostLayout.ToHostGuideY(y)),
 			scale,
 			(start, end) => lines.Add(new(start, end, color, text)));
 	}

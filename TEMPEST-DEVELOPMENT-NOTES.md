@@ -281,9 +281,7 @@ canvas and opens that size directly in windowed mode, with no separate
 presentation upscaling. It defaults to windowed mode and toggles between
 windowed and fullscreen with F12; fullscreen requests an available
 800 x 600 display mode. Incitti remains an engineering reference, not
-authority for this accepted C# host/viewport decision. The fixed C# window
-does not change the 60 Hz simulation or relative mouse/controller input.
-Fullscreen is not currently implemented.
+authority for this accepted C# host/viewport decision.
 
 The original cabinet's vertical vector monitor is not a reason to switch
 this recreation to portrait or alter its established projection/model
@@ -301,6 +299,43 @@ desktop or accept arcade/MAME screenshot-proportion matching, which remains a
 separate milestone. The camera changes drawing only, not raw relative mouse
 deltas, cursor capture, keyboard/controller mappings, or standalone
 diagnostic event logging.
+
+## F3 fullscreen and F4 mouse capture — manually accepted (2026-12-27)
+
+**NEAL MANUAL ACCEPTANCE — PASS:** F3 enters a borderless fullscreen
+presentation with proportional scaling and no observable gameplay regression;
+pressing F3 again restores the accepted windowed presentation. F4 releases the
+cursor for other applications, and focus return restores hidden, confined
+mouse control without unintended Blaster movement.
+
+**PROJECT DECISION — F3:** The visible application uses Raylib borderless
+windowed mode rather than exclusive fullscreen. A responsive host layout
+uniformly fits the complete portrait surface within the active framebuffer,
+center-letterboxes as necessary, and preserves the accepted geometry and
+aspect ratio. The implementation saves and restores the original window width,
+height, and position.
+
+**PROJECT DECISION — F4:** F4 explicitly releases capture and makes the cursor
+visible. The first focus-return transition restores capture and confinement.
+Capture transitions consume stale mouse delta, suppress the next delta and
+held controls, and protect gameplay and menus from unintended movement or
+selection.
+
+**IMPLEMENTATION DETAIL:** Production capture calls Raylib's
+`DisableCursor()` without a following `HideCursor()`: in Raylib 8.1's native
+backend, `DisableCursor()` selects the hidden and confined cursor mode, while
+`HideCursor()` would replace it with hidden-only mode. Release uses
+`EnableCursor()` and `ShowCursor()`.
+
+**AUTOMATED REGRESSION EVIDENCE:** Focused tests cover the exact accepted
+1600 x 1280 layout, responsive aspect-preserving fits, F3 geometry restoration,
+F4 visibility/idempotence, focus transitions, deferred recapture, capture-only
+native mode selection, click recapture, and held-input/delta suppression.
+These tests prove mechanical contracts, not desktop perceptual fidelity.
+
+This is project-selected window and input usability behavior. It is not Atari
+arcade-verified behavior, and it does not change simulation, recording,
+playback, level progression, or MP4 presentation dimensions.
 
 ## Player Controls
 

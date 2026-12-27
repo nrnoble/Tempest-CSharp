@@ -240,17 +240,22 @@ public sealed class AttractTitleVectorRenderer : IAttractTitleRenderer
 		return lines.AsReadOnly();
 	}
 
-	public void Draw(int elapsedTicks, Action? beforeEndDrawing = null)
+	public void Draw(
+		int elapsedTicks,
+		Action? beforeEndDrawing = null,
+		VisibleHostLayout? visibleHostLayout = null)
 	{
+		VisibleHostLayout layout =
+			visibleHostLayout ?? DisplayConfiguration.AcceptedVisibleHostLayout;
 		ObjectDisposedException.ThrowIf(disposed, this);
 		Raylib.BeginDrawing();
 		Raylib.ClearBackground(Color.Black);
 		Raylib.BeginScissorMode(
-			DisplayConfiguration.PortraitViewportLeft,
-			0,
-			DisplayConfiguration.PortraitViewportWidth,
-			DisplayConfiguration.PortraitViewportHeight);
-		Raylib.BeginMode2D(DisplayConfiguration.ExperimentalPortraitHudCamera);
+			layout.PortraitViewportLeft,
+			layout.PortraitViewportTop,
+			layout.PortraitViewportWidth,
+			layout.PortraitViewportHeight);
+		Raylib.BeginMode2D(layout.PortraitHudCamera);
 		foreach (AttractTitleVectorLine line in Render(elapsedTicks))
 			Raylib.DrawLineV(line.Start, line.End, line.Color);
 		Raylib.EndMode2D();

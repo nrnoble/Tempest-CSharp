@@ -22,6 +22,11 @@ public readonly record struct LiveControlInput(
 public readonly record struct SpeedControlInput(
 	bool IncreasePressed, bool DecreasePressed);
 
+public readonly record struct VisibleWindowControlInput(
+	bool BorderlessFullscreenTogglePressed,
+	bool MouseReleasePressed,
+	bool MouseRecaptureClicked);
+
 public readonly record struct PlaybackScreenshotInput(
 	bool LeftControlDown,
 	bool RightControlDown,
@@ -52,9 +57,49 @@ public sealed class InputSystem
 	private readonly HeldKeyRepeater decreaseSpeedRepeat = new();
 	private readonly HeldKeyRepeater liveStepRepeat = new();
 	private readonly HeldKeyRepeater playbackStepRepeat = new();
+	private bool windowFocused = true;
+	private bool mouseCaptured = true;
+	private bool suppressNextMouseDelta;
+	private bool suppressPlayerHeldControlsUntilReleased;
 
-	public bool RestartPressed() => IsRestartPressed(
-		Raylib.IsKeyPressed(KeyboardKey.R), Raylib.IsKeyPressed(KeyboardKey.P));
+	public bool RestartPressed() =>
+		windowFocused && IsRestartPressed(
+			Raylib.IsKeyPressed(KeyboardKey.R), Raylib.IsKeyPressed(KeyboardKey.P));
+
+	public VisibleWindowControlInput ReadVisibleWindowControls()
+	{
+		bool focused = Raylib.IsWindowFocused();
+		return new(
+			focused && Raylib.IsKeyPressed(KeyboardKey.F3),
+			focused && Raylib.IsKeyPressed(KeyboardKey.F4),
+			focused && Raylib.IsMouseButtonPressed(MouseButton.Left));
+	}
+
+	public void ObserveWindowInputState(
+		bool focused,
+		bool captured,
+		bool resetPendingMouseDelta,
+		bool resetHeldInput)
+	{
+		windowFocused = focused;
+		mouseCaptured = captured;
+		if (resetPendingMouseDelta)
+		{
+			DiscardMouseDelta();
+			suppressNextMouseDelta = true;
+		}
+		if (!resetHeldInput)
+			return;
+
+		suppressPlayerHeldControlsUntilReleased = true;
+		increaseSpeedRepeat.Reset(requireReleaseWhileDown: true);
+		decreaseSpeedRepeat.Reset(requireReleaseWhileDown: true);
+		liveStepRepeat.Reset(requireReleaseWhileDown: true);
+		playbackStepRepeat.Reset(requireReleaseWhileDown: true);
+		leaderboardConfirmEdge.Reset();
+		leaderboardEnterConfirmEdge.Reset();
+		startingLevelSelectionConfirmEdge.Reset();
+	}
 
 	public LiveControlInput ReadLiveControls(bool pausedStepRepeatEnabled = true)
 	{
@@ -110,12 +155,14 @@ public sealed class InputSystem
 	public void ResetPausedStepRepeat() => liveStepRepeat.Reset();
 
 	public PlaybackScreenshotInput ReadPlaybackScreenshotInput() =>
-		new(
-			Raylib.IsKeyDown(KeyboardKey.LeftControl),
-			Raylib.IsKeyDown(KeyboardKey.RightControl),
-			Raylib.IsKeyDown(KeyboardKey.LeftShift),
-			Raylib.IsKeyDown(KeyboardKey.RightShift),
-			(bool)Raylib.IsKeyPressed(KeyboardKey.S));
+		windowFocused
+			? new(
+				Raylib.IsKeyDown(KeyboardKey.LeftControl),
+				Raylib.IsKeyDown(KeyboardKey.RightControl),
+				Raylib.IsKeyDown(KeyboardKey.LeftShift),
+				Raylib.IsKeyDown(KeyboardKey.RightShift),
+				(bool)Raylib.IsKeyPressed(KeyboardKey.S))
+			: default;
 
 	public static PlaybackControlInput CreatePlaybackControlInput(
 		bool spacePressed, bool rightArrowPressed, bool rightArrowRepeated, bool shiftDown,
@@ -129,7 +176,8 @@ public sealed class InputSystem
 		if (Raylib.WindowShouldClose())
 			return QuitReason.WindowShouldClose;
 
-		return !enterReservedForLeaderboard &&
+		return windowFocused &&
+			!enterReservedForLeaderboard &&
 			Raylib.IsKeyPressed(KeyboardKey.Enter)
 				? QuitReason.Enter
 				: null;
@@ -170,14 +218,15 @@ public sealed class InputSystem
 
 	public PlayerInput ReadPlayer(float spinnerSensitivityMultiplier = 1.0f)
 	{
+		float mouseDeltaX = ReadMouseDeltaX(spinnerSensitivityMultiplier);
+		if (!windowFocused)
+			return default;
+
 		bool fireButtonDown =
 			Raylib.IsKeyDown(KeyboardKey.LeftControl) ||
 			Raylib.IsKeyDown(KeyboardKey.RightControl) ||
 			Raylib.IsMouseButtonDown(MouseButton.Left);
 
-		// Scale at acquisition so simulation and recording consume the same effective input.
-		float mouseDeltaX = ScaleMouseDeltaX(
-			Raylib.GetMouseDelta().X, spinnerSensitivityMultiplier);
 		bool left = Raylib.IsKeyDown(KeyboardKey.Left);
 		bool right = Raylib.IsKeyDown(KeyboardKey.Right);
 		float controllerAxis = Raylib.IsGamepadAvailable(0)
@@ -188,13 +237,21 @@ public sealed class InputSystem
 		bool zapPressed = IsSuperZapperPressed(
 			Raylib.IsKeyPressed(KeyboardKey.Space),
 			Raylib.IsMouseButtonPressed(MouseButton.Right));
+		bool hasHeldInput = fireButtonDown || left || right || zapPressed ||
+			MathF.Abs(controllerAxis) >= ControllerDeadZone;
+		if (ShouldSuppressHeldControlState(hasHeldInput, ref suppressPlayerHeldControlsUntilReleased))
+			return default;
+
 		return new PlayerInput(fireButtonDown, mouseDeltaX, left, right, zapPressed, controllerAxis);
 	}
 
 	public LeaderboardInput ReadLeaderboard(float spinnerSensitivityMultiplier = 1.0f)
 	{
-		float mouseDeltaX = ScaleMouseDeltaX(
-			Raylib.GetMouseDelta().X, spinnerSensitivityMultiplier);
+		float mouseDeltaX = ReadMouseDeltaX(spinnerSensitivityMultiplier);
+		if (!windowFocused)
+			return default;
+		bool leftDown = Raylib.IsKeyDown(KeyboardKey.Left);
+		bool rightDown = Raylib.IsKeyDown(KeyboardKey.Right);
 		float controllerAxis = Raylib.IsGamepadAvailable(0)
 			? Raylib.GetGamepadAxisMovement(0, GamepadAxis.LeftX)
 			: 0;
@@ -202,25 +259,31 @@ public sealed class InputSystem
 			controllerAxis = 0;
 
 		float direction = mouseDeltaX + controllerAxis +
-			(Raylib.IsKeyDown(KeyboardKey.Right) ? 1 : 0) -
-			(Raylib.IsKeyDown(KeyboardKey.Left) ? 1 : 0);
+			(rightDown ? 1 : 0) - (leftDown ? 1 : 0);
 		bool fireDown =
 			Raylib.IsKeyDown(KeyboardKey.LeftControl) ||
 			Raylib.IsKeyDown(KeyboardKey.RightControl) ||
 			Raylib.IsMouseButtonDown(MouseButton.Left);
+		bool enterDown = Raylib.IsKeyDown(KeyboardKey.Enter);
 		char? selectedLetter = null;
+		bool letterHeld = false;
 		for (int offset = 0; offset < 26; offset++)
 		{
 			KeyboardKey key = (KeyboardKey)((int)KeyboardKey.A + offset);
+			letterHeld |= Raylib.IsKeyDown(key);
 			if (Raylib.IsKeyPressed(key))
 				selectedLetter = (char)('A' + offset);
 		}
+		bool hasHeldInput = leftDown || rightDown || fireDown || enterDown ||
+			letterHeld || MathF.Abs(controllerAxis) >= ControllerDeadZone;
+		if (ShouldSuppressHeldControlState(
+			hasHeldInput, ref suppressPlayerHeldControlsUntilReleased))
+			return default;
 
 		return new LeaderboardInput(
 			Math.Sign(direction),
 			leaderboardConfirmEdge.Observe(fireDown) |
-				leaderboardEnterConfirmEdge.Observe(
-					Raylib.IsKeyDown(KeyboardKey.Enter)),
+				leaderboardEnterConfirmEdge.Observe(enterDown),
 			selectedLetter);
 	}
 
@@ -241,18 +304,25 @@ public sealed class InputSystem
 		float spinnerSensitivityMultiplier,
 		PressEdge confirmEdge)
 	{
-		float mouseDeltaX = ScaleMouseDeltaX(
-			Raylib.GetMouseDelta().X, spinnerSensitivityMultiplier);
+		float mouseDeltaX = ReadMouseDeltaX(spinnerSensitivityMultiplier);
+		if (!windowFocused)
+			return default;
 		float controllerAxis = Raylib.IsGamepadAvailable(0)
 			? Raylib.GetGamepadAxisMovement(0, GamepadAxis.LeftX)
 			: 0;
 		if (MathF.Abs(controllerAxis) < ControllerDeadZone)
 			controllerAxis = 0;
 
+		bool leftDown = Raylib.IsKeyDown(KeyboardKey.Left);
+		bool rightDown = Raylib.IsKeyDown(KeyboardKey.Right);
 		float direction = mouseDeltaX + controllerAxis +
-			(Raylib.IsKeyDown(KeyboardKey.Right) ? 1 : 0) -
-			(Raylib.IsKeyDown(KeyboardKey.Left) ? 1 : 0);
+			(rightDown ? 1 : 0) - (leftDown ? 1 : 0);
 		bool fireDown = IsFireDown();
+		bool hasHeldInput = leftDown || rightDown || fireDown ||
+			MathF.Abs(controllerAxis) >= ControllerDeadZone;
+		if (ShouldSuppressHeldControlState(
+			hasHeldInput, ref suppressPlayerHeldControlsUntilReleased))
+			return default;
 		return new StartingLevelSelectionInput(
 			Math.Sign(direction),
 			confirmEdge.Observe(fireDown));
@@ -280,6 +350,40 @@ public sealed class InputSystem
 
 	public static float ScaleMouseDeltaX(float mouseDeltaX, float multiplier) =>
 		mouseDeltaX * multiplier;
+
+	public static float FilterMouseDelta(
+		float mouseDeltaX,
+		bool captureActive,
+		ref bool suppressNext)
+	{
+		if (!captureActive)
+			return 0;
+		if (!suppressNext)
+			return mouseDeltaX;
+
+		suppressNext = false;
+		return 0;
+	}
+
+	public static bool ShouldSuppressHeldControlState(
+		bool heldControlActive,
+		ref bool requireRelease)
+	{
+		if (!requireRelease)
+			return false;
+		if (!heldControlActive)
+			requireRelease = false;
+		return true;
+	}
+
+	private float ReadMouseDeltaX(float spinnerSensitivityMultiplier)
+	{
+		float delta = Raylib.GetMouseDelta().X;
+		return ScaleMouseDeltaX(
+			FilterMouseDelta(
+				delta, windowFocused && mouseCaptured, ref suppressNextMouseDelta),
+			spinnerSensitivityMultiplier);
+	}
 }
 
 public sealed class HeldKeyRepeater
