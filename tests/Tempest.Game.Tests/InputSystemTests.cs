@@ -1,4 +1,5 @@
 using Tempest.Game;
+using Tempest.Game.Debug;
 using Tempest.Game.Leaderboard;
 using Tempest.Game.Levels;
 using Tempest.Game.Systems;
@@ -24,6 +25,18 @@ public sealed class InputSystemTests
         Assert.Equal(f10Pressed, controls.ScreenshotPressed);
     }
 
+    [Fact]
+    public void LiveRightArrowMapsToPausedSingleStepWithoutChangingPauseInput()
+    {
+        LiveControlInput controls =
+            InputSystem.CreateLiveControlInput(
+                f9Pressed: false, f10Pressed: false, rightArrowPressed: true);
+
+        Assert.True(controls.StepForwardPressed);
+        Assert.False(controls.PauseTogglePressed);
+        Assert.False(controls.ScreenshotPressed);
+    }
+
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(false, true, true)]
@@ -34,6 +47,127 @@ public sealed class InputSystemTests
     {
         Assert.Equal(expectedPaused,
             InputSystem.ToggleLivePause(initiallyPaused, f9Pressed));
+    }
+
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public void LiveSimulationRunsNormallyOrOnceForEachPausedStepRequest(
+        bool isPaused, bool stepPressed, bool expectedRun)
+    {
+        Assert.Equal(expectedRun,
+            InputSystem.ShouldRunLiveSimulation(isPaused, stepPressed));
+    }
+
+    [Fact]
+    public void HeldKeyRepeaterActsImmediatelyThenUsesDelayAndFixedInterval()
+    {
+        HeldKeyRepeater repeater = new();
+
+        Assert.True(repeater.Observe(true, down: true, pressed: true, 10));
+        Assert.False(repeater.Observe(true, true, false, 10.399));
+        Assert.True(repeater.Observe(true, true, false, 10.4));
+        Assert.False(repeater.Observe(true, true, false, 10.479));
+        Assert.True(repeater.Observe(true, true, false, 10.48));
+    }
+
+    [Fact]
+    public void HeldKeyRepeaterStopsOnReleaseAndRequiresANewPress()
+    {
+        HeldKeyRepeater repeater = new();
+
+        Assert.True(repeater.Observe(true, true, true, 20));
+        Assert.True(repeater.Observe(true, true, false, 20.4));
+        Assert.False(repeater.Observe(true, false, false, 20.41));
+        Assert.False(repeater.Observe(true, false, false, 30));
+        Assert.True(repeater.Observe(true, true, true, 30.01));
+    }
+
+    [Fact]
+    public void HeldKeyRepeaterDoesNotContinueAfterDisableOrFocusLoss()
+    {
+        HeldKeyRepeater repeater = new();
+
+        Assert.True(repeater.Observe(true, true, true, 40));
+        Assert.False(repeater.Observe(false, true, false, 40.1));
+        Assert.False(repeater.Observe(true, true, false, 50));
+        Assert.False(repeater.Observe(true, false, false, 50.01));
+        Assert.True(repeater.Observe(true, true, true, 50.02));
+    }
+
+    [Fact]
+    public void HeldKeyRepeaterSkipsCatchUpActionsAfterLongFrameGap()
+    {
+        HeldKeyRepeater repeater = new();
+
+        Assert.True(repeater.Observe(true, true, true, 60));
+        Assert.True(repeater.Observe(true, true, false, 61));
+        Assert.False(repeater.Observe(true, true, false, 61.079));
+        Assert.True(repeater.Observe(true, true, false, 61.08));
+    }
+
+    [Fact]
+    public void ConflictingSpeedRepeatActionsRemainDeterministic()
+    {
+        InteractiveSpeedController controller = new(InteractiveSpeedOptions.Normal);
+
+        Assert.False(controller.ProcessControls(new SpeedControlInput(true, true)));
+        Assert.Equal(100, controller.Options.DisplayPercentage);
+    }
+
+    [Fact]
+    public void PausedStepSuppressesOnlyRightArrowMovement()
+    {
+        PlayerInput input = new(
+            Fire: true,
+            MouseDeltaX: 0.5f,
+            Left: true,
+            Right: true,
+            ZapPressed: true,
+            ControllerAxis: -0.25f);
+
+        PlayerInput stepped =
+            InputSystem.ExcludePausedStepMovement(input, steppingWhilePaused: true);
+
+        Assert.Equal(input with { Right = false }, stepped);
+        Assert.Equal(input,
+            InputSystem.ExcludePausedStepMovement(input, steppingWhilePaused: false));
+    }
+
+    [Fact]
+    public void PausedNormalGameplayStepUsesExactlyOneOrdinarySimulationUpdate()
+    {
+        GameplayStartupConfiguration startup = new(1, 3, 1.0, 4225);
+        TempestGame actual = new(startup);
+        TempestGame expected = new(startup);
+        bool paused = true;
+        PlayerInput stepInput = new(
+            Fire: true, MouseDeltaX: 0, Left: false, Right: true);
+        stepInput = InputSystem.ExcludePausedStepMovement(
+            stepInput, steppingWhilePaused: true);
+
+        if (InputSystem.ShouldRunLiveSimulation(paused, stepForwardPressed: true))
+            actual.RunOneStep(stepInput);
+        expected.RunOneStep(stepInput);
+
+        Assert.True(paused);
+        Assert.Equal(expected.State, actual.State);
+        Assert.Equal(expected.Player.EdgePosition, actual.Player.EdgePosition);
+        Assert.Equal(expected.Shots.Count, actual.Shots.Count);
+        Assert.Equal(expected.PulsePhase, actual.PulsePhase);
+
+        if (InputSystem.ShouldRunLiveSimulation(paused, stepForwardPressed: false))
+            actual.RunOneStep(stepInput);
+        Assert.Equal(expected.PulsePhase, actual.PulsePhase);
+
+        if (InputSystem.ShouldRunLiveSimulation(paused, stepForwardPressed: true))
+            actual.RunOneStep(stepInput);
+        expected.RunOneStep(stepInput);
+        Assert.True(paused);
+        Assert.Equal(expected.PulsePhase, actual.PulsePhase);
+        Assert.Equal(expected.Player.EdgePosition, actual.Player.EdgePosition);
     }
 
     [Theory]

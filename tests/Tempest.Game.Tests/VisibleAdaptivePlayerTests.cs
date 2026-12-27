@@ -28,6 +28,66 @@ public sealed class VisibleAdaptivePlayerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void PausedSingleStepsExecuteNormalAdaptiveDecisionsAndRemainPaused()
+    {
+        VisibleAdaptivePlayerController controller =
+            new(4225, SilentAudioEvents.Instance);
+        VisibleAdaptivePlayerController expected =
+            new(4225, SilentAudioEvents.Instance);
+        bool paused = true;
+
+        if (InputSystem.ShouldRunLiveSimulation(paused, stepForwardPressed: true))
+            controller.Step();
+        expected.Step();
+
+        Assert.True(paused);
+        Assert.Equal(1, controller.Ticks);
+        Assert.Equal(expected.Ticks, controller.Ticks);
+        Assert.Equal(expected.LastInput, controller.LastInput);
+        Assert.Equal(expected.Game.Player.EdgeIndex, controller.Game.Player.EdgeIndex);
+        Assert.Equal(expected.Game.Player.EdgePosition, controller.Game.Player.EdgePosition);
+
+        if (InputSystem.ShouldRunLiveSimulation(paused, stepForwardPressed: false))
+            controller.Step();
+        Assert.Equal(1, controller.Ticks);
+
+        if (InputSystem.ShouldRunLiveSimulation(paused, stepForwardPressed: true))
+            controller.Step();
+        expected.Step();
+        Assert.True(paused);
+        Assert.Equal(2, controller.Ticks);
+        Assert.Equal(expected.LastInput, controller.LastInput);
+        Assert.Equal(expected.Game.Player.EdgeIndex, controller.Game.Player.EdgeIndex);
+        Assert.Equal(expected.Game.Player.EdgePosition, controller.Game.Player.EdgePosition);
+    }
+
+    [Fact]
+    public void HeldStepRepeatsExecuteOneNormalAdaptiveDecisionPerAction()
+    {
+        VisibleAdaptivePlayerController controller =
+            new(4225, SilentAudioEvents.Instance);
+        VisibleAdaptivePlayerController expected =
+            new(4225, SilentAudioEvents.Instance);
+        HeldKeyRepeater repeater = new();
+        bool paused = true;
+
+        if (repeater.Observe(true, true, true, 0) &&
+            InputSystem.ShouldRunLiveSimulation(paused, stepForwardPressed: true))
+            controller.Step();
+        if (repeater.Observe(true, true, false, 0.4) &&
+            InputSystem.ShouldRunLiveSimulation(paused, stepForwardPressed: true))
+            controller.Step();
+        expected.Step();
+        expected.Step();
+
+        Assert.True(paused);
+        Assert.Equal(2, controller.Ticks);
+        Assert.Equal(expected.Ticks, controller.Ticks);
+        Assert.Equal(expected.LastInput, controller.LastInput);
+        Assert.Equal(expected.Game.Player.EdgePosition, controller.Game.Player.EdgePosition);
+    }
+
+    [Fact]
     public void DirectLevelSixStartUsesNormalProductionBoundaries()
     {
         VisibleAdaptivePlayerController controller =

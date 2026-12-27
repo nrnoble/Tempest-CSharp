@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 namespace Tempest.Game.Rendering;
@@ -197,6 +198,21 @@ public static class VectorFont
             ['/'] =
             [
                 [new(5, 0), new(0, 7)]
+            ],
+            [':'] =
+            [
+                [new(2, 1), new(2.5f, 1.5f)],
+                [new(2, 5.5f), new(2.5f, 6)]
+            ],
+            ['%'] =
+            [
+                [new(5, 0), new(0, 7)],
+                [new(0.5f, 0), new(1.5f, 0), new(2, 0.5f), new(2, 1.5f),
+                    new(1.5f, 2), new(0.5f, 2), new(0, 1.5f), new(0, 0.5f),
+                    new(0.5f, 0)],
+                [new(3.5f, 5), new(4.5f, 5), new(5, 5.5f), new(5, 6.5f),
+                    new(4.5f, 7), new(3.5f, 7), new(3, 6.5f), new(3, 5.5f),
+                    new(3.5f, 5)]
             ]
         };
 
@@ -239,7 +255,7 @@ public static class VectorFont
         float x = position.X;
         foreach (char character in text)
         {
-            if (GlyphStrokes.TryGetValue(character, out Vector2[][]? strokes))
+            if (TryGetGlyph(character, out Vector2[][]? strokes))
             {
                 foreach (Vector2[] stroke in strokes)
                 {
@@ -268,7 +284,7 @@ public static class VectorFont
         float visibleRight = float.NegativeInfinity;
         foreach (char character in text)
         {
-            if (GlyphStrokes.TryGetValue(character, out Vector2[][]? strokes))
+            if (TryGetGlyph(character, out Vector2[][]? strokes))
             {
                 foreach (Vector2[] stroke in strokes)
                 foreach (Vector2 point in stroke)
@@ -301,5 +317,15 @@ public static class VectorFont
             ? 0
             : text.Sum(character =>
                 character == ' ' ? SpaceAdvance : CharacterAdvance) - 1;
+    }
+
+    private static bool TryGetGlyph(
+        char character,
+        [NotNullWhen(true)] out Vector2[][]? strokes)
+    {
+        char normalized = character is >= 'a' and <= 'z'
+            ? (char)(character - ('a' - 'A'))
+            : character;
+        return GlyphStrokes.TryGetValue(normalized, out strokes);
     }
 }

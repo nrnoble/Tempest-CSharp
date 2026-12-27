@@ -165,6 +165,7 @@ public sealed class VectorRenderer
 		{ 0,0, 1,-11, 3,-8, 5,-14, 3,-17, 6,-24 }
 	};
 
+	private int gameplaySpeedPercent = 100;
 	private TempestGame game;
 	private readonly double gameOverDensityMultiplier;
 	private readonly bool atariPresentationEnabled;
@@ -369,6 +370,15 @@ public sealed class VectorRenderer
 	{
 		this.game = game ?? throw new ArgumentNullException(nameof(game));
 		exitZoomFocalCompensation.Reset();
+	}
+
+	public void SetGameplaySpeedPercent(int percentage)
+	{
+		int minimum = (int)(InteractiveSpeedOptions.MinimumMultiplier * 100);
+		int maximum = (int)(InteractiveSpeedOptions.MaximumMultiplier * 100);
+		if (percentage < minimum || percentage > maximum)
+			throw new ArgumentOutOfRangeException(nameof(percentage));
+		gameplaySpeedPercent = percentage;
 	}
 
 	private Vector2 ProjectApproachGeometry(Vector2 point, float depth) =>
@@ -2062,15 +2072,35 @@ public sealed class VectorRenderer
 			AddHostDiagnosticText(lines, waveLines[index], y, color);
 		}
 
+		int speedLineY = DisplayConfiguration.DevelopmentDiagnosticHostTop +
+			waveLines.Count * DisplayConfiguration.DevelopmentDiagnosticHostLineAdvance;
 		if (game.Level2Test)
+		{
 			AddHostDiagnosticText(lines, "LEVEL 2 TEST - DEVELOPMENT ONLY", 120, Color.Gray);
+			speedLineY = Math.Max(
+				speedLineY, 120 + DisplayConfiguration.DevelopmentDiagnosticHostLineAdvance);
+		}
 		else if (game.Level3Test)
+		{
 			AddHostDiagnosticText(lines, "LEVEL 3 MIXED WAVE TEST - DEVELOPMENT ONLY",
 				144, Color.Gray);
+			speedLineY = Math.Max(
+				speedLineY, 144 + DisplayConfiguration.DevelopmentDiagnosticHostLineAdvance);
+		}
 		else if (game.Level3GeometryTest)
+		{
 			AddHostDiagnosticText(lines, "LEVEL 3 GEOMETRY DIAGNOSTIC - DEVELOPMENT ONLY",
 				120, Color.Gray);
+			speedLineY = Math.Max(
+				speedLineY, 120 + DisplayConfiguration.DevelopmentDiagnosticHostLineAdvance);
+		}
 
+		AddHostDiagnosticText(lines, $"Lives: {game.Player.Lives}", speedLineY, Color.Gray);
+		AddHostDiagnosticText(
+			lines,
+			$"Speed: {gameplaySpeedPercent}%",
+			speedLineY + DisplayConfiguration.DevelopmentDiagnosticHostLineAdvance,
+			Color.Gray);
 		return lines;
 	}
 

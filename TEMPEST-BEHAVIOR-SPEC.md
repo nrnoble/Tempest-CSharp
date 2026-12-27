@@ -5682,3 +5682,37 @@ limits reliable subjective timing comparison.
 and 64 affected production-level tests passed (537 total, 0 failed). A fresh
 non-incremental Release build passed with 0 warnings and 0 errors, and
 `git diff --check` passed.
+
+## Gameplay observation controls (manually accepted 2026-12-26)
+
+**PROJECT DECISION / DEVELOPMENT AND DIAGNOSTIC SPEED CONTROL:** Up Arrow
+increases presentation speed by one percentage point and Down Arrow decreases
+it by one percentage point. The first response is immediate; holding a key
+repeats after 400 ms and then every 80 ms. Speed remains between 25% and 400%.
+Normal gameplay, visible adaptive Test Player gameplay, and recorded playback
+share this control.
+
+**PROJECT TRANSLATION / FIXED-STEP SEMANTICS:** speed adjustment changes only
+real-time presentation pacing. It does not alter the deterministic fixed-step
+simulation, enemy behavior, adaptive policy decisions, RNG consumption, or
+recording/playback outcomes.
+
+**ACCEPTED DIAGNOSTIC PRESENTATION:** the far-left development diagnostic area
+renders `Lives: N` above `Speed: N%` using the shared vector font, including
+lowercase text, colon, and percent. The lives label follows actual active-game
+state through death, bonus-life awards, and configured starting lives. It does
+not replace or change the existing in-game lives presentation.
+
+**PROJECT DECISION / PAUSED LIVE STEPPING:** F9 pauses normal live gameplay and
+visible adaptive Test Player gameplay. Right Arrow while paused runs exactly
+one ordinary simulation tick and keeps pause latched; holding Right repeats one
+tick per repeat event. Paused live Right input is excluded from normal Blaster
+movement. Adaptive stepping uses the normal controller decision path.
+
+**ACCEPTED RECORDED PLAYBACK PRESERVATION:** paused forward stepping, grouped
+forward navigation, reverse stepping, Shift+Left five-frame reverse
+navigation, completion, and reconstruction remain unchanged. Live reverse
+stepping is intentionally deferred and is not implied by these controls.
+
+**MANUAL ACCEPTANCE: PASSED BY NEAL (2026-12-26).** No further manual test is
+required for this accepted milestone.

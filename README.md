@@ -148,6 +148,13 @@ Manual acceptance checklist:
 - **Restart/Start/Replay:** R or P, only at Game Over or Level Complete.
   Both invoke the same existing restart/replay behavior; neither starts a
   new game during active play, death or exit travel. Hold does not repeat.
+- **Gameplay speed:** Up Arrow increases and Down Arrow decreases interactive
+  pacing by one percentage point, from 25% through 400%. The far-left
+  diagnostics show the current whole-number `Speed: N%` value.
+- **Pause / single step:** F9 pauses normal live gameplay and the visible Test
+  Player. While paused, Right Arrow runs exactly one ordinary simulation tick
+  and remains paused. Recorded playback continues to use Space for
+  pause/resume and its existing forward/reverse navigation.
 - **Quit:** Enter, Escape or window close; all use normal application shutdown.
 
 P remains an additive controller-friendly restart alias. Enter is the
@@ -608,7 +615,16 @@ simulation remains per-tick and unchanged, so tick-driven movement, firing,
 timers, enemies, effects, transitions and scoring all slow down or speed up
 together in wall-clock time. Input is sampled at the new loop cadence and can
 therefore be less frequent at slower settings. Rendering remains coupled to
-that cadence.
+that cadence. Up and Down Arrow adjust the same selected percentage by one
+point without accumulating floating-point drift; holding either key repeats at
+a controlled rate after a short initial delay. The far-left diagnostics show
+the active `Lives: N` value immediately above `Speed: N%` and update from live
+game state. When live gameplay or the visible adaptive Test Player is paused,
+hold Right Arrow to advance repeated individual simulation ticks while keeping
+pause active. Paused recorded-file playback uses the same held forward-step
+behavior; its existing grouped-forward and reverse navigation remain unchanged.
+Live manual play, the visible adaptive Test Player and recorded-file playback
+share the speed control.
 
 This is a **DEVELOPMENT / DIAGNOSTIC PROJECT FEATURE**, not Atari behavior or
 a difficulty setting, and does not imply the accepted normal speed needs
@@ -863,7 +879,10 @@ advancing playback. No recording format or gameplay/playback semantics changed.
 ### Live screenshots
 
 During live play, **F9** toggles pause and **F10** requests a Tempest-owned
-screenshot. F10 remains available while paused; repeated captures at the
+screenshot. While paused, Right Arrow advances one ordinary simulation tick
+using the normal manual input path or the adaptive Test Player policy and the
+game remains paused. Right Arrow retains its ordinary movement behavior while
+unpaused. F10 remains available while paused; repeated captures at the
 unchanged simulation tick receive distinct
 `live-level-<level>-tick-<tick>-NNN.png` names beneath the development root's
 `UserData\Screenshots\` directory. Run the game from the repository root to

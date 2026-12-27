@@ -181,6 +181,27 @@ public sealed class VisiblePlaybackControllerTests
 	}
 
 	[Fact]
+	public void HeldRightRepeatsEachAdvanceOnePlaybackTick()
+	{
+		GameplayStartupConfiguration startup = new(1, 3, 1.0, 1981);
+		VisiblePlaybackController controller = CreateController(startup, 4);
+		HeldKeyRepeater repeater = new();
+		controller.ProcessControls(new PlaybackControlInput(true, false, false));
+
+		Assert.True(repeater.Observe(true, true, true, 0));
+		Assert.Equal(1, controller.ProcessControls(
+			new PlaybackControlInput(false, true, false)));
+		Assert.False(repeater.Observe(true, true, false, 0.3));
+		Assert.Equal(0, controller.ProcessControls(default));
+		Assert.True(repeater.Observe(true, true, false, 0.4));
+		Assert.Equal(1, controller.ProcessControls(
+			new PlaybackControlInput(false, true, false)));
+
+		Assert.True(controller.IsPaused);
+		Assert.Equal(2, controller.Session.CurrentBoundary);
+	}
+
+	[Fact]
 	public void LeftArrowIsIgnoredForNavigationWhileRunningAndReconstructsOneTickWhilePaused()
 	{
 		GameplayStartupConfiguration startup = new(1, 3, 1.0, 1981);

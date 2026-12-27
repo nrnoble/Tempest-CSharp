@@ -17,7 +17,10 @@ public readonly record struct PlaybackControlInput(
 	bool BackwardNavigationPressed = false);
 
 public readonly record struct LiveControlInput(
-	bool PauseTogglePressed, bool ScreenshotPressed);
+	bool PauseTogglePressed, bool ScreenshotPressed, bool StepForwardPressed = false);
+
+public readonly record struct SpeedControlInput(
+	bool IncreasePressed, bool DecreasePressed);
 
 public readonly record struct PlaybackScreenshotInput(
 	bool LeftControlDown,
@@ -45,32 +48,66 @@ public sealed class InputSystem
 	private readonly PressEdge leaderboardEnterConfirmEdge = new(requireReleaseFirst: true);
 	private readonly PressEdge startingLevelSelectionConfirmEdge =
 		new(requireReleaseFirst: true);
+	private readonly HeldKeyRepeater increaseSpeedRepeat = new();
+	private readonly HeldKeyRepeater decreaseSpeedRepeat = new();
+	private readonly HeldKeyRepeater liveStepRepeat = new();
+	private readonly HeldKeyRepeater playbackStepRepeat = new();
 
 	public bool RestartPressed() => IsRestartPressed(
 		Raylib.IsKeyPressed(KeyboardKey.R), Raylib.IsKeyPressed(KeyboardKey.P));
 
-	public LiveControlInput ReadLiveControls() =>
-		CreateLiveControlInput(
-			(bool)Raylib.IsKeyPressed(KeyboardKey.F9),
-			(bool)Raylib.IsKeyPressed(KeyboardKey.F10));
+	public LiveControlInput ReadLiveControls(bool pausedStepRepeatEnabled = true)
+	{
+		bool focused = Raylib.IsWindowFocused();
+		bool rightDown = focused && Raylib.IsKeyDown(KeyboardKey.Right);
+		return CreateLiveControlInput(
+			focused && Raylib.IsKeyPressed(KeyboardKey.F9),
+			focused && Raylib.IsKeyPressed(KeyboardKey.F10),
+			liveStepRepeat.Observe(
+				pausedStepRepeatEnabled && focused,
+				rightDown,
+				focused && Raylib.IsKeyPressed(KeyboardKey.Right),
+				Raylib.GetTime()));
+	}
+
+	public SpeedControlInput ReadSpeedControls()
+	{
+		bool focused = Raylib.IsWindowFocused();
+		double now = Raylib.GetTime();
+		bool upDown = focused && Raylib.IsKeyDown(KeyboardKey.Up);
+		bool downDown = focused && Raylib.IsKeyDown(KeyboardKey.Down);
+		return new(
+			increaseSpeedRepeat.Observe(
+				focused, upDown, focused && Raylib.IsKeyPressed(KeyboardKey.Up), now),
+			decreaseSpeedRepeat.Observe(
+				focused, downDown, focused && Raylib.IsKeyPressed(KeyboardKey.Down), now));
+	}
 
 	public void DiscardMouseDelta()
 	{
 		_ = Raylib.GetMouseDelta();
 	}
 
-	public PlaybackControlInput ReadPlaybackControls()
+	public PlaybackControlInput ReadPlaybackControls(bool pausedForwardRepeatEnabled = true)
 	{
-		// Native repeat events are one navigation request, not held-key polling.
+		bool focused = Raylib.IsWindowFocused();
+		bool rightDown = focused && Raylib.IsKeyDown(KeyboardKey.Right);
 		return CreatePlaybackControlInput(
-			Raylib.IsKeyPressed(KeyboardKey.Space),
-			Raylib.IsKeyPressed(KeyboardKey.Right),
-			Raylib.IsKeyPressedRepeat(KeyboardKey.Right),
-			Raylib.IsKeyDown(KeyboardKey.LeftShift) ||
-				Raylib.IsKeyDown(KeyboardKey.RightShift),
-			Raylib.IsKeyPressed(KeyboardKey.Left),
-			Raylib.IsKeyPressedRepeat(KeyboardKey.Left));
+			focused && Raylib.IsKeyPressed(KeyboardKey.Space),
+			playbackStepRepeat.Observe(
+				pausedForwardRepeatEnabled && focused,
+				rightDown,
+				focused && Raylib.IsKeyPressed(KeyboardKey.Right),
+				Raylib.GetTime()),
+			false,
+			focused &&
+				(Raylib.IsKeyDown(KeyboardKey.LeftShift) ||
+				 Raylib.IsKeyDown(KeyboardKey.RightShift)),
+			focused && Raylib.IsKeyPressed(KeyboardKey.Left),
+			focused && Raylib.IsKeyPressedRepeat(KeyboardKey.Left));
 	}
+
+	public void ResetPausedStepRepeat() => liveStepRepeat.Reset();
 
 	public PlaybackScreenshotInput ReadPlaybackScreenshotInput() =>
 		new(
@@ -102,11 +139,19 @@ public sealed class InputSystem
 		rPressed || pPressed;
 
 	public static LiveControlInput CreateLiveControlInput(
-		bool f9Pressed, bool f10Pressed) =>
-		new(f9Pressed, f10Pressed);
+		bool f9Pressed, bool f10Pressed, bool rightArrowPressed = false) =>
+		new(f9Pressed, f10Pressed, rightArrowPressed);
 
 	public static bool ToggleLivePause(bool isPaused, bool pauseTogglePressed) =>
 		pauseTogglePressed ? !isPaused : isPaused;
+
+	public static bool ShouldRunLiveSimulation(
+		bool isPaused, bool stepForwardPressed) =>
+		!isPaused || stepForwardPressed;
+
+	public static PlayerInput ExcludePausedStepMovement(
+		PlayerInput input, bool steppingWhilePaused) =>
+		steppingWhilePaused ? input with { Right = false } : input;
 
 	public static QuitReason? GetQuitReason(
 		bool windowShouldClose, bool enterPressed, bool enterReservedForLeaderboard = false) =>
@@ -235,6 +280,67 @@ public sealed class InputSystem
 
 	public static float ScaleMouseDeltaX(float mouseDeltaX, float multiplier) =>
 		mouseDeltaX * multiplier;
+}
+
+public sealed class HeldKeyRepeater
+{
+	public const double InitialRepeatDelaySeconds = 0.4;
+	public const double RepeatIntervalSeconds = 0.08;
+
+	private bool active;
+	private bool requireRelease;
+	private double nextRepeatAt;
+
+	public bool Observe(bool enabled, bool down, bool pressed, double nowSeconds)
+	{
+		if (!double.IsFinite(nowSeconds))
+			throw new ArgumentOutOfRangeException(nameof(nowSeconds));
+		if (!enabled)
+		{
+			Reset(down);
+			return false;
+		}
+		if (requireRelease)
+		{
+			if (!down)
+			{
+				requireRelease = false;
+				active = false;
+			}
+			return false;
+		}
+		if (!down)
+		{
+			active = false;
+			nextRepeatAt = 0;
+			return false;
+		}
+		if (!active)
+		{
+			if (!pressed)
+			{
+				requireRelease = true;
+				return false;
+			}
+
+			active = true;
+			nextRepeatAt = nowSeconds + InitialRepeatDelaySeconds;
+			return true;
+		}
+		if (nowSeconds < nextRepeatAt)
+			return false;
+
+		// Skip elapsed intervals rather than generating catch-up actions in a single frame.
+		nextRepeatAt = nowSeconds + RepeatIntervalSeconds;
+		return true;
+	}
+
+	public void Reset(bool requireReleaseWhileDown = false)
+	{
+		active = false;
+		requireRelease = requireReleaseWhileDown;
+		nextRepeatAt = 0;
+	}
 }
 
 public sealed class PressEdge

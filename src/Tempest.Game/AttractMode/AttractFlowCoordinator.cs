@@ -10,7 +10,8 @@ public readonly record struct ApplicationFlowInput(
 	LeaderboardInput LeaderboardInput = default,
 	StartingLevelSelectionInput StartingLevelSelectionInput = default,
 	bool PauseTogglePressed = false,
-	bool ScreenshotPressed = false);
+	bool ScreenshotPressed = false,
+	bool PausedSingleStepPressed = false);
 
 public sealed class AttractFlowCoordinator
 {
@@ -116,7 +117,12 @@ public sealed class AttractFlowCoordinator
 			return;
 		}
 		if (IsPaused)
+		{
+			// Keep the global pause latched while allowing one ordinary player-game update.
+			if (input.PausedSingleStepPressed && Phase == ApplicationFlowPhase.PlayerGame)
+				AdvancePlayerGame(input);
 			return;
+		}
 
 		if (input.StartPressed && CanStartPlayerGame())
 		{

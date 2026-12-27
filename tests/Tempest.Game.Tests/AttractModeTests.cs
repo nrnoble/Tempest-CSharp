@@ -655,6 +655,38 @@ public sealed class AttractModeTests
 	}
 
 	[Fact]
+	public void PausedPlayerGameRightArrowAdvancesOneOrdinaryTickAndStaysPaused()
+	{
+		GameplayStartupConfiguration startup = new(1, 3, 1.0, 4225);
+		TempestGame expected = new(startup);
+		AttractFlowHarness harness = new(
+			playerGameFactory: () => new TempestGame(startup));
+		harness.Flow.Update(new ApplicationFlowInput(StartPressed: true));
+		harness.Flow.Update(new ApplicationFlowInput(PauseTogglePressed: true));
+
+		harness.Flow.Update(new ApplicationFlowInput(PausedSingleStepPressed: true));
+		expected.RunOneStep();
+
+		Assert.True(harness.Flow.IsPaused);
+		TempestGame actual = harness.Flow.PlayerGame!;
+		Assert.Equal(expected.State, actual.State);
+		Assert.Equal(expected.PulsePhase, actual.PulsePhase);
+		Assert.Equal(expected.Player.EdgePosition, actual.Player.EdgePosition);
+		Assert.Equal(expected.Eggs.Count, actual.Eggs.Count);
+
+		harness.Flow.Update(default);
+		Assert.Equal(expected.PulsePhase, actual.PulsePhase);
+		Assert.Equal(expected.Player.EdgePosition, actual.Player.EdgePosition);
+
+		harness.Flow.Update(new ApplicationFlowInput(PausedSingleStepPressed: true));
+		expected.RunOneStep();
+		Assert.True(harness.Flow.IsPaused);
+		Assert.Equal(expected.PulsePhase, actual.PulsePhase);
+		Assert.Equal(expected.Player.EdgePosition, actual.Player.EdgePosition);
+		Assert.Equal(expected.Eggs.Count, actual.Eggs.Count);
+	}
+
+	[Fact]
 	public void SelectionRemainsMutedUntilConfirmedPlayerGameStarts()
 	{
 		RecordingAudioOutput output = new();

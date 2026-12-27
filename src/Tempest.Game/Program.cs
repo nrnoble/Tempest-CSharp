@@ -786,7 +786,8 @@ Raylib.InitWindow(VectorRenderer.ScreenWidth, VectorRenderer.ScreenHeight,
     level3GeometryTest ? "Tempest C# - Development Level 3 Geometry Diagnostic" :
     "Tempest C# - Level 1");
 Raylib.DisableCursor();
-Raylib.SetTargetFPS(speedOptions.TargetFramesPerSecond);
+InteractiveSpeedController speedController = new(speedOptions);
+Raylib.SetTargetFPS(speedController.Options.TargetFramesPerSecond);
 AttractFlowCoordinator? attractFlow = null;
 IAttractTitleRenderer? attractTitleRenderer = null;
 
@@ -1052,6 +1053,7 @@ try
         highScoreProvider: leaderboardPostGame is null
             ? null
             : () => leaderboardPostGame.Current.TopEntry);
+    renderer.SetGameplaySpeedPercent(speedController.Options.DisplayPercentage);
     PlaybackScreenshotCapture screenshotCapture = new(
         ApplicationPaths.Current, Raylib.TakeScreenshot, Console.Out, Console.Error);
     PlaybackScreenshotKeyDiagnostic? screenshotKeyDiagnostic =
@@ -1081,9 +1083,17 @@ try
             break;
         }
 
+        if (speedController.ProcessControls(input.ReadSpeedControls()))
+        {
+            Raylib.SetTargetFPS(speedController.Options.TargetFramesPerSecond);
+            renderer.SetGameplaySpeedPercent(
+                speedController.Options.DisplayPercentage);
+        }
+
         if (attractFlow is not null)
         {
-            LiveControlInput liveControls = input.ReadLiveControls();
+            LiveControlInput liveControls = input.ReadLiveControls(
+                attractFlow.IsPaused && attractFlow.IsPlayerGame);
             captureRequestedThisStep = false;
             if (liveControls.PauseTogglePressed)
             {
@@ -1093,6 +1103,7 @@ try
                     ScreenshotPressed: liveControls.ScreenshotPressed));
                 if (attractFlow.IsPaused != wasPaused)
                 {
+                    input.ResetPausedStepRepeat();
                     if (attractFlow.IsPaused)
                         audio.PauseAllSounds();
                     else
@@ -1106,11 +1117,40 @@ try
             }
             else if (attractFlow.IsPaused)
             {
-                input.DiscardMouseDelta();
                 input.ResetLeaderboardConfirmEdge();
                 input.ResetStartingLevelSelectionConfirmEdge();
-                attractFlow.Update(new ApplicationFlowInput(
-                    ScreenshotPressed: liveControls.ScreenshotPressed));
+                if (liveControls.StepForwardPressed && attractFlow.IsPlayerGame)
+                {
+                    TempestGame playerGame = attractFlow.PlayerGame ??
+                        throw new InvalidOperationException(
+                            "The player game is not active.");
+                    PlayerInput stepInput =
+                        InputSystem.ExcludePausedStepMovement(
+                            playerGame.DeathTicks == 0 &&
+                            (!playerGame.IsExiting ||
+                                playerGame.ExitMovementInputEnabled)
+                                ? input.ReadPlayer(
+                                    spinnerSensitivityOptions.Multiplier)
+                                : default,
+                            steppingWhilePaused: true);
+                    stepInput =
+                        InputSystem.ApplyStartingLevelSelectionFireReleaseGate(
+                            stepInput, ref suppressPlayerFireUntilReleased);
+                    bool restartPressed = input.RestartPressed() &&
+                        (playerGame.GameOver || playerGame.LevelComplete);
+                    attractFlow.Update(new ApplicationFlowInput(
+                        PlayerInput: stepInput,
+                        RestartPressed: restartPressed,
+                        ScreenshotPressed: liveControls.ScreenshotPressed,
+                        PausedSingleStepPressed: true));
+                    simulationTick++;
+                }
+                else
+                {
+                    input.DiscardMouseDelta();
+                    attractFlow.Update(new ApplicationFlowInput(
+                        ScreenshotPressed: liveControls.ScreenshotPressed));
+                }
             }
             else if (attractFlow.IsPlayerGame)
             {
@@ -1269,7 +1309,8 @@ try
         if (visiblePlaybackController is { IsActive: true } playbackController)
         {
             bool wasPaused = playbackController.IsPaused;
-            simulationTick += playbackController.ProcessControls(input.ReadPlaybackControls());
+            simulationTick += playbackController.ProcessControls(
+                input.ReadPlaybackControls(playbackController.IsPaused));
             if (playbackController.IsPaused != wasPaused)
             {
                 if (playbackController.IsPaused)
@@ -1298,11 +1339,12 @@ try
 
         if (!playbackControlsHandled)
         {
-            LiveControlInput liveControls = input.ReadLiveControls();
+            LiveControlInput liveControls = input.ReadLiveControls(livePaused);
             bool wasLivePaused = livePaused;
             livePaused = InputSystem.ToggleLivePause(livePaused, liveControls.PauseTogglePressed);
             if (livePaused != wasLivePaused)
             {
+                input.ResetPausedStepRepeat();
                 if (livePaused)
                     audio.PauseAllSounds();
                 else
@@ -1317,7 +1359,10 @@ try
             }
             liveScreenshotRequested = liveControls.ScreenshotPressed;
 
-            if (livePaused)
+            bool steppingWhilePaused =
+                livePaused && liveControls.StepForwardPressed;
+            if (!InputSystem.ShouldRunLiveSimulation(
+                    livePaused, liveControls.StepForwardPressed))
             {
                 input.DiscardMouseDelta();
             }
@@ -1379,7 +1424,12 @@ try
                         effectiveRestartPressed = input.RestartPressed();
                     else if (game.DeathTicks == 0 &&
                         (!game.IsExiting || game.ExitMovementInputEnabled))
-                        effectiveInput = input.ReadPlayer(spinnerSensitivityOptions.Multiplier);
+                    {
+                        effectiveInput = input.ReadPlayer(
+                            spinnerSensitivityOptions.Multiplier);
+                        effectiveInput = InputSystem.ExcludePausedStepMovement(
+                            effectiveInput, steppingWhilePaused);
+                    }
 
                     if (!leaderboardStepHandled)
                     {

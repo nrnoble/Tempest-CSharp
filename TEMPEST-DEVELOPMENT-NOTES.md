@@ -6702,3 +6702,38 @@ compare subjectively.
 Focused correction validation passed 537 tests with no failures. The fresh
 non-incremental Release build passed with zero warnings and errors, and
 `git diff --check` passed. No unrelated gameplay was changed.
+
+## Gameplay observation controls final closeout (2026-12-26)
+
+**PROJECT DECISION / ACCEPTED DEVELOPMENT AND DIAGNOSTIC CONTROLS:** Up Arrow
+increases and Down Arrow decreases interactive presentation speed by one
+percentage point. Holding either key starts immediately, repeats after a
+400 ms initial delay, and then repeats at 80 ms intervals. Runtime speed is
+clamped to 25%-400% and the same controls apply to normal gameplay, the visible
+adaptive Test Player, and recorded playback.
+
+**PROJECT TRANSLATION / FIXED-STEP PRESERVATION:** speed changes only Raylib
+presentation pacing. They do not change the fixed simulation tick, RNG
+consumption, enemy behavior, adaptive decisions, recording format, or
+deterministic simulation outcome.
+
+**ACCEPTED DEVELOPMENT DIAGNOSTICS:** the far-left vector diagnostic area shows
+the live `Lives: N` value above `Speed: N%`. Lives is read from the active game
+state, including deaths, bonus lives, and configured starting lives. Complete
+mixed-case text, colon, and percent glyphs are rendered by the shared vector
+font. The existing in-game reserve-life presentation is unchanged.
+
+**ACCEPTED PAUSED OBSERVATION:** F9 pauses normal live gameplay and the visible
+adaptive Test Player. Right Arrow advances one ordinary simulation tick and
+leaves pause latched; holding Right repeats individual ticks. A live step does
+not become normal Right movement, and each adaptive step executes the ordinary
+controller decision. Recorded playback retains its existing pause, forward
+step, grouped forward navigation, reverse step, Shift+Left five-frame reverse
+navigation, completion, and reconstruction behavior. Live reverse stepping
+remains intentionally deferred.
+
+**MANUAL ACCEPTANCE: PASSED BY NEAL (2026-12-26).** The accepted milestone
+requires no further gameplay or control changes. Three separately recorded
+attract-mode post-game transition test failures remain unresolved and
+non-blocking for this closeout; they are historical validation findings, not
+passes and not part of this accepted control milestone.

@@ -1,9 +1,11 @@
 using System.Numerics;
+using System.Reflection;
 using Raylib_cs;
 using Tempest.Game.Leaderboard;
 using Tempest.Game.Levels;
 using Tempest.Game.Rendering;
 using Tempest.Game.Gameplay;
+using Tempest.Game.Systems;
 using Xunit;
 
 namespace Tempest.Game.Tests;
@@ -390,7 +392,12 @@ public sealed class AtariHudVectorTests
 
 		IReadOnlyList<PresentationTextVectorLine> lines =
 			renderer.RenderPortraitDevelopmentDiagnostics();
-		IReadOnlyList<string> expectedText = renderer.GetWaveHudLines();
+		IReadOnlyList<string> expectedText =
+		[
+			.. renderer.GetWaveHudLines(),
+			"Lives: 3",
+			"Speed: 100%"
+		];
 
 		Assert.NotEmpty(lines);
 		Assert.Equal(expectedText, lines.Select(line => line.Text).Distinct());
@@ -415,6 +422,118 @@ public sealed class AtariHudVectorTests
 			lines.Where(line => line.Text.StartsWith("ACTIVE ", StringComparison.Ordinal)),
 			line => Assert.Equal(Color.Gray, line.Color));
 	}
+
+	[Theory]
+	[InlineData(50)]
+	[InlineData(100)]
+	[InlineData(125)]
+	public void PortraitDiagnosticsDisplayUpdatedWholeNumberGameplaySpeed(int percentage)
+	{
+		VectorRenderer renderer = new(new TempestGame());
+
+		renderer.SetGameplaySpeedPercent(percentage);
+		IReadOnlyList<string> renderedText =
+			renderer.RenderPortraitDevelopmentDiagnostics()
+				.Select(line => line.Text)
+				.Distinct()
+				.ToArray();
+
+		Assert.Contains($"Speed: {percentage}%", renderedText);
+	}
+
+	[Fact]
+	public void LivesDiagnosticReadsLiveGameStateAfterDeathAndBonusAward()
+	{
+		TempestGame game = new(startingLives: 5, bonusLifeInterval: 5_000);
+		VectorRenderer renderer = new(game);
+
+		Assert.Contains("Lives: 5", RenderedDiagnosticText(renderer));
+		InvokeKillPlayer(game);
+		for (int tick = 0; tick < TempestGame.PlayerDeathTicks; tick++)
+			game.RunOneStep();
+		Assert.Equal(4, game.Player.Lives);
+		Assert.Contains("Lives: 4", RenderedDiagnosticText(renderer));
+
+		game.Score.Add(5_000);
+		Assert.Equal(5, game.Player.Lives);
+		Assert.Contains("Lives: 5", RenderedDiagnosticText(renderer));
+	}
+
+	[Fact]
+	public void LivesDiagnosticRespectsExplicitStartingLivesAndGameReplacement()
+	{
+		TempestGame initial = new(startingLives: 7);
+		TempestGame replacement = new(startingLives: 2);
+		VectorRenderer renderer = new(initial);
+
+		Assert.Contains("Lives: 7", RenderedDiagnosticText(renderer));
+		renderer.SetGame(replacement);
+		Assert.Contains("Lives: 2", RenderedDiagnosticText(renderer));
+		Assert.DoesNotContain("Lives: 7", RenderedDiagnosticText(renderer));
+	}
+
+	[Fact]
+	public void LivesDiagnosticRemainsCurrentWhilePausedAndStepped()
+	{
+		TempestGame game = new(startingLives: 4);
+		VectorRenderer renderer = new(game);
+		bool paused = true;
+
+		InvokeKillPlayer(game);
+		Assert.True(paused);
+		Assert.Contains("Lives: 4", RenderedDiagnosticText(renderer));
+
+		for (int tick = 0; tick < TempestGame.PlayerDeathTicks; tick++)
+		{
+			Assert.Contains("Lives: 4", RenderedDiagnosticText(renderer));
+			if (InputSystem.ShouldRunLiveSimulation(paused, stepForwardPressed: true))
+				game.RunOneStep();
+		}
+
+		Assert.True(paused);
+		Assert.Equal(3, game.Player.Lives);
+		Assert.Contains("Lives: 3", RenderedDiagnosticText(renderer));
+	}
+
+	[Fact]
+	public void LivesAndSpeedDiagnosticsRemainOrderedWithoutOverlappingStatus()
+	{
+		VectorRenderer renderer = new(new TempestGame(level3Test: true));
+		IReadOnlyList<PresentationTextVectorLine> lines =
+			renderer.RenderPortraitDevelopmentDiagnostics();
+		IEnumerable<PresentationTextVectorLine> livesLines =
+			lines.Where(line => line.Text == "Lives: 3");
+		IEnumerable<PresentationTextVectorLine> speedLines =
+			lines.Where(line => line.Text == "Speed: 100%");
+		IEnumerable<PresentationTextVectorLine> statusLines =
+			lines.Where(line => line.Text == "LEVEL 3 MIXED WAVE TEST - DEVELOPMENT ONLY");
+
+		Assert.NotEmpty(livesLines);
+		Assert.NotEmpty(speedLines);
+		Assert.NotEmpty(statusLines);
+		float lowestLivesY = livesLines.Min(line =>
+			MathF.Min(line.Start.Y, line.End.Y));
+		float highestLivesY = livesLines.Max(line =>
+			MathF.Max(line.Start.Y, line.End.Y));
+		float lowestSpeedY = speedLines.Min(line =>
+			MathF.Min(line.Start.Y, line.End.Y));
+		float highestStatusY = statusLines.Max(line =>
+			MathF.Max(line.Start.Y, line.End.Y));
+		Assert.True(lowestLivesY > highestStatusY);
+		Assert.True(lowestSpeedY > highestLivesY);
+		Assert.True(lowestSpeedY > highestStatusY);
+	}
+
+	private static IReadOnlyList<string> RenderedDiagnosticText(VectorRenderer renderer) =>
+		renderer.RenderPortraitDevelopmentDiagnostics()
+			.Select(line => line.Text)
+			.Distinct()
+			.ToArray();
+
+	private static void InvokeKillPlayer(TempestGame game) =>
+		typeof(TempestGame).GetMethod(
+			"KillPlayer",
+			BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(game, null);
 
 	[Fact]
 	public void OmittedHudCalibrationPreservesEveryRefinedDefault()

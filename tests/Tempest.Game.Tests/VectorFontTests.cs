@@ -68,6 +68,33 @@ public sealed class VectorFontTests
             first.SelectMany(line => new[] { line.Start, line.End })));
     }
 
+    [Theory]
+    [InlineData("Speed: 100%")]
+    [InlineData("Lives: 5")]
+    public void MixedCaseDiagnosticTextUsesEveryLetterAndPunctuationGlyph(string mixedCase)
+    {
+        List<(Vector2 Start, Vector2 End)> actual = [];
+        List<(Vector2 Start, Vector2 End)> uppercase = [];
+
+        VectorFont.DrawText(mixedCase, Vector2.Zero, 2,
+            (start, end) => actual.Add((start, end)));
+        VectorFont.DrawText(mixedCase.ToUpperInvariant(), Vector2.Zero, 2,
+            (start, end) => uppercase.Add((start, end)));
+
+        Assert.NotEmpty(actual);
+        Assert.Equal(uppercase, actual);
+        Assert.Equal(
+            VectorFont.GetVisibleRight(mixedCase.ToUpperInvariant()),
+            VectorFont.GetVisibleRight(mixedCase));
+        Assert.Equal(
+            VectorFont.GetVisibleRight(mixedCase, 2),
+            actual.Max(line => MathF.Max(line.Start.X, line.End.X)));
+        if (mixedCase.EndsWith('%'))
+            Assert.True(
+                VectorFont.GetVisibleRight(mixedCase.ToUpperInvariant(), 2) >
+                VectorFont.GetVisibleRight(mixedCase[..^1], 2));
+    }
+
     private static Vector2 BoundsCenter(IEnumerable<Vector2> points)
     {
         Vector2[] values = points.ToArray();
