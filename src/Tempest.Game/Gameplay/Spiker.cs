@@ -16,6 +16,10 @@ public enum SpikerState
 /// </summary>
 public sealed class Spiker : Enemy
 {
+    // PROJECT TRANSLATION: keep a meaningful positive lead without changing already-faster
+    // level projectile rates or the other enemy species that share the normal projectile path.
+    internal const float MinimumProjectileLead = 1f;
+
     private readonly HashSet<int> selectedEdgeIndices = [];
 
     public Spiker(int edgeIndex = 0, float speed = 3, int originalSlotId = -1)
@@ -67,7 +71,9 @@ public sealed class Spiker : Enemy
                             if (allowGrowthRetreatShot &&
                                 randomInclusive is not null && randomInclusive(0, 100) > 70)
                                 return new EnemyBullet(
-                                    EdgeIndex, Height, enemyBulletMovementSpeed);
+                                    EdgeIndex, Height,
+                                    ResolveProjectileMovementSpeed(
+                                        enemyBulletMovementSpeed));
                         }
                     }
                 }
@@ -106,6 +112,18 @@ public sealed class Spiker : Enemy
         ShotDelayTicks = ticks;
     }
 
+    internal float ResolveProjectileMovementSpeed(float configuredMovementSpeed)
+    {
+        if (!float.IsFinite(configuredMovementSpeed) ||
+            configuredMovementSpeed <= 0)
+            throw new ArgumentOutOfRangeException(nameof(configuredMovementSpeed),
+                "Enemy projectile movement speed must be finite and positive.");
+
+        return configuredMovementSpeed > Speed
+            ? configuredMovementSpeed
+            : Speed + MinimumProjectileLead;
+    }
+
     public bool IsHitBy(Shot shot) => shot.EdgeIndex == EdgeIndex && shot.Height < Height;
 
     public void RestartForPendingSupply()
@@ -114,6 +132,28 @@ public sealed class Spiker : Enemy
             throw new InvalidOperationException(
                 "Only a Spiker at its retreat endpoint can restart its pending-supply lifecycle.");
 
+        Growth = 0;
+        State = SpikerState.Building;
+    }
+
+    public void RestartForPendingSupplyAtRandomLane(
+        int playableLaneCount,
+        Func<int, int, int> randomInclusive)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(playableLaneCount);
+        ArgumentNullException.ThrowIfNull(randomInclusive);
+
+        if (State != SpikerState.ReturnedToReserve)
+            throw new InvalidOperationException(
+                "Only a Spiker at its retreat endpoint can restart its pending-supply lifecycle.");
+
+        int selectedLane = randomInclusive(0, playableLaneCount - 1);
+        if (selectedLane < 0 || selectedLane >= playableLaneCount)
+            throw new InvalidOperationException(
+                $"The lane selector returned out-of-range lane {selectedLane} for " +
+                $"{playableLaneCount} playable lanes.");
+
+        EdgeIndex = selectedLane;
         Growth = 0;
         State = SpikerState.Building;
     }

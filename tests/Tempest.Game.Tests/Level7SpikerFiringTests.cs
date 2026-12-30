@@ -90,7 +90,7 @@ public sealed class Level7SpikerFiringTests
     }
 
     [Fact]
-    public void SpikerAndTankerShotsShareEnemyBulletMovement()
+    public void SpikerShotOutpacesEqualSpeedActorWhileTankerKeepsSharedMovement()
     {
         SpikerFiringRandom random = new([255]);
         TempestGame game = CreateGame(random, out Spiker spiker);
@@ -115,8 +115,9 @@ public sealed class Level7SpikerFiringTests
             tankerShot.Advance();
         }
 
-        Assert.Equal(30, spikerShot.Height - initialSpikerShotHeight);
+        Assert.Equal(40, spikerShot.Height - initialSpikerShotHeight);
         Assert.Equal(30, tankerShot.Height - initialTankerShotHeight);
+        Assert.True(spikerShot.MovementSpeed > spiker.Speed);
     }
 
     [Fact]
@@ -352,7 +353,7 @@ public sealed class Level7SpikerFiringTests
         public override int Next(int minValue, int maxValue)
         {
             if (minValue != 0 || maxValue != 256)
-                return minValue;
+                return minValue == 0 && maxValue == 16 ? 1 : minValue;
 
             FiringRolls++;
             return scriptedRolls.TryDequeue(out int roll) ? roll : defaultFiringRoll;

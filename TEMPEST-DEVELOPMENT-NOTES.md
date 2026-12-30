@@ -13,6 +13,10 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 - The C# open-tube Flipper interior-rotation correction for Levels 9 and 10
   was manually accepted on 2026-12-30. No further correction changes are
   requested; Test Player coverage found no additional problems in Levels 1-16.
+- The C# Spiker projectile-speed and lane-reentry correction was manually
+  accepted on 2026-12-30. The one-host-unit projectile lead and fresh eligible
+  reentry lane draw are accepted project translations; a rare unexplained
+  projectile-origin observation remains deferred and non-blocking.
 - Terminal supported level: Level 99.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
@@ -6887,3 +6891,50 @@ after seven unrelated `BonusLifeTests`, `Level4CandidateTests`, and
 **FORMAL CLOSEOUT:** the C# correction and focused regression coverage are
 accepted and frozen. No gameplay tuning, new investigation, or deferred
 milestone work is included.
+
+## C# Spiker projectile and lane-reentry correction final closeout (2026-12-30)
+
+**SOURCE-DERIVED DEFECTS:** Spiker projectiles could move slower than or equal
+to the firing Spiker because they inherited the shared configured projectile
+rate. Eligible lower-level Spikers also restarted pending supply in their old
+lane without making a fresh lane-selection call.
+
+**ACCEPTED PROJECT TRANSLATION:** Spiker projectile speed preserves an already-
+faster configured rate; otherwise it uses the firing Spiker's speed plus one
+host unit per update. The numeric one-unit lead is a project translation, not
+a measured arcade value or an exact timing claim. Both production firing and
+the existing growth-retreat shot path use the rule. Projectile origin,
+ownership, and legitimate persistence after the Spiker disappears are
+preserved.
+
+**ACCEPTED REENTRY CORRECTION:** affected lower-level Spiker reentry performs
+one fresh random lane draw. The same lane remains a valid outcome. Existing
+higher-level behavior, including the accepted lane-cycle policy, remains
+unchanged. Spike growth and destruction, firing cadence, and unrelated
+gameplay systems are preserved.
+
+**MANUAL ACCEPTANCE:** "I am going to pass this. The core problem has been
+resolved. Now all spiker shots travel faster than the spiker." Neal accepted
+the correction overall. The lane-reentry correction passed automated
+validation and is included in that acceptance; this does not claim Neal
+manually verified every lane-reentry scenario.
+
+**HISTORICAL AUTOMATED VALIDATION:** the defects were reproduced before
+correction. Final focused correction tests passed 49/49, direct firing/reentry
+tests passed 43/43, shared regressions passed 434/434, and Levels 30-38
+comparisons passed 51/51. A fresh Debug solution build and `git diff --check`
+passed. The complete solution suite was not run; two unrelated Level 4
+Spike-exit floating-point failures from an earlier broader probe were
+excluded and are not reported as passed.
+
+**ACCEPTED NON-BLOCKING LIMITATION:** Neal still occasionally observes a
+projectile near the bottom of a lane without a visibly firing actor. The
+observation is rare, not materially disruptive, and not conclusively
+explained. Existing projectiles can legitimately outlive their firing Spiker,
+but that fact does not resolve every observed instance. No spawning or
+ownership behavior is changed during closeout. Any future unattended
+invincible recording investigation is optional and unscheduled.
+
+**FORMAL CLOSEOUT:** the C# Spiker correction and focused regression coverage
+are accepted and frozen. No rare-origin investigation or deferred gameplay
+work is included.

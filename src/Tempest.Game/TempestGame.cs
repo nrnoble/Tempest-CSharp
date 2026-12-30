@@ -755,7 +755,8 @@ public sealed class TempestGame
                     enemyBullets.Count,
                     configuration.MaximumActiveEnemyShots,
                     configuration.FlipperShotHoldoffTicks,
-                    configuration.EnemyBulletMovementSpeed,
+                    spiker.ResolveProjectileMovementSpeed(
+                        configuration.EnemyBulletMovementSpeed),
                     random.Next,
                     out EnemyBullet? bullet,
                     out EnemyFiringGovernor.FiringAttemptOutcome outcome))
@@ -3849,86 +3850,100 @@ public sealed class TempestGame
             if (HasLevel7AdmissionDiagnostic &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel9RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel11DerivedGenericPendingSupplyPolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel12RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel13RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if ((CurrentLevel.Configuration.UsesLevel14RomWavePolicy ||
                  CurrentLevel.Configuration.UsesLevel16RomWavePolicy) &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel20RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel21RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel22RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel23RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel24RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel25RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel26RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel27RomWavePolicy &&
                 pendingGenericOriginals > 0)
             {
-                spiker.RestartForPendingSupply();
+                spiker.RestartForPendingSupplyAtRandomLane(
+                    CurrentLevel.PlayableLaneCount, NextRandomInclusive);
                 continue;
             }
             if (CurrentLevel.Configuration.UsesLevel39Through64RomWavePolicy &&

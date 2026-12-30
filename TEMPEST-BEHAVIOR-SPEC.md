@@ -1390,6 +1390,27 @@ unchanged by this calibration.
   manually accepted visible behavior; the four-update cooldown and swept
   collision remain C# project decisions. This does not verify the hidden Atari
   identity mechanism.
+- **PROJECT TRANSLATION / MANUALLY ACCEPTED (2026-12-30 projectile speed)** —
+  A Spiker projectile preserves an already-faster configured projectile rate;
+  otherwise its rate is the firing Spiker's speed plus one host unit per
+  update. This guarantees positive relative rimward movement without retuning
+  already-faster shared rates or other enemy species. The one-unit value is
+  not a measured arcade speed and does not claim exact arcade timing.
+  Production firing and growth-retreat firing both use the rule. Projectile
+  lane, height, owner/origin telemetry, and survival after the firing Spiker
+  disappears remain unchanged.
+- **PROJECT TRANSLATION / MANUALLY ACCEPTED (2026-12-30 lane reentry)** —
+  Eligible lower-level Spiker reentry makes one fresh inclusive random lane
+  selection. Selecting the prior lane again remains valid. Existing
+  higher-level lane-cycle behavior is unchanged. Neal's overall correction
+  acceptance includes the automated lane-reentry result without claiming
+  manual verification of every random outcome.
+- **ACCEPTED UNRESOLVED LIMITATION (2026-12-30)** — Neal rarely observes a
+  projectile near the bottom without a visibly firing actor. A projectile can
+  legitimately survive its firing Spiker, but this does not conclusively
+  explain every observation. The issue is rare and accepted as non-blocking;
+  no suppression or ownership change is made. Further investigation is
+  deferred and unscheduled.
 - **PROJECT DECISION** — In the development scenario, spikes remain visible
   and hazardous after their Spiker retreats or the Blaster loses a life.
   Arcade timing and feel for growth, retreat, spike damage, and exit avoidance

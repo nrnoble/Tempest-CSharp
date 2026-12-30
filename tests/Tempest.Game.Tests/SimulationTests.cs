@@ -4113,22 +4113,24 @@ public sealed class SimulationTests
 
         float creationHeight = bullet.Height;
         game.RunOneStep();
-        Assert.Equal(creationHeight + 3, bullet.Height);
+        Assert.Equal(creationHeight + spiker.Speed + Spiker.MinimumProjectileLead,
+            bullet.Height);
 
-        for (int tick = 0; tick < 80 && game.Spikers.Contains(spiker); tick++)
-            game.RunOneStep();
+        Assert.True(spiker.TryZap(1));
+        game.RunOneStep();
         Assert.DoesNotContain(spiker, game.Spikers);
         Assert.Contains(bullet, game.EnemyBullets);
 
         int destroyedBeforeShot = game.CurrentLevel.EnemiesDestroyed;
         int remainingBeforeShot = game.CurrentLevel.RemainingEnemies;
+        int scoreBeforeShot = game.Score.Score;
         game.Player.Move(bullet.EdgeIndex - game.Player.EdgeIndex, 16);
         game.RunOneStep(new PlayerInput(true, 0, false, false));
         Shot shot = Assert.Single(game.Shots);
         shot.Height = bullet.Height - 7;
         game.RunOneStep();
         Assert.Empty(game.EnemyBullets);
-        Assert.Equal(25, game.Score.Score);
+        Assert.Equal(scoreBeforeShot + 25, game.Score.Score);
         Assert.Equal(destroyedBeforeShot, game.CurrentLevel.EnemiesDestroyed);
         Assert.Equal(remainingBeforeShot, game.CurrentLevel.RemainingEnemies);
     }
