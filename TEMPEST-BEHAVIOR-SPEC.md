@@ -1525,6 +1525,25 @@ unchanged by this calibration.
   value 3.3 therefore produces 6.6 per climbing update; neither numeric rate
   nor the exact decision boundary is arcade-verified. Descent speed, lateral
   cadence, collision rules, scoring and animation are unchanged.
+- **PROJECT TRANSLATION / ACCEPTED CORRECTION — FUSEBALL RIM CONTACT (2026-12-30):**
+  a demonstrated defect could leave a Fuseball in `KillingPlayer` after the
+  invincibility diagnostic rejected the fatal Blaster collision, preventing
+  ordinary rim movement and retreat. The collision path now calls
+  `BeginPlayerKill` only after `KillPlayerFrom` accepts the fatal collision.
+  Normal fatal Fuseball contact still enters the existing Blaster death
+  lifecycle; an invincible contact leaves the Fuseball in its ordinary movement
+  lifecycle, eligible to continue lateral rim movement and retreat. Movement
+  timing, descent, death/reconstruction, Flipper rotation, and unrelated
+  gameplay are unchanged. This is a correction to collision/lifecycle ordering,
+  not a new arcade behavior or timing calibration.
+- **MANUAL ACCEPTANCE — FUSEBALL RIM-RETREAT CORRECTION:** Neal reports:
+  "I have manually verified that this has been fixed. It now retreats with
+  invincibility on and there is a collision with the blaster." This establishes
+  manual acceptance of the demonstrated correction, not manual testing of
+  every level. Historical automated validation passed the 24 focused
+  Fuseball tests, 85 related regression tests, Debug and Release solution
+  builds, and `git diff --check`. The full Debug suite was **CANCELED** after
+  seven unrelated failures and a subsequent stall; it is not a full-suite pass.
 
 ## 8. Pulsars
 

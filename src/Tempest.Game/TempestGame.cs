@@ -4330,11 +4330,15 @@ public sealed class TempestGame
             if (!fuseball.HitsPlayer(Player))
                 continue;
 
-            fuseball.BeginPlayerKill();
             if (KillPlayerFrom(
                     PlayerDeathCauseKind.Fuseball,
                     fuseball))
+            {
+                // Invincibility rejects the death lifecycle; do not commit the enemy to its
+                // terminal kill state when ordinary Fuseball movement must continue.
+                fuseball.BeginPlayerKill();
                 audioEvents.Play(AudioEvent.PlayerKilledByEnemy);
+            }
             return;
         }
     }

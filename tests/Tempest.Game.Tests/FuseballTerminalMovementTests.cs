@@ -426,6 +426,49 @@ public sealed class FuseballTerminalMovementTests
         Assert.Empty(game.Fuseballs);
     }
 
+    [Theory]
+    [InlineData(11, false, FuseballState.KillingPlayer, LevelState.PlayerDying)]
+    [InlineData(11, true, FuseballState.Lateral, LevelState.Playing)]
+    [InlineData(22, false, FuseballState.KillingPlayer, LevelState.PlayerDying)]
+    [InlineData(22, true, FuseballState.Lateral, LevelState.Playing)]
+    public void ProductionRimContactOnlyLatchesKillStateWhenTheBlasterCanDie(
+        int displayedLevel, bool invincible,
+        FuseballState expectedFuseballState, LevelState expectedGameState)
+    {
+        TempestGame game = CreateProductionRimFuseballGame(displayedLevel, invincible);
+        Fuseball fuseball = Assert.Single(game.Fuseballs);
+
+        game.RunOneStep();
+
+        Assert.Equal(expectedFuseballState, fuseball.State);
+        Assert.Equal(expectedGameState, game.State);
+        Assert.Equal(invincible ? 0 : TempestGame.PlayerDeathTicks, game.DeathTicks);
+    }
+
+    [Fact]
+    public void InvincibleRimContactDoesNotPreventAProductionFuseballFromRetreating()
+    {
+        TempestGame game = CreateProductionRimFuseballGame(11, invincible: true);
+        Fuseball fuseball = Assert.Single(game.Fuseballs);
+
+        game.RunOneStep();
+        Assert.Equal(FuseballState.Lateral, fuseball.State);
+        Assert.Equal(LevelState.Playing, game.State);
+
+        Set(fuseball, nameof(Fuseball.StateTicks), 8);
+        Set(fuseball, nameof(Fuseball.W), 7);
+        Set(fuseball, nameof(Fuseball.Direction), 1);
+        game.RunOneStep();
+
+        Assert.Equal(FuseballState.Descending, fuseball.State);
+        Assert.Equal(Level.Depth, fuseball.Height);
+        float retreatStartHeight = fuseball.Height;
+        game.RunOneStep();
+
+        Assert.Equal(FuseballState.Descending, fuseball.State);
+        Assert.True(fuseball.Height < retreatStartHeight);
+    }
+
     [Fact]
     public void DeathDuringTerminalMovementReconstructsTheSameUnresolvedIdentity()
     {
@@ -502,6 +545,30 @@ public sealed class FuseballTerminalMovementTests
         return game;
     }
 
+    private static TempestGame CreateProductionRimFuseballGame(
+        int displayedLevel, bool invincible)
+    {
+        TempestGame game = new(
+            startingProductionLevel: displayedLevel,
+            random: new FuseballRetreatRandom(),
+            invincible: invincible);
+        Level3WaveLedger ledger = game.CurrentLevel.Level3Ledger!;
+        int fuseballId = ledger.OriginalIdsInReserve().First();
+        ledger.MarkOriginalEgg(fuseballId);
+        ledger.CommitOriginalAsFuseball(fuseballId);
+
+        Fuseball fuseball = new(
+            game.Player.EdgeIndex,
+            game.CurrentLevel.Configuration.FuseballMovementSpeed,
+            fuseballId);
+        Set(fuseball, nameof(Fuseball.Height), Level.Depth);
+        Set(fuseball, nameof(Fuseball.State), FuseballState.Lateral);
+        Set(fuseball, nameof(Fuseball.W), 3);
+        GameList<Fuseball>(game, "fuseballs").Add(fuseball);
+        GameList<object>(game, "developmentCollisionOrder").Add(fuseball);
+        return game;
+    }
+
     private static void RemoveAllEggs(TempestGame game)
     {
         FieldInfo field = typeof(Level).GetField(
@@ -526,5 +593,11 @@ public sealed class FuseballTerminalMovementTests
             propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             ?? throw new InvalidOperationException($"Property '{propertyName}' was not found.");
         property.SetValue(instance, value);
+    }
+
+    private sealed class FuseballRetreatRandom : Random
+    {
+        public override int Next(int minValue, int maxValue) =>
+            minValue == 1 && maxValue == 3 ? 2 : minValue;
     }
 }

@@ -6852,3 +6852,38 @@ requires no further gameplay or control changes. Three separately recorded
 attract-mode post-game transition test failures remain unresolved and
 non-blocking for this closeout; they are historical validation findings, not
 passes and not part of this accepted control milestone.
+
+## C# Fuseball rim-retreat collision-lifecycle correction final closeout (2026-12-30)
+
+**ROOT CAUSE / PROJECT TRANSLATION:** A Fuseball rim/lane contact entered the
+enemy's `KillingPlayer` lifecycle before the shared `KillPlayerFrom` path
+decided whether the Blaster death was accepted. With the development-only
+invincibility diagnostic enabled, the death was rejected after the Fuseball
+had already committed to `KillingPlayer`, so it could no longer perform its
+ordinary rim movement or retreat.
+
+**ACCEPTED CORRECTION:** `BeginPlayerKill` now occurs only after
+`KillPlayerFrom` accepts the fatal collision. Normal fatal contact retains the
+existing death and reconstruction behavior. Invincible contact no longer traps
+the Fuseball; the actor remains eligible for ordinary rim movement and retreat.
+Existing Fuseball movement timing, Flipper rotation, geometry, presentation,
+level data, scoring, identity, and reconstruction behavior were not changed.
+This is a lifecycle-order correction, not new arcade behavior or timing
+calibration.
+
+**MANUAL ACCEPTANCE:** "I have manually verified that this has been fixed. It
+now retreats with invincibility on and there is a collision with the blaster."
+Neal's statement accepts the demonstrated correction. It does not claim manual
+testing of every level.
+
+**HISTORICAL AUTOMATED VALIDATION:** before correction, the focused
+reproduction failed with `KillingPlayer` under invincibility. After correction,
+24/24 focused Fuseball tests and 85/85 related regression tests passed; Debug
+and fresh non-incremental Release solution builds passed; and `git diff --check`
+passed. The bounded full Debug test run was **CANCELED / NOT A FULL-SUITE PASS**
+after seven unrelated `BonusLifeTests`, `Level4CandidateTests`, and
+`SimulationTests` failures followed by no progress for the self-stop window.
+
+**FORMAL CLOSEOUT:** the C# correction and focused regression coverage are
+accepted and frozen. No gameplay tuning, new investigation, or deferred
+milestone work is included.
