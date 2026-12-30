@@ -569,13 +569,13 @@ public sealed class Level
         Vector2 next = points[NextEdge(hingeVertex)];
         int windingSign = Continuous
             ? CalculatePolygonWindingSign(points, sourceLane)
-            : 0;
-        float hingeAngle = Continuous
-            ? CalculateInteriorVertexAngle(previous, hinge, next, windingSign)
-            : CalculateReferenceVertexAngle(previous, hinge, next);
+            : ClockwiseLaneIndexDelta;
+        // The implicit closing chord establishes an open tube's interior side for pivot winding;
+        // it is not a playable lane and does not change the modeled tube outline.
+        float hingeAngle = CalculateInteriorVertexAngle(
+            previous, hinge, next, windingSign);
         float signedSweep = direction > 0 ? -hingeAngle : hingeAngle;
-        // Open tubes have no enclosed web side; preserve their existing directed spatial convention.
-        float spatialSweep = Continuous ? direction * windingSign * hingeAngle : signedSweep;
+        float spatialSweep = direction * windingSign * hingeAngle;
         RomFlipperAnglePath? romAnglePath = TryGetRomSharedCenterAnglePath(
             points, sourceLane, destinationLane, direction, hingeVertex);
         return new DirectedLaneTransition(
@@ -792,50 +792,6 @@ public sealed class Level
             throw new InvalidOperationException("An inward pivot ray did not intersect its closed tube polygon.");
 
         return nearestDistance;
-    }
-
-    private static float CalculateReferenceVertexAngle(Vector2 previous, Vector2 hinge, Vector2 next)
-    {
-        Vector2 previousRay = previous - hinge;
-        Vector2 nextRay = next - hinge;
-        if (previousRay.LengthSquared() == 0 || nextRay.LengthSquared() == 0 ||
-            !float.IsFinite(previousRay.X) || !float.IsFinite(previousRay.Y) ||
-            !float.IsFinite(nextRay.X) || !float.IsFinite(nextRay.Y))
-            throw new InvalidOperationException("Directed transitions require finite, nonzero endpoint rays.");
-
-        float angle = ReferenceAtan2Degrees(
-            Cross(previousRay, nextRay), Vector2.Dot(previousRay, nextRay));
-        if (angle == 0)
-            angle = 180;
-        if (angle != 180)
-        {
-            float rotation = angle < 90 ? -(179 - angle) : -1;
-            float radians = rotation * MathF.PI / 180;
-            float sin = MathF.Sin(radians);
-            float cos = MathF.Cos(radians);
-            Vector2 rotatedPreviousRay = new(
-                previousRay.X * cos - previousRay.Y * sin,
-                previousRay.X * sin + previousRay.Y * cos);
-            float rotatedAngle = ReferenceAtan2Degrees(
-                Cross(rotatedPreviousRay, nextRay),
-                Vector2.Dot(rotatedPreviousRay, nextRay));
-            if (rotatedAngle > 90)
-                angle = 360 - angle;
-        }
-
-        return MathF.Abs(angle % 360);
-    }
-
-    private static float ReferenceAtan2Degrees(float opposite, float adjacent)
-    {
-        float angle = MathF.Abs(adjacent) < 0.0001f
-            ? 90
-            : MathF.Abs(MathF.Atan(opposite / adjacent)) * 180 / MathF.PI;
-        if (adjacent < 0)
-            angle = 180 - angle;
-        if (opposite < 0)
-            angle = -angle;
-        return angle;
     }
 
     private static float Cross(Vector2 left, Vector2 right) => left.X * right.Y - left.Y * right.X;

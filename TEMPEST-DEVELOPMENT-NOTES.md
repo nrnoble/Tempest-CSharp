@@ -10,6 +10,9 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 - Accepted production gameplay range: Levels 1-99.
 - Current candidate: none.
+- The C# open-tube Flipper interior-rotation correction for Levels 9 and 10
+  was manually accepted on 2026-12-30. No further correction changes are
+  requested; Test Player coverage found no additional problems in Levels 1-16.
 - Terminal supported level: Level 99.
 - Level 29: manually accepted for production.
 - Level 30: manually accepted for production.
@@ -511,6 +514,23 @@ Established prototype behavior includes:
 - Shot collision must be processed before completed Flipper-to-player collision in the frame update order.
 
 ## Flipper Behavior
+
+### Open-Tube Interior Rotation — accepted closeout (2026-12-30)
+
+Levels 9 and 10 previously used an open-tube reference-angle heuristic that could
+select an exterior Flipper rotation sweep. The shared directed transition now
+uses the winding of the open tube's implicit closing outline to select the
+interior sweep without adding the closing chord as a playable lane or changing
+tube geometry. The correction preserves movement programs, lane selection,
+below-rim and rim movement, timing, rendering and presentation.
+
+This is established by the production C# geometry and automated tests, not by
+an independent arcade claim. Focused correction tests passed 39/39, affected
+and shared regressions passed 191/191, and a fresh Release build passed with
+zero warnings and errors. Neal manually accepted the corrected C# behavior and
+reported that the Levels 9 and 10 issues were corrected; the Test Player
+exercised Levels 1-16 without revealing further problems. This does not claim
+that Neal manually played every level.
 
 ### Level 1 Climb
 

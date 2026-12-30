@@ -1083,6 +1083,32 @@ or UNRESOLVED.
 
 ### Directed enemy pivots and C1/C1.5 manual validation
 
+- **PROJECT TRANSLATION / MANUALLY ACCEPTED (2026-12-30 open-tube correction)**
+  — Production C# Levels 9 and 10 previously selected the exterior complement
+  of the intended Flipper pivot in some directed lane transitions. Source
+  geometry establishes that the correction uses the winding of each open
+  tube's implicit closed outline to choose the interior spatial sweep. The
+  implicit closing chord remains non-playable and is not added to the modeled
+  tube. Continuous-tube winding and the established Level 16 ROM shared-center
+  path remain unchanged. This correction is a project geometry translation;
+  it is not independently claimed as arcade-verified.
+- **AUTOMATED VALIDATION (HISTORICAL, NOT RERUN FOR CLOSEOUT)** — The
+  implementation report records 39/39 focused correction tests and 191/191
+  affected/shared regressions passing, including Levels 9 and 10 in both
+  directions, below-rim and rim transitions, complete rendered Flipper
+  geometry, representative open Levels 8/11/14/15, and closed Levels 12/16.
+  The fresh non-incremental Release build passed with zero warnings and
+  errors. A broader Debug run was canceled after more than nine minutes and
+  recorded unrelated failures; it is not classified as a passing full suite.
+- **NEAL MANUAL ACCEPTANCE (2026-12-30)** — Neal states: "I have tested it,
+  and the issues have been corrected. I also had the test player test all 16
+  levels. I did not see any further problems. This passes and no further
+  changes are needed." The previously incorrect Levels 9 and 10 Flipper
+  rotation is accepted as corrected. Test Player coverage exercised Levels
+  1-16 without further observed problems; this does not claim that Neal
+  manually played every level. Movement programs, lane selection, timing,
+  geometry and presentation otherwise remain accepted and unchanged.
+
 - **ARCADE VERIFIED** — Neal's 2026-10-31 manual validation of the C1/C1.5
   correction confirmed that Flippers swing inward through the tube/web on
   normal Level 1, Level 2 square, and the Level 3 plus-board geometry
