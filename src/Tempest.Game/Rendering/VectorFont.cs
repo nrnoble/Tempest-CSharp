@@ -315,8 +315,14 @@ public static class VectorFont
         ArgumentNullException.ThrowIfNull(text);
         return text.Length == 0
             ? 0
-            : text.Sum(character =>
-                character == ' ' ? SpaceAdvance : CharacterAdvance) - 1;
+            : GetCursorAdvance(text) - 1;
+    }
+
+    public static float GetCursorAdvance(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Sum(character =>
+            character == ' ' ? SpaceAdvance : CharacterAdvance);
     }
 
     private static bool TryGetGlyph(

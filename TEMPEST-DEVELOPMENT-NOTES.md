@@ -10,6 +10,9 @@ The goal is to recreate the behavior and feel of the original Atari Tempest arca
 
 - Accepted production gameplay range: Levels 1-99.
 - Current candidate: none.
+- The deterministic C# Game Time and Level Time diagnostics were manually
+  accepted on 2026-12-30; the combined timer closeout is finalized separately
+  from arcade gameplay evidence.
 - The C# open-tube Flipper interior-rotation correction for Levels 9 and 10
   was manually accepted on 2026-12-30. No further correction changes are
   requested; Test Player coverage found no additional problems in Levels 1-16.
@@ -6938,3 +6941,33 @@ invincible recording investigation is optional and unscheduled.
 **FORMAL CLOSEOUT:** the C# Spiker correction and focused regression coverage
 are accepted and frozen. No rare-origin investigation or deferred gameplay
 work is included.
+
+## C# Game Time and Level Time combined closeout (2026-12-30)
+
+**PROJECT FUNCTIONALITY — MANUAL ACCEPTANCE:** Neal manually accepted the C#
+Game Time and Level Time diagnostics as perfect and authorized the combined
+closeout. These timers are project instrumentation, not original Atari arcade
+gameplay behavior.
+
+Both values use deterministic 60 Hz simulation updates and invariant
+completed-second `HH:MM:SS` formatting with non-wrapping hours. Game Time starts
+at zero for a new game, continues across levels, deaths, reconstruction, and
+transitions, stops at Game Over, and resets only for a new game. Level Time
+starts at zero for each level, continues through ordinary play, death,
+reconstruction, exit delay, and Blaster exit movement, counts the update that
+completes exit, and stops at `CompleteSuccessfulExit`. It remains frozen during
+the next-level approach and resets at the `UpdateLevelApproach` transition to
+`Playing`.
+
+Pause advances neither timer; `--speed` changes executed updates per
+real-world second without changing their simulated-time interpretation.
+Game Time is entirely green, Level Time is entirely blue, and both share a
+measured time-value column in the far-left diagnostic area immediately below
+Lives. Speed follows below both timer rows. The existing vector font is used,
+and the main Atari gameplay HUD is unchanged.
+
+Historical validation is recorded in the two 2026-12-30 implementation
+reports. Game Time's full solution run timed out in unrelated adaptive
+telemetry after 911 passing tests and is not a completed PASS. The focused and
+regression runs recorded for both milestones passed. No production code was
+changed during final closeout, and no further gameplay testing was requested.

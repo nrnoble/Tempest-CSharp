@@ -396,6 +396,9 @@ public sealed class AtariHudVectorTests
 		[
 			.. renderer.GetWaveHudLines(),
 			"Lives: 3",
+			"GAME TIME:",
+			"00:00:00",
+			"LEVEL TIME:",
 			"Speed: 100%"
 		];
 

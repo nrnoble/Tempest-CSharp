@@ -5870,3 +5870,32 @@ stepping is intentionally deferred and is not implied by these controls.
 
 **MANUAL ACCEPTANCE: PASSED BY NEAL (2026-12-26).** No further manual test is
 required for this accepted milestone.
+
+## Accepted project diagnostics: Game Time and Level Time (2026-12-30)
+
+**PROJECT FUNCTIONALITY / MANUALLY ACCEPTED:** Neal accepted both deterministic
+timers and authorized combined closeout. They are C# project functionality,
+not claims about original arcade gameplay presentation or behavior.
+
+- **GAME TIME:** `GAME TIME: HH:MM:SS`, entirely green, uses completed seconds
+  from the 60 Hz fixed-step simulation. It begins at zero for a new game,
+  continues across levels, deaths, reconstruction, exits, and approaches,
+  stops at Game Over, and resets for a new game.
+- **LEVEL TIME:** `LEVEL TIME: HH:MM:SS`, entirely blue, starts at zero when a
+  level begins and continues through ordinary play, death, reconstruction,
+  exit delay, and Blaster exit movement. The `CompleteSuccessfulExit` update
+  is included, then the value remains frozen through approach. The
+  `UpdateLevelApproach` transition to `Playing` resets it for the next level.
+- Hours do not wrap at 24. Pause advances neither timer. `--speed` changes only
+  how quickly simulation updates execute in real time, not their represented
+  duration.
+- Both labels start at the same far-left diagnostic X. Both values start at
+  one shared measured column using `VectorFont.GetCursorAdvance`; Level Time
+  appears immediately below Game Time, and Speed follows below. Existing
+  vector styling is preserved and the main Atari gameplay HUD is unchanged.
+
+The historical implementation validation is preserved in the paired
+2026-12-30 reports. The Game Time full-suite run timed out after 911 passing
+tests in an unrelated adaptive telemetry test and is not classified as a
+completed full-suite PASS. Neal's manual acceptance closed both timer
+milestones.

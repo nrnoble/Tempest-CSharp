@@ -35,7 +35,8 @@ public sealed record Level14TankerFiringDecision(
 /// </remarks>
 public sealed class TempestGame
 {
-    public const double SimulationStepSeconds = 1.0 / 60.0;
+    public const int SimulationUpdatesPerSecond = 60;
+    public const double SimulationStepSeconds = 1.0 / SimulationUpdatesPerSecond;
     // Length of the death sequence in simulation updates; a life is deducted on the last one.
     public const int PlayerDeathTicks = 60;
     // PROJECT APPROXIMATION: ROM shares this message with attract/credit prompts and sets no
@@ -139,6 +140,8 @@ public sealed class TempestGame
     private int nextCargoUnitId;
     private int shotTimer = 4;
     private int simulationUpdate;
+    private long totalGameTimeSimulationTicks;
+    private long totalLevelTimeSimulationTicks;
     private int exitDelayTicks;
     private int gameOverPresentationElapsedTicks;
     private int gameOverDisplayTimeCounter;
@@ -249,6 +252,16 @@ public sealed class TempestGame
     public bool NaturalProgressionEnabled => naturalProgressionEnabled;
     public int? TerminalDisplayedLevel => terminalDisplayedLevel;
     internal int SimulationUpdate => simulationUpdate;
+    public long TotalGameTimeSimulationTicks => totalGameTimeSimulationTicks;
+    public string TotalGameTime =>
+        SimulationTimeFormatter.FormatHhMmSs(
+            totalGameTimeSimulationTicks,
+            SimulationUpdatesPerSecond);
+    public long TotalLevelTimeSimulationTicks => totalLevelTimeSimulationTicks;
+    public string TotalLevelTime =>
+        SimulationTimeFormatter.FormatHhMmSs(
+            totalLevelTimeSimulationTicks,
+            SimulationUpdatesPerSecond);
     public LevelApproach? CurrentApproach { get; private set; }
     public TransitionStarfield? CurrentTransitionStarfield { get; private set; }
     public bool HurryUp { get; private set; }
@@ -1038,6 +1051,13 @@ public sealed class TempestGame
 
     public void RunOneStep(PlayerInput input = default, bool restartPressed = false)
     {
+        if (State is not (LevelState.GameOverPresentation or
+            LevelState.GameOverAnimation or LevelState.GameOver))
+            totalGameTimeSimulationTicks++;
+        if (State is LevelState.Playing or LevelState.PlayerDying or
+            LevelState.ReverseZoom or LevelState.AvoidSpikes or
+            LevelState.ExitDelay or LevelState.ExitZoom)
+            totalLevelTimeSimulationTicks++;
         playerShotProjectileInterceptions?.Clear();
         if (playerDeathProjectileSources is not null)
         {
@@ -1090,8 +1110,11 @@ public sealed class TempestGame
                     // A naturally reached terminal production level starts a fresh campaign.
                     ResetGame();
                 else
+                {
                     // Development scenarios replay their launch configuration, not a production next level.
                     InitializeFreshWave(launchConfiguration);
+                    totalGameTimeSimulationTicks = 0;
+                }
             }
         }
         else if (State == LevelState.ReverseZoom)
@@ -1197,6 +1220,8 @@ public sealed class TempestGame
     {
         startingLevelCompletionBonus?.Expire();
         simulationUpdate = 0;
+        totalGameTimeSimulationTicks = 0;
+        totalLevelTimeSimulationTicks = 0;
         BonusLifeTubeColorAnimation.Reset();
         Score.Reset();
         Player.Lives = startingLives;
@@ -1220,6 +1245,9 @@ public sealed class TempestGame
     // Detaching and rebinding the one SpikeCreated handler keeps old hazards out of the new wave.
     private void InitializeFreshWave(LevelConfiguration configuration, bool beginApproach = false)
     {
+        if (!beginApproach)
+            totalLevelTimeSimulationTicks = 0;
+
         int exitedLevel = currentLevel?.Configuration.DisplayedLevel ??
             configuration.DisplayedLevel;
         TransitionStarfield? transitionStarfield = beginApproach
@@ -1661,6 +1689,7 @@ public sealed class TempestGame
         UpdatePlayerMovement(input);
         if (approach.Advance())
         {
+            totalLevelTimeSimulationTicks = 0;
             CurrentLevel.State = LevelState.Playing;
             CurrentApproach = null;
             CurrentTransitionStarfield = null;

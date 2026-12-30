@@ -2121,12 +2121,42 @@ public sealed class VectorRenderer
 		}
 
 		AddHostDiagnosticText(lines, $"Lives: {game.Player.Lives}", speedLineY, Color.Gray);
+		AddHostDiagnosticTimeEntries(
+			lines,
+			speedLineY + DisplayConfiguration.DevelopmentDiagnosticHostLineAdvance);
 		AddHostDiagnosticText(
 			lines,
 			$"Speed: {gameplaySpeedPercent}%",
-			speedLineY + DisplayConfiguration.DevelopmentDiagnosticHostLineAdvance,
+			speedLineY + DisplayConfiguration.DevelopmentDiagnosticHostLineAdvance * 3,
 			Color.Gray);
 		return lines;
+	}
+
+	private void AddHostDiagnosticTimeEntries(
+		List<PresentationTextVectorLine> lines,
+		int gameTimeY)
+	{
+		const string gameTimeLabel = "GAME TIME:";
+		const string levelTimeLabel = "LEVEL TIME:";
+		float timeColumnOffset =
+			VectorFont.GetCursorAdvance(levelTimeLabel) +
+			VectorFont.SpaceAdvance * 2;
+		float layoutWidth = MathF.Max(
+			timeColumnOffset + VectorFont.GetVisibleRight(game.TotalGameTime),
+			timeColumnOffset + VectorFont.GetVisibleRight(game.TotalLevelTime));
+		(float left, float scale) = GetHostDiagnosticLayout(layoutWidth);
+		float timeColumnX = left + timeColumnOffset * scale;
+
+		AddHostDiagnosticText(
+			lines, gameTimeLabel, left, gameTimeY, scale, Color.Green);
+		AddHostDiagnosticText(
+			lines, game.TotalGameTime, timeColumnX, gameTimeY, scale, Color.Green);
+		int levelTimeY =
+			gameTimeY + DisplayConfiguration.DevelopmentDiagnosticHostLineAdvance;
+		AddHostDiagnosticText(
+			lines, levelTimeLabel, left, levelTimeY, scale, Color.Blue);
+		AddHostDiagnosticText(
+			lines, game.TotalLevelTime, timeColumnX, levelTimeY, scale, Color.Blue);
 	}
 
 	private void AddHostDiagnosticText(
@@ -2134,6 +2164,28 @@ public sealed class VectorRenderer
 		string text,
 		int y,
 		Color color)
+	{
+		(float left, float scale) =
+			GetHostDiagnosticLayout(VectorFont.GetVisibleRight(text));
+		AddHostDiagnosticText(lines, text, left, y, scale, color);
+	}
+
+	private void AddHostDiagnosticText(
+		List<PresentationTextVectorLine> lines,
+		string text,
+		float left,
+		int y,
+		float scale,
+		Color color)
+	{
+		VectorFont.DrawText(
+			text,
+			new Vector2(left, visibleHostLayout.ToHostGuideY(y)),
+			scale,
+			(start, end) => lines.Add(new(start, end, color, text)));
+	}
+
+	private (float Left, float Scale) GetHostDiagnosticLayout(float visibleWidth)
 	{
 		float preferredScale = 2 * visibleHostLayout.PortraitOutputScale /
 			DisplayConfiguration.PortraitOutputScale;
@@ -2153,15 +2205,10 @@ public sealed class VectorRenderer
 				DisplayConfiguration.DevelopmentDiagnosticHostLeft * 2;
 		}
 		availableWidth = MathF.Max(1, availableWidth);
-		float visibleWidth = VectorFont.GetVisibleRight(text);
 		float scale = visibleWidth == 0
 			? preferredScale
 			: MathF.Min(preferredScale, availableWidth / visibleWidth);
-		VectorFont.DrawText(
-			text,
-			new Vector2(left, visibleHostLayout.ToHostGuideY(y)),
-			scale,
-			(start, end) => lines.Add(new(start, end, color, text)));
+		return (left, scale);
 	}
 
 	public IReadOnlyList<string> GetWaveHudLines()
