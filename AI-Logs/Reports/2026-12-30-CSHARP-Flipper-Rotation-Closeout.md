@@ -1,6 +1,6 @@
 # C# Flipper Interior-Rotation Final Closeout
 
-**Disposition:** IN PROGRESS
+**Disposition:** PASS
 **Manual acceptance:** PASS
 **Task class:** Final closeout
 
@@ -79,13 +79,63 @@ tests, implementation changes, rebuild, or interactive-game launch was started.
 
 ## Staging and commit record
 
-The final selective stage, complete staged diff review, commit, push, and
-synchronization evidence will be appended after the primary closeout commit.
-No commit's future hash is represented as known in this report.
+The selective staged inventory contained exactly:
+
+- `src/Tempest.Game/Levels/Level.cs`
+- `tests/Tempest.Game.Tests/OpenTubeFlipperInteriorRotationTests.cs`
+- `TEMPEST-DEVELOPMENT-NOTES.md`
+- `TEMPEST-BEHAVIOR-SPEC.md`
+- `AI-Logs/Prompts/2026-12-30-flipper-interior-rotation-correction-prompt.md`
+- `AI-Logs/Reports/2026-12-30-flipper-interior-rotation-correction-report.md`
+- `AI-Logs/Prompts/2026-12-30-CSHARP-Flipper-Rotation-Closeout.md`
+- this closeout report
+
+The complete staged diff was reviewed. `AttractModeTests.cs` remained unstaged.
+The initial staged whitespace check found Markdown trailing spaces and extra
+end-of-file blank lines in the newly preserved logs; those non-substantive
+characters were normalized, and the repeated `git diff --cached --check` passed.
+
+Primary closeout commit:
+
+- Hash: `60f46532c57c9e6e59d2be5451a9394fe5448cbb`
+- Subject: `Correct open-tube Flipper interior rotation`
+- Body trailer: `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
+
+Exact push command: `git push origin master`
+
+Push result:
+
+```text
+To https://github.com/nrnoble/Tempest-CSharp.git
+   37316e5..60f4653  master -> master
+```
+
+Immediately after that push:
+
+- Branch/upstream: `master` / `origin/master`
+- Local HEAD: `60f46532c57c9e6e59d2be5451a9394fe5448cbb`
+- Remote-tracking `origin/master`:
+  `60f46532c57c9e6e59d2be5451a9394fe5448cbb`
+- Synchronization: local HEAD and `origin/master` matched.
+- Index: clean.
+- Tracked worktree: only the unrelated `AttractModeTests.cs` modification
+  remained.
+
+This report-only update is committed separately so actual primary commit and
+push facts are not replaced by a future hash. Its own hash is necessarily
+reported in the final closeout response rather than inserted into the report
+before it exists.
 
 ## Final state
 
-Pending final selective validation, commit, and push.
+Before the report-only metadata commit, `git status --short --branch` showed
+`master...origin/master`, the unrelated tracked `AttractModeTests.cs`
+modification, and the pre-existing untracked material listed below. No
+authorized milestone file remained uncommitted.
+
+No tool or Git command failed after the initial Markdown whitespace findings
+were corrected. No test, build, or interactive gameplay command was run during
+this closeout.
 
 ## Preserved unrelated work
 
@@ -96,4 +146,6 @@ Pending final selective validation, commit, and push.
 
 ## Final milestone disposition
 
-IN PROGRESS pending Git closeout verification.
+PASS for the accepted C# correction and primary closeout commit. Final
+synchronization after this minimal report-only commit and its push is recorded
+in the contemporaneous final closeout response.
